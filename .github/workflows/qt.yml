@@ -94,7 +94,7 @@ jobs:
           host: windows
           target: desktop
           arch: win64_msvc2022_64
-          modules: 'qtmultimedia qtshadertools qtimageformats'
+          modules: 'qtmultimedia qtshadertools qtimageformats qtspeech'
           cache: true
       - uses: ilammy/msvc-dev-cmd@v1
       - name: Check that the tag matches the app version
@@ -173,7 +173,7 @@ jobs:
           host: mac
           target: desktop
           arch: clang_64
-          modules: 'qtmultimedia qtshadertools qtimageformats'
+          modules: 'qtmultimedia qtshadertools qtimageformats qtspeech'
           cache: true
       - run: brew install ninja
       - uses: actions/download-artifact@v4
@@ -245,7 +245,7 @@ jobs:
           host: linux
           target: desktop
           arch: linux_gcc_64
-          modules: 'qtmultimedia qtshadertools qtimageformats'
+          modules: 'qtmultimedia qtshadertools qtimageformats qtspeech'
           cache: true
       - uses: actions/download-artifact@v4
         with: { name: ffmpeg-linux-x64, path: ffbin }

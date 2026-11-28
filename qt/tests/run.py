@@ -335,6 +335,22 @@ def audio_sync(c):   # #119, #133, #134: what libVLC does to the sound to stay i
         print(f'      {name}: {len(started)} corrections, at most {worst / 10:.2f} %, {len(dropped)} drops')
 
 @test
+def read_aloud(c):   # #138: each new subtitle line goes to the voice (Qt's silent "mock" engine here), formatting removed;
+    # pausing stops it; the film's sound is lowered while it speaks; off unloads it
+    c.vals, _ = run(c.name, ['set:readAloud=true', 'set:readDuck=40'] + PLAY('video.mp4', 1200) + ['seek:0.5', 'wait:2500',
+                             'log:"loaded=" + !!readAloud', 'log:"engine=" + (readAloud ? readAloud.tts.engine : "-")',
+                             'log:"spoken=" + (readAloud ? readAloud.spoken : "-")', 'log:"now=" + sb.now',
+                             'log:"voices=" + (readAloud ? readAloud.voiceOptions.length : 0)', 'log:"duck=" + (readAloud ? readAloud.duckSeen : "-")',
+                             'pause', 'wait:400', 'log:"paused=" + (readAloud ? readAloud.speaking : "-") + " " + pb.duck',
+                             'set:readAloud=false', 'wait:400', 'log:"off=" + !!readAloud + " " + pb.duck'],
+                    extra_env={'VLCR_TTS_ENGINE': 'mock'})
+    c.eq('loaded', 'true'); c.eq('engine', 'mock')
+    c.ok(c.get('spoken') in ('Hello from the test subtitles', 'Second line'), f'a subtitle line was read: {c.get("spoken")!r} (showing {c.get("now")!r})')
+    c.eq('duck', '0.4')
+    c.ok(int(c.get('voices') or 0) >= 2, f'voices offered: {c.get("voices")}')
+    c.eq('paused', 'false 1'); c.eq('off', 'false 1')
+
+@test
 def live_subs(c):   # #132: live subtitles: Whisper (tiny model) writes what is said in a speech sample as a subtitle track (paused: it works ahead), which can be saved as .srt
     f = os.path.join(A.media, 'extra', 'speech.wav')
     models = os.environ.get('VLCR_WHISPER_MODELS', '')

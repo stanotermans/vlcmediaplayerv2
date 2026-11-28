@@ -151,6 +151,7 @@ int main(int argc, char *argv[]) {
   ctx->setContextProperty("shotMs", qEnvironmentVariableIsSet("VLCR_SHOT_MS") ? qEnvironmentVariableIntValue("VLCR_SHOT_MS") : 6000);
   // testing: VLCR_SCREEN=<name, e.g. \.\DISPLAY3> opens the window on that screen (tests away from the main screen)
   ctx->setContextProperty("testScreen", qEnvironmentVariable("VLCR_SCREEN"));
+  ctx->setContextProperty("ttsEngine", qEnvironmentVariable("VLCR_TTS_ENGINE"));   // testing (#138): "mock" speaks without sound
   QObject::connect(engine, &QQmlApplicationEngine::objectCreationFailed, &app, []() { QCoreApplication::exit(1); }, Qt::QueuedConnection);
   engine->loadFromModule("VLCR", "Main");
   System::mark("interface loaded");

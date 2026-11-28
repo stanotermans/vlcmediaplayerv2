@@ -560,6 +560,11 @@ C.ApplicationWindow {
   Playback { id: pb; ctl: win; player: player; library: library; frames: frames }
   Subs { id: subs }
   Subtitles { id: sb; ctl: win; subs: subs }
+  // #138: subtitles read aloud (loaded only while on: a system without Qt's speech module only misses this)
+  Loader { id: readAloudLoader; active: !!Settings.values.readAloud; source: "player/ReadAloud.qml"
+           onLoaded: item.ctl = win
+           onStatusChanged: if (status === Loader.Error) { console.warn("read aloud: not available"); osd(qsTr("Reading aloud is not available on this system")); } }
+  readonly property var readAloud: readAloudLoader.item
   property alias sb: sb
   property alias quick: quick
   property alias playerView: playerView

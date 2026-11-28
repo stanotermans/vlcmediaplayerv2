@@ -149,7 +149,8 @@ QtObject {
 
   // ---------- volume (0…1 like v2.x; above 100 % via Settings → Audio → gain) ----------
   readonly property real volume: Settings.values.volume ?? 0.8
-  property Binding volBinding: Binding { target: pb.player; property: "volume"; value: Math.round(Math.min(2, pb.volume * (Settings.values.gain || 100) / 100) * 100) }
+  property real duck: 1   // #138: the film's sound while a subtitle is read aloud (ReadAloud.qml)
+  property Binding volBinding: Binding { target: pb.player; property: "volume"; value: Math.round(Math.min(2, pb.volume * (Settings.values.gain || 100) / 100) * pb.duck * 100) }
   function setVol(v) { Settings.set("volume", Math.round(Math.min(1, Math.max(0, v)) * 100) / 100); }
   function volOsd() { osd(qsTr("Volume %1%").arg(Math.round(volume * 100))); }
   function toggleMute() { player.muted = !player.muted; osd(player.muted ? qsTr("Muted") : qsTr("Volume %1%").arg(Math.round(volume * 100))); }
@@ -277,6 +278,7 @@ QtObject {
     ["lyrics", "Show lyrics", ["y"], () => ctl.sb.toggleLyrics()],
     ["subs", "Cycle subtitle track", ["v"], () => ctl.sb.cycle()],
     ["liveSubs", "Live subtitles on / off", ["V"], () => ctl.sb.toggleLive()],   // #132
+    ["readAloud", "Read subtitles aloud on / off", ["t"], () => { Settings.set("readAloud", !Settings.values.readAloud); ctl.osd(Settings.values.readAloud ? qsTr("Reading subtitles aloud") : qsTr("Reading aloud off")); }],   // #138
     ["audio", "Cycle audio track", ["b"], () => cycleAudio()],
     ["subMinus", "Subtitle delay −", ["g"], () => ctl.sb.nudge(-0.1)],
     ["subPlus", "Subtitle delay +", ["h"], () => ctl.sb.nudge(0.1)],

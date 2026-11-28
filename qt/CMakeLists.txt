@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(velaplayer VERSION 3.2.27 LANGUAGES C CXX)
+project(velaplayer VERSION 3.2.28 LANGUAGES C CXX)
 if(APPLE)
   enable_language(OBJC OBJCXX)   # (here: whisper.cpp's Metal code needs them, and languages must be enabled at the top)
 endif()
@@ -7,6 +7,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Multimedia Svg Network ShaderTools)
+find_package(Qt6 6.8 COMPONENTS TextToSpeech)   # #138 (subtitles read aloud): optional, ReadAloud.qml is loaded only when there
 qt_standard_project_setup(REQUIRES 6.8)
 
 qt_add_executable(vlcr
@@ -34,7 +35,7 @@ qt_add_qml_module(vlcr
     qml/library/Rail.qml qml/library/SidePanel.qml qml/library/Browser.qml qml/library/Card.qml qml/library/ListRow.qml
     qml/player/Playback.qml qml/player/PlayerView.qml qml/player/ControlBar.qml qml/player/SeekBar.qml
     qml/player/MiniPlayer.qml qml/player/PhoneMiniBar.qml qml/player/PhoneControls.qml qml/player/PipWindow.qml qml/player/PixelCat.qml
-    qml/player/Subtitles.qml qml/player/SubtitleView.qml qml/player/LyricsView.qml
+    qml/player/Subtitles.qml qml/player/SubtitleView.qml qml/player/LyricsView.qml qml/player/ReadAloud.qml
     qml/dialogs/Ask.qml qml/dialogs/NewPlaylist.qml qml/dialogs/Network.qml qml/dialogs/MediaInfo.qml qml/dialogs/Bookmarks.qml qml/dialogs/SearchSubs.qml
     qml/controls/T.qml qml/controls/Icon.qml qml/controls/IconButton.qml qml/controls/Button.qml
     qml/controls/Toggle.qml qml/controls/Segmented.qml qml/controls/Swatches.qml qml/controls/Slider.qml
@@ -65,6 +66,9 @@ if(NOT DEFINED VLCR_BUILD)
 endif()
 math(EXPR VLCR_VERSION_CODE "(${PROJECT_VERSION_MAJOR} * 10000 + ${PROJECT_VERSION_MINOR} * 100 + ${PROJECT_VERSION_PATCH}) * 100 + ${VLCR_BUILD}")
 target_link_libraries(vlcr PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia Qt6::Svg Qt6::Network)
+if(TARGET Qt6::TextToSpeech)
+  target_link_libraries(vlcr PRIVATE Qt6::TextToSpeech)   # (so the module and its voices are deployed with the app)
+endif()
 # #132: live subtitles with whisper.cpp (MIT), built in (static); for processors with AVX2 (checked at run time) or ARM.
 # Not on Android.
 if(NOT ANDROID)

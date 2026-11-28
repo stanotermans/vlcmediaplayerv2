@@ -1,3 +1,6 @@
+## 3.2.28
+- ✨ **Subtitles read aloud** (Settings → Subtitles → Read aloud, or **T**): the computer's own voices read each subtitle line, also the live subtitles. Windows' narrator voices (more with a language pack), macOS' voices, speech-dispatcher on Linux; nothing is sent anywhere. Choose the voice, speed and volume, and how far the film's sound goes down while a line is read (#138).
+
 ## 3.2.27
 - 🐛 **No lower pitch after seeking, without dropouts:** after quick seeks, VLC's playback engine played up to 1.1 % slower for a few seconds to get back in time, which lowered the pitch audibly (#119). Vela's libVLC now does the same correction but never more than 0.3 % (about 5 cents). Unlike 3.2.23's fix, no sound is thrown away (#133, #134); a small timing difference after a seek just takes longer to catch up.
 

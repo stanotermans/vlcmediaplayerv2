@@ -59,7 +59,7 @@ jobs:
           echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - name: Qt for the build machine
         uses: jurplel/install-qt-action@v4
-        with: { version: '${{ env.QT_VERSION }}', host: linux, target: desktop, arch: linux_gcc_64, modules: qtmultimedia qtshadertools, cache: true }
+        with: { version: '${{ env.QT_VERSION }}', host: linux, target: desktop, arch: linux_gcc_64, modules: qtmultimedia qtshadertools qtspeech, cache: true }
       - run: echo "QT_HOST_PATH=$QT_ROOT_DIR" >> "$GITHUB_ENV"
       - name: Qt for Android
         uses: jurplel/install-qt-action@v4
@@ -68,7 +68,7 @@ jobs:
           host: all_os            # (Qt 6.7+ publishes its Android builds for every host)
           target: android
           arch: ${{ matrix.abi == 'x86_64' && 'android_x86_64' || 'android_arm64_v8a' }}
-          modules: qtmultimedia qtshadertools
+          modules: qtmultimedia qtshadertools qtspeech
           cache: true
       - uses: actions/download-artifact@v4
         with: { name: "ffmpeg-${{ matrix.abi == 'x86_64' && 'android-x64' || 'android-arm64' }}", path: ffbin }
@@ -119,11 +119,11 @@ jobs:
           echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - name: Qt for the build machine
         uses: jurplel/install-qt-action@v4
-        with: { version: '${{ env.QT_VERSION }}', host: linux, target: desktop, arch: linux_gcc_64, modules: qtmultimedia qtshadertools, cache: true }
+        with: { version: '${{ env.QT_VERSION }}', host: linux, target: desktop, arch: linux_gcc_64, modules: qtmultimedia qtshadertools qtspeech, cache: true }
       - run: echo "QT_HOST_PATH=$QT_ROOT_DIR" >> "$GITHUB_ENV"
       - name: Qt for Android
         uses: jurplel/install-qt-action@v4
-        with: { version: '${{ env.QT_VERSION }}', host: all_os, target: android, arch: android_arm64_v8a, modules: qtmultimedia qtshadertools, cache: true }
+        with: { version: '${{ env.QT_VERSION }}', host: all_os, target: android, arch: android_arm64_v8a, modules: qtmultimedia qtshadertools qtspeech, cache: true }
       - uses: actions/download-artifact@v4
         with: { name: ffmpeg-android-arm64, path: ffbin }
       - name: The app bundle for Google Play

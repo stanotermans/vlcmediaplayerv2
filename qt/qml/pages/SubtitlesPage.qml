@@ -69,6 +69,20 @@ Column {
                    ["ar", "العربية"], ["hi", "हिन्दी"], ["ja", "日本語"], ["ko", "한국어"], ["zh", "中文"], ["vi", "Tiếng Việt"], ["id", "Bahasa Indonesia"]] } }
     SettingRow { label: "Translate into English"; info: "Whisper writes the subtitles in English, whatever language is spoken."; Toggle { path: "liveTranslate" } }
   }
+  Section {   // #138
+    id: readSec
+    title: "Read aloud"
+    readonly property var ra: page.ctl.readAloud
+    Note { text: qsTr("The computer's own voices read the subtitles aloud, also the live subtitles. On Windows these are the narrator voices; more come with a language pack (Settings → Time & language → Speech). Nothing is sent anywhere. Turn it on and off with T.") }
+    SettingRow { label: "Read subtitles aloud"; Toggle { path: "readAloud" } }
+    SettingRow { label: "Voice"; shown: !!readSec.ra
+                 Select { width: 260; path: "readVoice"; options: readSec.ra ? readSec.ra.voiceOptions : [["", "System default"]] } }
+    SettingRow { label: "Speed"; info: "From slow (−10) to fast (10)."
+                 Select { path: "readRate"; options: [[-6, "Slow"], [-3, "A little slower"], [0, "Normal"], [3, "A little faster"], [6, "Fast"], [10, "Fastest"]] } }
+    SettingRow { label: "Voice volume"; Select { path: "readVolume"; options: [[50, "50 %"], [75, "75 %"], [100, "100 %"]] } }
+    SettingRow { label: "Film sound while reading"; info: "How loud the film itself stays while a line is read."
+                 Select { path: "readDuck"; options: [[100, "Unchanged"], [60, "60 %"], [40, "40 %"], [20, "20 %"], [0, "Silent"]] } }
+  }
   Section {
     title: "Online subtitles (OpenSubtitles)"
     OsAccount { subs: page.ctl.subs; readonly property string searchLabel: "OpenSubtitles" }
