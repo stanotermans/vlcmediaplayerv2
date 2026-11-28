@@ -327,7 +327,11 @@ def audio_sync(c):   # #119, #133, #134: what libVLC does to the sound to stay i
         text = open(vlog, encoding='utf-8', errors='replace').read() if os.path.exists(vlog) else ''
         rs = [(int(m.group(1)), int(m.group(2))) for m in re.finditer(r'resampling ([+-]\d+) Hz of (\d+)', text)]
         started = re.findall(r'(up|down)-sampling', text)
-        dropped = [l for l in text.splitlines() if re.search(r'flushing|playing silence|dropped', l)]
+        # (what the drift correction throws away: a flush or silence, as 3.2.23's patch did. Not VLC's own "buffer too late:
+        # dropped", for a buffer that came seconds late because the machine stalled, as a test machine sometimes does)
+        dropped = [l for l in text.splitlines() if re.search(r'flushing|playing silence', l)]
+        late = [l for l in text.splitlines() if 'buffer too late' in l]
+        if late: print(f'      {name}: {len(late)} buffer(s) the machine delivered too late: {late[0][-70:]}')
         c.ok(not started or rs, f'{name}: libVLC resampled but the core does not say how much (not Vela\'s patched core?)')
         worst = max([abs(r) * 1000.0 / rate for r, rate in rs] or [0])
         c.ok(worst <= 3.01, f'{name}: resampling up to {worst / 10:.2f} % (at most 0.3 %)')
