@@ -1,10 +1,11 @@
 // #140 (smooth motion, prototype): in-between frames on the graphics card, so a 24 fps film moves as smoothly as the
 // screen refreshes (60, 120, 144 Hz). The last two frames are kept; when a new one comes the motion between them is
-// searched (mi_search: wide on a 1/16 copy, then finer on a 1/4 copy; mi_median: smoothed), and on every refresh of
+// searched (mi_search: wide on a 1/32 copy, then finer on a 1/8 copy; mi_median: smoothed), and on every refresh of
 // the screen the frame for that moment is made from both (mi_blend). The picture is one frame behind, like SVP.
+// When the screen cannot stay well ahead of the video (a slow graphics card, software drawing, or a video as fast
+// as the screen), it turns itself off for that video: in-between frames would only make it worse there.
 import QtQuick
 import QtMultimedia
-import QtQuick.Window
 import VLCR
 
 Item {
@@ -45,12 +46,24 @@ Item {
   }
   property var player: null            // the VlcPlayer (frameShown: each new frame once)
   Connections { target: mi.on ? mi.player : null; function onFrameShown() { mi.newFrame(); } }
-  property bool measure: false         // testing: count the screen's refreshes also while off
-  property int missed: 0               // testing: refreshes that took over 1.5 times as long as they should
-  property real worst: 0               // testing: the longest (ms)
   FrameAnimation {
-    running: mi.on || mi.measure
-    onTriggered: { mi.drawn++; if (frameTime > 1.5 / Math.max(30, Screen.refreshRate)) mi.missed++; mi.worst = Math.max(mi.worst, frameTime * 1000); mi.t = mi.forceT >= 0 ? mi.forceT : Math.max(0, Math.min(1, (Date.now() - mi.lastAt) / mi.interval)); }
+    running: mi.on
+    onTriggered: { mi.drawn++; mi.t = mi.forceT >= 0 ? mi.forceT : Math.max(0, Math.min(1, (Date.now() - mi.lastAt) / mi.interval)); }
+  }
+
+  // too slow: each second the screen must draw at least 1.3 times as many frames as came in, else after 2 seconds off
+  property bool tooSlow: false
+  property int checkFrames: 0
+  property int checkDrawn: 0
+  property int slowSeconds: 0
+  onOnChanged: { checkFrames = frames; checkDrawn = drawn; slowSeconds = 0; }
+  Timer {
+    interval: 1000; repeat: true; running: mi.on && !!mi.player && mi.player.playing && !mi.hold
+    onTriggered: {
+      const f = mi.frames - mi.checkFrames, d = mi.drawn - mi.checkDrawn;
+      mi.checkFrames = mi.frames; mi.checkDrawn = mi.drawn;
+      if (f >= 10 && d < f * 1.3) { if (++mi.slowSeconds >= 2) mi.tooSlow = true; } else mi.slowSeconds = 0;
+    }
   }
 
   // the last two frames (with mipmaps: the search reads the small copies from them)

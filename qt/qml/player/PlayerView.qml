@@ -45,7 +45,7 @@ Rectangle {
   readonly property bool upscale: Store.pro && !!(Settings.values.vf || {}).upscale && showVideo && !on360
                                   && video.width * Screen.devicePixelRatio > ctl.player.frameSize.width * 1.05
   readonly property string src: it ? it.src : ""
-  onSrcChanged: { force360 = null; reset360(); }   // another file (not the same one with fresh library data)
+  onSrcChanged: { force360 = null; reset360(); motion.tooSlow = false; }   // another file (not the same one with fresh library data)
   Connections { target: root.ctl.player; function onProjectionChanged() { root.reset360(); } }
   onOn360Changed: if (on360 && force360 === null) ctl.osd(qsTr("360° video: drag to look around"))
 
@@ -126,7 +126,8 @@ Rectangle {
       source: video
       player: root.ctl.player
       frameSize: root.ctl.player.frameSize
-      on: !!Settings.values.motion && root.showVideo && !root.on360 && !root.upscale
+      on: !!Settings.values.motion && root.showVideo && !root.on360 && !root.upscale && !tooSlow
+      onTooSlowChanged: if (tooSlow) root.ctl.osd(qsTr("Smooth motion is off for this video: the screen can't draw frames fast enough"))
     }
     Binding { target: root.ctl.en; property: "motionDelay"; value: motion.on ? Math.round(motion.interval / 10) * 10 : 0 }
     ShaderEffectSource {   // #81: the picture at its own size for the sharp upscaling
