@@ -12,7 +12,7 @@ Rectangle {
     x: 14; y: 12; width: parent.width - 28; spacing: 8
     Row {
       width: parent.width; spacing: 10
-      Image { width: 26; height: 26; sourceSize: Qt.size(52, 52); source: Theme.logo; anchors.verticalCenter: parent.verticalCenter }
+      Image { width: 26; height: 26; sourceSize: Qt.size(52, 52); source: Theme.accentLogo; anchors.verticalCenter: parent.verticalCenter }
       T { text: qsTr("Vela Player Pro"); px: 15; color: Theme.text; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter
           width: parent.width - 36 - price.width }
       T { id: price; visible: !Store.owned; text: Store.price; px: 14; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }

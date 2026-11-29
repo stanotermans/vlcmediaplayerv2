@@ -857,7 +857,7 @@ C.ApplicationWindow {
     Image {
       id: splashLogo
       anchors.centerIn: parent; anchors.verticalCenterOffset: -16
-      width: 96; height: 96; sourceSize: Qt.size(288, 288); source: Theme.logo
+      width: 96; height: 96; sourceSize: Qt.size(288, 288); source: Theme.mobile ? Theme.logo : Theme.accentLogo   // (a phone: carries on from the system's orange splash screen)
       scale: win.booting ? 1 : 1.08
       Behavior on scale { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
     }

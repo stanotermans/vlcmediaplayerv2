@@ -149,7 +149,7 @@ Item {
     Image {
       anchors.horizontalCenter: parent.horizontalCenter
       width: 90; height: 90; sourceSize: Qt.size(180, 180)
-      source: Theme.logo
+      source: Theme.accentLogo
     }
     T { anchors.horizontalCenter: parent.horizontalCenter; text: root.pg.empty ? root.pg.empty.title : ""; px: 18; font.weight: Font.Medium; color: Theme.text }
     T { anchors.horizontalCenter: parent.horizontalCenter; text: root.pg.empty ? root.pg.empty.text : ""; color: Theme.muted }

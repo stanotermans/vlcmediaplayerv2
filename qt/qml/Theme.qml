@@ -23,7 +23,7 @@ QtObject {
   readonly property bool mobile: Qt.platform.os === "android" || Qt.platform.os === "ios"   // touch, no window frame
   // readable text on the accent (a light grey accent needs dark text)
   // the logo (assets/icon.svg without its tile): the sail-shaped play button, always in the app's own colours
-  // (orange and dark, like the app icon), whatever the accent colour
+  // (orange and dark, like the app icon), whatever the accent colour: only a phone's start screen (elsewhere: accentLogo)
   readonly property string logo: "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 80 80"><circle cx="60" cy="60" r="38" fill="#f28c1b"/><path d="M50 38 C 62 50, 64 70, 50 82 L 82 60 Z" fill="#141414"/></svg>')
   // the logo in the accent colour (the title bar, and with its dark tile the window's icon in the taskbar): the sail
   // stays dark, or white on a dark accent so it still shows

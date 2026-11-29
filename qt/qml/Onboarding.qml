@@ -23,7 +23,7 @@ Rectangle {
   // "Choose your language" in each language, so everyone can find their own
   readonly property var hello: ({ en: "Choose your language", nl: "Kies je taal", de: "Wähle deine Sprache", fr: "Choisissez votre langue", es: "Elige tu idioma",
                                   it: "Scegli la tua lingua", pt: "Escolha o seu idioma", pl: "Wybierz język" })
-  readonly property string cone: Theme.logo   // (the app's logo)
+  readonly property string cone: Theme.accentLogo   // (the app's logo, in the accent colour)
   Component.onCompleted: if (!Settings.values.language) Settings.set("language", I18n.detect())   // preselect the system language
 
   function finish() {
