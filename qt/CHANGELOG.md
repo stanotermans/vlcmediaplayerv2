@@ -1,3 +1,8 @@
+## 3.2.29
+- ✨ **Maximum volume** (Settings → Audio): Vela never plays louder than this, whatever the volume bar, the mouse wheel, the keys or the volume boost say. It protects small laptop speakers. No limit by default (#139).
+- 🎨 **The logo in your colour:** the logo at the top left and the icon in the taskbar now have the accent colour you choose in the settings. A shortcut pinned to the taskbar can keep the program's own orange icon.
+- 📖 **Videos from your browser:** the README and the site explain how the Open in VLC extension plays web videos in Vela, and how an extension that shows a frame's own address finds the original link when a site embeds the video from another site (#128).
+
 ## 3.2.28
 - ✨ **Subtitles read aloud** (Settings → Subtitles → Read aloud, or **T**): the computer's own voices read each subtitle line, also the live subtitles. Windows' narrator voices (more with a language pack), macOS' voices, speech-dispatcher on Linux; nothing is sent anywhere. Choose the voice, speed and volume, and how far the film's sound goes down while a line is read (#138).
 

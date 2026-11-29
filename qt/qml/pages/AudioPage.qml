@@ -22,6 +22,8 @@ Column {
   Section {
     title: "Volume"
     Slider { label: "Volume boost"; min: 0; max: 200; path: "gain"; fmt: v => v + "%"; ticks: 2 }
+    SettingRow { label: "Maximum volume"; info: "Vela never plays louder than this, whatever the volume bar, the mouse wheel, the keys or the boost say. It protects small laptop speakers. For sudden loud moments, the compressor (Effects, above) helps too."   // #139
+                 Select { path: "maxVolume"; options: [[200, "No limit"], [100, "100 %"], [90, "90 %"], [80, "80 %"], [70, "70 %"], [60, "60 %"], [50, "50 %"]] } }
   }
   Section {
     title: "Audio sync"

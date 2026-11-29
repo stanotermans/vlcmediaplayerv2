@@ -565,6 +565,7 @@ C.ApplicationWindow {
            onLoaded: item.ctl = win
            onStatusChanged: if (status === Loader.Error) { console.warn("read aloud: not available"); osd(qsTr("Reading aloud is not available on this system")); } }
   readonly property var readAloud: readAloudLoader.item
+  property Connections iconColour: Connections { target: Theme; enabled: !Theme.mobile; function onAccentChanged() { System.setIcon(win, Theme.logoSvg(true)); } }
   property alias sb: sb
   property alias quick: quick
   property alias playerView: playerView
@@ -651,6 +652,7 @@ C.ApplicationWindow {
     if (before && before !== System.version && !shotPath) Qt.callLater(() => dialog("dialogs/WhatsNew.qml", { since: before }));
     Settings.set("lastVersion", System.version);
     System.mediaAttach(win);
+    if (!Theme.mobile) System.setIcon(win, Theme.logoSvg(true));   // the taskbar's icon in the accent colour too
     if (mac) {   // #108: the menu bar at the top of the screen, and the system's window buttons
       System.styleWindow(win, "main");
       const mc = Qt.createComponent("MacMenu.qml");
@@ -795,7 +797,7 @@ C.ApplicationWindow {
       spacing: 4
       Image {   // the logo: Vela Player's sail in the accent colour
         width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter; sourceSize: Qt.size(36, 36)
-        source: Theme.logo
+        source: Theme.accentLogo
       }
       IconButton { id: menuBtn; html: "menuBtn"; width: 28; height: 28; tip: qsTr("Menu")
                    onClicked: { const p = menuBtn.mapToItem(null, 0, menuBtn.height + 4); win.titleMenu(p.x, p.y); } }

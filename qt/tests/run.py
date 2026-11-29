@@ -355,6 +355,21 @@ def read_aloud(c):   # #138: each new subtitle line goes to the voice (Qt's sile
     c.eq('paused', 'false 1'); c.eq('off', 'false 1')
 
 @test
+def accent_logo(c):   # the logo in the title bar and the window's icon (the taskbar) follow the accent colour, also when it changes
+    c.vals, _ = run(c.name, ['nowait', 'set:accent="#3b82f6"', 'wait:1500', 'log:"t1=" + Theme.accentLogo.indexOf("3b82f6") + " " + Theme.sail', 'log:"i1=" + System.testIconColor(win)',
+                             'set:accent="#f28c1b"', 'wait:400', 'log:"i2=" + System.testIconColor(win)', 'log:"t2=" + Theme.accentLogo.indexOf("f28c1b") + " " + Theme.sail'])
+    c.ok(not (c.get('t1') or '-1').startswith('-1'), f'the title-bar logo in blue: {c.get("t1")}')
+    c.eq('i1', '#3b82f6'); c.eq('i2', '#f28c1b'); c.ok((c.get('t2') or '').endswith('#141414'), f'a dark sail on orange: {c.get("t2")}')
+
+@test
+def max_volume(c):   # #139: the maximum volume holds for the bar, the keys and the wheel, and for the boost; lowering it lowers what plays
+    c.vals, _ = run(c.name, ['set:volume=0.5', 'set:gain=100'] + PLAY('video.mp4', 1200) + ['set:maxVolume=80',
+                             'log:(pb.setVol(1), "bar=" + pb.volume + " " + player.volume)', 'key:ArrowUp', 'wait:200', 'log:"key=" + pb.volume + " " + player.volume',
+                             'set:gain=200', 'wait:200', 'log:"boost=" + pb.volume + " " + player.volume',
+                             'set:maxVolume=200', 'set:gain=100', 'log:(pb.setVol(1), "free=" + pb.volume + " " + player.volume)'])
+    c.eq('bar', '0.8 80'); c.eq('key', '0.8 80'); c.ok((c.get('boost') or '').endswith(' 80'), f'with the boost still at most 80: {c.get("boost")}'); c.eq('free', '1 100')
+
+@test
 def live_subs(c):   # #132: live subtitles: Whisper (tiny model) writes what is said in a speech sample as a subtitle track (paused: it works ahead), which can be saved as .srt
     f = os.path.join(A.media, 'extra', 'speech.wav')
     models = os.environ.get('VLCR_WHISPER_MODELS', '')

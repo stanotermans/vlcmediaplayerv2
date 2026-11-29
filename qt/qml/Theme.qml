@@ -25,6 +25,16 @@ QtObject {
   // the logo (assets/icon.svg without its tile): the sail-shaped play button, always in the app's own colours
   // (orange and dark, like the app icon), whatever the accent colour
   readonly property string logo: "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 20 80 80"><circle cx="60" cy="60" r="38" fill="#f28c1b"/><path d="M50 38 C 62 50, 64 70, 50 82 L 82 60 Z" fill="#141414"/></svg>')
+  // the logo in the accent colour (the title bar, and with its dark tile the window's icon in the taskbar): the sail
+  // stays dark, or white on a dark accent so it still shows
+  readonly property string sail: (0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b) > 0.45 ? "#141414" : "#ffffff"
+  function logoSvg(tile) {
+    const a = "#" + [accent.r, accent.g, accent.b].map(v => ("0" + Math.round(v * 255).toString(16)).slice(-2)).join("");
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (tile ? '0 0 120 120' : '20 20 80 80') + '">'
+      + (tile ? '<rect width="120" height="120" rx="28" fill="#141414"/>' : '')
+      + '<circle cx="60" cy="60" r="38" fill="' + a + '"/><path d="M50 38 C 62 50, 64 70, 50 82 L 82 60 Z" fill="' + sail + '"/></svg>';
+  }
+  readonly property string accentLogo: "data:image/svg+xml;utf8," + encodeURIComponent(logoSvg(false))
   readonly property color accentText: (0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b) > 0.6 ? "#111111" : "#ffffff"
   readonly property color white: Qt.rgba(1, 1, 1, 1)
   readonly property color black0: Qt.rgba(0, 0, 0, 1)

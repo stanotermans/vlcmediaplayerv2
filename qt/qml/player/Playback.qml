@@ -150,9 +150,12 @@ QtObject {
   // ---------- volume (0…1 like v2.x; above 100 % via Settings → Audio → gain) ----------
   readonly property real volume: Settings.values.volume ?? 0.8
   property real duck: 1   // #138: the film's sound while a subtitle is read aloud (ReadAloud.qml)
-  property Binding volBinding: Binding { target: pb.player; property: "volume"; value: Math.round(Math.min(2, pb.volume * (Settings.values.gain || 100) / 100) * pb.duck * 100) }
-  function setVol(v) { Settings.set("volume", Math.round(Math.min(1, Math.max(0, v)) * 100) / 100); }
-  function volOsd() { osd(qsTr("Volume %1%").arg(Math.round(volume * 100))); }
+  // #139: never louder than the maximum (Settings → Audio), whatever the bar, the wheel, the keys and the boost say
+  readonly property real maxOut: Math.max(0.1, Math.min(2, (Settings.values.maxVolume || 200) / 100))
+  readonly property real volTop: Math.min(1, maxOut * 100 / (Settings.values.gain || 100))   // the highest the bar goes
+  property Binding volBinding: Binding { target: pb.player; property: "volume"; value: Math.round(Math.min(pb.maxOut, pb.volume * (Settings.values.gain || 100) / 100) * pb.duck * 100) }
+  function setVol(v) { Settings.set("volume", Math.round(Math.min(volTop, Math.max(0, v)) * 100) / 100); }
+  function volOsd() { osd(volume >= volTop - 0.001 && volTop < 1 ? qsTr("Volume %1% (maximum)").arg(Math.round(volume * 100)) : qsTr("Volume %1%").arg(Math.round(volume * 100))); }
   function toggleMute() { player.muted = !player.muted; osd(player.muted ? qsTr("Muted") : qsTr("Volume %1%").arg(Math.round(volume * 100))); }
 
   // ---------- speed, and hold for 2× (#46): while Shift+Space or the mouse button on the video is held ----------

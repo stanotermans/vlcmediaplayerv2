@@ -63,6 +63,8 @@ public:
   Q_INVOKABLE void minimize(QWindow *w);   // #129: Windows' own minimise (Qt's kept its own state and could fight the restore)
   Q_INVOKABLE bool testZoomed(QWindow *w) const;   // testing: whether Windows itself has the window maximised (elsewhere: Qt's state)
   Q_INVOKABLE void testRestore(QWindow *w);
+  Q_INVOKABLE void setIcon(QWindow *w, const QString &svg);   // the window's icon (the taskbar) from an SVG: the logo in the accent colour
+  Q_INVOKABLE QString testIconColor(QWindow *w) const;   // testing: the colour of the icon's circle
   // #131: how long each part of the start took, kept in startup.log in the data folder (the last 30 starts)
   static void startClock();                      // first thing in main()
   Q_INVOKABLE static void mark(const QString &stage);

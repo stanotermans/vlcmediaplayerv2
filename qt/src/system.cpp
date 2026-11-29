@@ -34,6 +34,11 @@
 #include <QTimer>
 #include <QUrl>
 #include <QWindow>
+#include <QIcon>
+#include <QImage>
+#include <QPainter>
+#include <QPixmap>
+#include <QSvgRenderer>
 #include <QGuiApplication>
 #include <QCursor>
 #include <QMouseEvent>
@@ -503,6 +508,27 @@ void System::restoreNormal(QWindow *w) {
   if (w->handle() && IsZoomed(reinterpret_cast<HWND>(w->winId()))) { ShowWindow(reinterpret_cast<HWND>(w->winId()), SW_RESTORE); return; }
 #endif
   w->showNormal();
+}
+void System::setIcon(QWindow *w, const QString &svg) {
+  if (!w) return;
+  QSvgRenderer r(svg.toUtf8());
+  if (!r.isValid()) return;
+  QIcon icon;
+  for (int px : { 16, 20, 24, 32, 40, 48, 64, 128, 256 }) {
+    QPixmap pm(px, px);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    r.render(&p);
+    p.end();
+    icon.addPixmap(pm);
+  }
+  w->setIcon(icon);   // (Windows: the taskbar button and Alt+Tab; a pinned shortcut keeps the program's own icon)
+}
+QString System::testIconColor(QWindow *w) const {
+  if (!w || w->icon().isNull()) return {};
+  const QImage img = w->icon().pixmap(64, 64).toImage();
+  return img.pixelColor(img.width() / 2, img.height() * 17 / 64).name();   // (inside the circle, above the sail)
 }
 void System::minimize(QWindow *w) {
   if (!w) return;

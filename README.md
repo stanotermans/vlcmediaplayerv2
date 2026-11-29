@@ -127,6 +127,9 @@ The app is not code-signed (that requires a paid certificate), so your system sh
 | `F1` | All shortcuts | `Ctrl+Q` | Quit |
 </details>
 
+### 🌐 Videos from your browser ("Open in VLC")
+With the browser extension [Open in VLC](https://github.com/andy-portmen/open-in-vlc) set to Vela Player, a video or stream on a web page plays in Vela (with the page as referrer, so sites that require it work). Some sites embed the video from another site in a frame, such as Dailymotion videos on anime sites or match videos on sports sites, and the extension then sends a link that doesn't play. An extension that shows the frame's own address, such as [checkIframe](https://github.com/CarlosAMolina/checkIframe) or *Iframe Quicklink*, finds the original link (for example `geo.dailymotion.com/player/…?video=…`), and that one plays. Thanks to darklight9630-arch for finding this (#128).
+
 ## 🖼️ Screenshots
 
 | Onboarding | Player with quick settings |
