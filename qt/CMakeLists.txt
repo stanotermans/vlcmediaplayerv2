@@ -35,7 +35,7 @@ qt_add_qml_module(vlcr
     qml/library/Rail.qml qml/library/SidePanel.qml qml/library/Browser.qml qml/library/Card.qml qml/library/ListRow.qml
     qml/player/Playback.qml qml/player/PlayerView.qml qml/player/ControlBar.qml qml/player/SeekBar.qml
     qml/player/MiniPlayer.qml qml/player/PhoneMiniBar.qml qml/player/PhoneControls.qml qml/player/PipWindow.qml qml/player/PixelCat.qml
-    qml/player/Subtitles.qml qml/player/SubtitleView.qml qml/player/LyricsView.qml qml/player/ReadAloud.qml
+    qml/player/Subtitles.qml qml/player/SubtitleView.qml qml/player/LyricsView.qml qml/player/ReadAloud.qml qml/player/Motion.qml
     qml/dialogs/Ask.qml qml/dialogs/NewPlaylist.qml qml/dialogs/Network.qml qml/dialogs/MediaInfo.qml qml/dialogs/Bookmarks.qml qml/dialogs/SearchSubs.qml
     qml/controls/T.qml qml/controls/Icon.qml qml/controls/IconButton.qml qml/controls/Button.qml
     qml/controls/Toggle.qml qml/controls/Segmented.qml qml/controls/Swatches.qml qml/controls/Slider.qml
@@ -57,6 +57,7 @@ qt_add_qml_module(vlcr
 qt_add_shaders(vlcr "shaders"
   PREFIX "/"
   FILES shaders/videofx.frag shaders/view360.frag shaders/upscale.frag shaders/rcas.frag
+        shaders/mi_search.frag shaders/mi_median.frag shaders/mi_blend.frag   # #140
 )
 target_include_directories(vlcr PRIVATE src)
 target_compile_definitions(vlcr PRIVATE VLCR_VERSION="${PROJECT_VERSION}")   # the version lives here only

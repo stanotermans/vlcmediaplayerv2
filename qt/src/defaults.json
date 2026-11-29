@@ -145,6 +145,7 @@
   },
   "gain": 100,
   "maxVolume": 200,
+  "motion": false,
   "subAuto": true,
   "subLang": "",
   "lrcAuto": true,

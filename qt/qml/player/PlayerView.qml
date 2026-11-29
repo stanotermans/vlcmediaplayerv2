@@ -19,6 +19,7 @@ Rectangle {
   readonly property bool hideCursor: false
   color: showVideo ? "#000000" : Theme.stage
   property alias pixelCat: pixelCat   // testing
+  property alias motion: motion   // #140 (testing)
   clip: true
 
   // ---------- #78: 360° video: drag to look around, the wheel zooms (VLC's own default view: 80°) ----------
@@ -118,6 +119,16 @@ Rectangle {
         }
       }
     }
+    Motion {   // #140: smooth motion, in-between frames (prototype)
+      id: motion
+      parent: box
+      x: video.x; y: video.y; width: video.width; height: video.height
+      source: video
+      player: root.ctl.player
+      frameSize: root.ctl.player.frameSize
+      on: !!Settings.values.motion && root.showVideo && !root.on360 && !root.upscale
+    }
+    Binding { target: root.ctl.en; property: "motionDelay"; value: motion.on ? Math.round(motion.interval / 10) * 10 : 0 }
     ShaderEffectSource {   // #81: the picture at its own size for the sharp upscaling
       id: srcUp
       sourceItem: root.upscale ? video : null

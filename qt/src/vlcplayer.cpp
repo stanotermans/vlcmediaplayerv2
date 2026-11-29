@@ -685,6 +685,7 @@ void VlcPlayer::show(const QVideoFrame &fr) {
   sampleBars(fr);   // #137
   if (m_sink) m_sink->setVideoFrame(fr);
   if (m_extra) m_extra->setVideoFrame(fr);
+  emit frameShown();
 }
 
 static QSize g_fmtIn, g_fmtLines;   // (testing: the size libVLC asked for, see onFormat)

@@ -21,10 +21,14 @@ QtObject {
     if (Settings.values.widenOn) { f.push("stereo_widen"); o.push(["stereowiden-delay", "f", w.delay], ["stereowiden-feedback", "f", w.feedback], ["stereowiden-crossfeed", "f", w.crossfeed], ["stereowiden-dry-mix", "f", w.dry]); }
     player.setAudioFx(f.join(":"), o);
   }
+  // #140: smooth motion shows the picture one frame late, so the sound waits as long
+  property real motionDelay: 0
+  onMotionDelayChanged: applyDelay()
+  function applyDelay() { player.setAudioDelay((Settings.values.audioDelay || 0) + motionDelay); }
   function applyAll() {
     applyEq(); applyFx();
     player.setStereo(Settings.values.surround === false);
-    player.setAudioDelay(Settings.values.audioDelay || 0);
+    en.applyDelay();
     player.setFastSeek(!!Settings.values.fastSeek);
   }
   property Connections settings: Connections {
@@ -33,7 +37,7 @@ QtObject {
       if (p.startsWith("eq")) en.applyEq();
       else if (/^(comp|reverb|widen)/.test(p)) en.applyFx();
       else if (p === "surround") en.player.setStereo(Settings.values.surround === false);
-      else if (p === "audioDelay") en.player.setAudioDelay(Settings.values.audioDelay || 0);
+      else if (p === "audioDelay") en.applyDelay();
       else if (p === "fastSeek") en.player.setFastSeek(!!Settings.values.fastSeek);
     }
   }

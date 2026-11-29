@@ -125,6 +125,7 @@ public:
   void setAutoCropOn(bool on);
   Q_INVOKABLE QVariantMap testBars() const;   // testing: what the last frame alone shows
 signals:
+  void frameShown();   // #140: each new frame, once (smooth motion keeps the last two)
   void autoCropChanged();
   void videoSinkChanged();
   void timeChanged();

@@ -355,6 +355,16 @@ def read_aloud(c):   # #138: each new subtitle line goes to the voice (Qt's sile
     c.eq('paused', 'false 1'); c.eq('off', 'false 1')
 
 @test
+def smooth_motion(c):   # #140: in-between frames: each new frame counted once, the screen draws more often than the video, the sound waits a frame
+    c.vals, _ = run(c.name, ['set:motion=true'] + PLAY('video.mp4', 2500) + ['log:"a=" + playerView.motion.frames + " " + playerView.motion.drawn + " " + Date.now()', 'wait:2000',
+                             'log:"b=" + playerView.motion.frames + " " + playerView.motion.drawn + " " + Date.now()', 'log:"on=" + playerView.motion.on + " " + en.motionDelay',
+                             'set:motion=false', 'wait:300', 'log:"off=" + playerView.motion.on + " " + en.motionDelay'])
+    a, b = [list(map(int, (c.get(k) or '0 0 0').split())) for k in ('a', 'b')]
+    secs = max(0.001, (b[2] - a[2]) / 1000); fps, hz = (b[0] - a[0]) / secs, (b[1] - a[1]) / secs
+    c.ok(15 < fps < 65, f'new frames per second: {fps:.1f}'); c.ok(hz > fps * 1.4, f'the screen drew {hz:.0f} a second, more than the video ({fps:.1f})')
+    on = (c.get('on') or '').split(); c.ok(on[:1] == ['true'] and 15 <= float(on[1]) <= 70, f'on, and the sound waits a frame: {c.get("on")}'); c.eq('off', 'false 0')
+
+@test
 def accent_logo(c):   # the logo in the title bar and the window's icon (the taskbar) follow the accent colour, also when it changes
     c.vals, _ = run(c.name, ['nowait', 'set:accent="#3b82f6"', 'wait:1500', 'log:"t1=" + Theme.accentLogo.indexOf("3b82f6") + " " + Theme.sail', 'log:"i1=" + System.testIconColor(win)',
                              'set:accent="#f28c1b"', 'wait:400', 'log:"i2=" + System.testIconColor(win)', 'log:"t2=" + Theme.accentLogo.indexOf("f28c1b") + " " + Theme.sail'])

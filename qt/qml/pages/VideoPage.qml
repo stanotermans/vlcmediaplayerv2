@@ -11,6 +11,8 @@ Column {
     SettingRow { label: "Default aspect ratio"; Select { path: "aspect"; options: [["", "Default"], ["fill", "Fill (crop)"], ["stretch", "Stretch"]] } }
     SettingRow { label: "Remove black bars automatically"; info: "Black bars inside the video (letterbox or pillarbox) are cut off. Vela finds them in the first seconds and after a seek. Your own crop (Video → Crop) goes first."   // #137
                  Toggle { path: "autoCrop" } }
+    SettingRow { label: "Smooth motion (experimental)"; info: "Makes in-between frames on the graphics card, so a 24 or 30 fps video moves as smoothly as your screen refreshes. The picture is one frame later (the sound waits for it). Things that change shape quickly can blur a little. Not with the 360° view or sharp upscaling."   // #140
+                 Toggle { path: "motion" } }
     // #126
     SettingRow { label: "Deinterlacing"; info: "Removes the comb lines of interlaced video (old TV recordings, DVDs). Automatic only does it for interlaced video; Off saves processing power."
                  Select { path: "deinterlace"; options: [["auto", "Automatic"], ["off", "Off"], ["on", "On"]] } }
