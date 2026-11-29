@@ -52,6 +52,7 @@ Item {
   }
 
   // too slow: each second the screen must draw at least 1.3 times as many frames as came in, else after 2 seconds off
+  // (what the video should have plays a role too: a stalled picture lets fewer frames in)
   property bool tooSlow: false
   property int checkFrames: 0
   property int checkDrawn: 0
@@ -62,7 +63,8 @@ Item {
     onTriggered: {
       const f = mi.frames - mi.checkFrames, d = mi.drawn - mi.checkDrawn;
       mi.checkFrames = mi.frames; mi.checkDrawn = mi.drawn;
-      if (f >= 10 && d < f * 1.3) { if (++mi.slowSeconds >= 2) mi.tooSlow = true; } else mi.slowSeconds = 0;
+      // (at least 24 a second: when the drawing chokes, fewer video frames come in too, so those alone don't tell)
+      if (d < Math.max(f, 24) * 1.3) { if (++mi.slowSeconds >= 2) mi.tooSlow = true; } else mi.slowSeconds = 0;
     }
   }
 

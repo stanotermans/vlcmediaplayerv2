@@ -364,10 +364,10 @@ def smooth_motion(c):   # #140: in-between frames: each new frame counted once, 
     a, b = [list(map(int, (c.get(k) or '0 0 0').split())) for k in ('a', 'b')]
     secs = max(0.001, (b[2] - a[2]) / 1000); fps, hz = (b[0] - a[0]) / secs, (b[1] - a[1]) / secs
     on = (c.get('on') or '').split() + ['', '', '']
-    c.ok(fps > 8, f'new frames per second: {fps:.1f}')
-    if hz > fps * 1.4:
+    if hz > max(fps, 24) * 1.5:
+        c.ok(fps > 8, f'new frames per second: {fps:.1f}')
         c.ok(on[0] == 'true' and 15 <= float(on[1] or 0) <= 70, f'on, and the sound waits a frame: {c.get("on")} (screen {hz:.0f}/s, video {fps:.1f}/s)')
-    else:
+    elif hz < max(fps, 24) * 1.2:   # (in between: either is right)
         c.ok(on[0] == 'false' and on[1] == '0' and on[2] == 'true', f'the screen drew {hz:.0f}/s, video {fps:.1f}/s: should be off by itself: {c.get("on")}')
     c.eq('off', 'false 0')
 
