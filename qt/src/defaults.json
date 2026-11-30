@@ -146,6 +146,7 @@
   "gain": 100,
   "maxVolume": 200,
   "motion": false,
+  "motionRate": 0,
   "subAuto": true,
   "subLang": "",
   "lrcAuto": true,

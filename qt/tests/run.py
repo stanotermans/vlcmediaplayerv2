@@ -360,6 +360,7 @@ def smooth_motion(c):   # #140: in-between frames: each new frame counted once, 
     c.vals, _ = run(c.name, ['set:motion=true'] + PLAY('video.mp4', 1200) + ['log:"a=" + playerView.motion.frames + " " + playerView.motion.drawn + " " + Date.now()', 'wait:1500',
                              'log:"b=" + playerView.motion.frames + " " + playerView.motion.drawn + " " + Date.now()', 'wait:2500',
                              'log:"on=" + playerView.motion.on + " " + en.motionDelay + " " + playerView.motion.tooSlow',
+                             'set:motionRate=2'] + [x for _ in range(12) for x in ('wait:23', 'log:"r=" + playerView.motion.t')] + ['set:motionRate=0',
                              'set:motion=false', 'wait:300', 'log:"off=" + playerView.motion.on + " " + en.motionDelay'])
     a, b = [list(map(int, (c.get(k) or '0 0 0').split())) for k in ('a', 'b')]
     secs = max(0.001, (b[2] - a[2]) / 1000); fps, hz = (b[0] - a[0]) / secs, (b[1] - a[1]) / secs
@@ -369,6 +370,9 @@ def smooth_motion(c):   # #140: in-between frames: each new frame counted once, 
         c.ok(on[0] == 'true' and 15 <= float(on[1] or 0) <= 70, f'on, and the sound waits a frame: {c.get("on")} (screen {hz:.0f}/s, video {fps:.1f}/s)')
     elif hz < max(fps, 24) * 1.2:   # (in between: either is right)
         c.ok(on[0] == 'false' and on[1] == '0' and on[2] == 'true', f'the screen drew {hz:.0f}/s, video {fps:.1f}/s: should be off by itself: {c.get("on")}')
+    if on[0] == 'true':   # #140: 2× (Settings → Video → In-between frames): only the frames and the moment halfway
+        ts = sorted(set(c.vals.get('r', [])))
+        c.ok(ts and set(ts) <= {'0', '0.5', '1'}, f'with 2×, the moments shown: {ts}')
     c.eq('off', 'false 0')
 
 @test

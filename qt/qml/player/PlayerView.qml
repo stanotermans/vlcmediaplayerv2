@@ -130,6 +130,7 @@ Rectangle {
       source: video
       player: root.ctl.player
       frameSize: root.ctl.player.frameSize
+      rate: Settings.values.motionRate || 0
       on: !!Settings.values.motion && root.showVideo && !root.on360 && !root.upscale && !tooSlow
       layer.enabled: on && video.filtered
       layer.effect: fxEffect

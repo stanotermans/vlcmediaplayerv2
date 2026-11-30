@@ -13,6 +13,8 @@ Column {
                  Toggle { path: "autoCrop" } }
     SettingRow { label: "Smooth motion (experimental)"; info: "Makes in-between frames on the graphics card, so a 24 or 30 fps video moves as smoothly as your screen refreshes. The picture is one frame later (the sound waits for it). Things that change shape quickly can blur a little. Not with the 360° view or sharp upscaling."   // #140
                  Toggle { path: "motion" } }
+    SettingRow { label: "In-between frames"; shown: !!Settings.values.motion; info: "2× puts one in-between frame between two frames of the video (24 fps becomes 48), 3× two, 4× three. Fewer in-between frames show fewer mistakes. 'As many as the screen' makes a new one on every refresh of your screen."   // #140
+                 Select { path: "motionRate"; options: [[2, "2×"], [3, "3×"], [4, "4×"], [0, "As many as the screen"]] } }
     // #126
     SettingRow { label: "Deinterlacing"; info: "Removes the comb lines of interlaced video (old TV recordings, DVDs). Automatic only does it for interlaced video; Off saves processing power."
                  Select { path: "deinterlace"; options: [["auto", "Automatic"], ["off", "Off"], ["on", "On"]] } }

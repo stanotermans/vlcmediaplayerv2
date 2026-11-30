@@ -57,7 +57,7 @@ qt_add_qml_module(vlcr
 qt_add_shaders(vlcr "shaders"
   PREFIX "/"
   FILES shaders/videofx.frag shaders/view360.frag shaders/upscale.frag shaders/rcas.frag
-        shaders/mi_search.frag shaders/mi_median.frag shaders/mi_blend.frag   # #140
+        shaders/mi_search.frag shaders/mi_median.frag shaders/mi_pick.frag shaders/mi_blend.frag   # #140
 )
 target_include_directories(vlcr PRIVATE src)
 target_compile_definitions(vlcr PRIVATE VLCR_VERSION="${PROJECT_VERSION}")   # the version lives here only
