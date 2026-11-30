@@ -16,6 +16,7 @@ Item {
   property real forceT: -1             // testing: hold the moment (0…1)
   property real showVectors: 0         // testing: the vectors as colours
   property real thresh: 0.25
+  property real cutLimit: 0.12           // the average cost (a colour difference 0…1 per channel) of a scene change
   // the search: a wide one on a 1/coarseDiv copy (±coarseRange of its pixels), refined on a 1/fineDiv copy
   // (4K: one step coarser, so the work stays the same as for 1080p)
   property int fineDiv: fw > 2600 ? 16 : 8
@@ -91,7 +92,7 @@ Item {
       readonly property real bias: 0.06
       fragmentShader: "qrc:/shaders/mi_search.frag.qsb"
     }
-    ShaderEffectSource { id: coarseTex; sourceItem: mi.on ? coarse : null; hideSource: true; format: ShaderEffectSource.RGBA16F; textureSize: Qt.size(coarse.width, coarse.height); smooth: true; visible: false }
+    ShaderEffectSource { id: coarseTex; sourceItem: mi.on ? coarse : null; hideSource: true; format: ShaderEffectSource.RGBA16F; textureSize: Qt.size(coarse.width, coarse.height); smooth: true; mipmap: true; visible: false }   // (mipmaps: the average cost, for scene changes)
     ShaderEffect {
       id: fine
       width: Math.ceil(mi.fw / mi.fineDiv); height: Math.ceil(mi.fh / mi.fineDiv)
@@ -127,6 +128,8 @@ Item {
     readonly property real t: mi.t
     readonly property real thresh: mi.thresh
     readonly property real show: mi.showVectors
+    readonly property var costs: coarseTex
+    readonly property real cutLimit: mi.cutLimit
     fragmentShader: "qrc:/shaders/mi_blend.frag.qsb"
   }
   // testing: the in-between frame at its own size

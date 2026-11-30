@@ -40,7 +40,7 @@ void main() {
     if (usePrior > 0.5) {   // the coarse vectors here and around
         for (int j = -1; j <= 1; ++j)
             for (int i = -1; i <= 1; ++i) {
-                vec2 v = texture(prior, p + vec2(float(i), float(j)) * priorStep).xy;
+                vec2 v = textureLod(prior, p + vec2(float(i), float(j)) * priorStep, 0.0).xy;
                 float c = cost(p, v) + (i == 0 && j == 0 ? 0.0 : bias * 2.0);
                 if (c < best) { best = c; base = v; }
             }

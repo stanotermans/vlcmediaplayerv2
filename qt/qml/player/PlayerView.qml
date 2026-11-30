@@ -49,6 +49,26 @@ Rectangle {
   Connections { target: root.ctl.player; function onProjectionChanged() { root.reset360(); } }
   onOn360Changed: if (on360 && force360 === null) ctl.osd(qsTr("360° video: drag to look around"))
 
+  Component {   // the video filters (Video → Filters) on the graphics card: on the picture, or with smooth motion on its in-between frames (#140)
+    id: fxEffect
+    ShaderEffect {
+      readonly property real brightness: (stage.vf.brightness ?? 100) / 100
+      readonly property real contrast: (stage.vf.contrast ?? 100) / 100
+      readonly property real saturate: (stage.vf.saturate ?? 100) / 100
+      readonly property real hue: (stage.vf.hue || 0) * Math.PI / 180
+      readonly property real sepia: (stage.vf.sepia || 0) / 100
+      readonly property real gray: stage.vf.gray ? 1 : 0
+      readonly property real negate: stage.vf.negate ? 1 : 0
+      readonly property real posterize: stage.vf.posterize ? 1 : 0
+      readonly property real gamma: stage.vf.gamma ?? 1
+      readonly property real sharpen: stage.vf.sharpen || 0
+      readonly property real grain: stage.vf.grain || 0
+      property real time: 0
+      readonly property size texel: Qt.size(1 / Math.max(1, width), 1 / Math.max(1, height))
+      NumberAnimation on time { running: (stage.vf.grain || 0) > 0 && root.ctl.player.playing; from: 0; to: 100; duration: 100000; loops: Animation.Infinite }
+      fragmentShader: "qrc:/shaders/videofx.frag.qsb"
+    }
+  }
   Rectangle {   // .floor
     visible: !root.showVideo && !root.abOn && !root.ctl.sb.lyricsOn
     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
@@ -91,24 +111,8 @@ Rectangle {
         y: -stage.crop.t * box.height / stage.ch
         readonly property bool filtered: Store.pro && (stage.vf.brightness !== 100 || stage.vf.contrast !== 100 || stage.vf.saturate !== 100 || !!stage.vf.hue || !!stage.vf.sepia
                                          || !!stage.vf.gray || !!stage.vf.negate || !!stage.vf.posterize || (stage.vf.gamma ?? 1) !== 1 || !!stage.vf.sharpen || !!stage.vf.grain)
-        layer.enabled: filtered
-        layer.effect: ShaderEffect {
-          readonly property real brightness: (stage.vf.brightness ?? 100) / 100
-          readonly property real contrast: (stage.vf.contrast ?? 100) / 100
-          readonly property real saturate: (stage.vf.saturate ?? 100) / 100
-          readonly property real hue: (stage.vf.hue || 0) * Math.PI / 180
-          readonly property real sepia: (stage.vf.sepia || 0) / 100
-          readonly property real gray: stage.vf.gray ? 1 : 0
-          readonly property real negate: stage.vf.negate ? 1 : 0
-          readonly property real posterize: stage.vf.posterize ? 1 : 0
-          readonly property real gamma: stage.vf.gamma ?? 1
-          readonly property real sharpen: stage.vf.sharpen || 0
-          readonly property real grain: stage.vf.grain || 0
-          property real time: 0
-          readonly property size texel: Qt.size(1 / Math.max(1, width), 1 / Math.max(1, height))
-          NumberAnimation on time { running: (stage.vf.grain || 0) > 0 && root.ctl.player.playing; from: 0; to: 100; duration: 100000; loops: Animation.Infinite }
-          fragmentShader: "qrc:/shaders/videofx.frag.qsb"
-        }
+        layer.enabled: filtered && !motion.on
+        layer.effect: fxEffect
         // DVD menus: the mouse moves the highlight, a click presses the button under it
         MouseArea {
           anchors.fill: parent
@@ -127,6 +131,8 @@ Rectangle {
       player: root.ctl.player
       frameSize: root.ctl.player.frameSize
       on: !!Settings.values.motion && root.showVideo && !root.on360 && !root.upscale && !tooSlow
+      layer.enabled: on && video.filtered
+      layer.effect: fxEffect
       onTooSlowChanged: if (tooSlow) root.ctl.osd(qsTr("Smooth motion is off for this video: the screen can't draw frames fast enough"))
     }
     Binding { target: root.ctl.en; property: "motionDelay"; value: motion.on ? Math.round(motion.interval / 10) * 10 : 0 }
