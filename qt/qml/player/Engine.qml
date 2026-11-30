@@ -86,6 +86,14 @@ QtObject {
     // #127: streams in several qualities (HLS / DASH, YouTube) never above the chosen height
     const mq = Number(Settings.values.maxQuality) || 0;
     if (mq > 0) o.push(":adaptive-maxheight=" + mq, ":preferred-resolution=" + mq);
+    // #141: the network buffer (Settings → Playback), in seconds. HLS and DASH streams (.m3u8, .mpd) go through VLC's
+    // adaptive-streaming module, which keeps its own buffer (15 s behind a live stream, up to 30 s ahead) and does not
+    // follow network-caching: 30 and 60 s stretch that buffer too. (Before the extra options, so those still win.)
+    const nb = Number(Settings.values.netBuffer) || 0;
+    if (nb > 0) {
+      o.push(":network-caching=" + nb * 1000);
+      if (nb >= 30) o.push(":adaptive-livedelay=" + nb * 1000, ":adaptive-maxbuffer=" + nb * 2000);
+    }
     for (const a of extraArgs()) o.push(":" + a.slice(2));   // #123
     for (const so of (srcOpts[src] || [])) o.push(so);   // #128
     const x = extra[src];

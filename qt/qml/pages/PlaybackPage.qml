@@ -11,6 +11,8 @@ Column {
                  Toggle { path: "fastSeek" } }
     SettingRow { label: "Always play with FFmpeg"; info: "File types (extensions) that VLC reads and decodes with FFmpeg, for files that don't play well otherwise. Separate them with commas. Also in the right-click menu of a file."
                  TextField { width: 220; path: "classicTypes"; placeholder: "e.g. tgv, bik" } }
+    SettingRow { label: "Network buffer"; info: "How much of a stream Vela loads ahead before it plays. More helps against stuttering on a slow or unsteady connection, but a stream takes longer to start. HLS and DASH streams (.m3u8, .mpd, most streaming sites) already keep about 15 seconds themselves, so for those only 30 and 60 seconds make a difference. Applies from the next stream on."   // #141
+                 Select { path: "netBuffer"; options: [[0, "Default"], [1, "1 second"], [3, "3 seconds"], [5, "5 seconds"], [10, "10 seconds"], [30, "30 seconds"], [60, "60 seconds"]] } }
     SettingRow { label: "Extra VLC options"; info: "VLC command-line options for settings that aren't in Vela, separated by spaces, e.g. --network-caching=60000. Options that work per file apply from the next file on, the others after a restart. Options VLC doesn't know are ignored."
                  TextField { width: 220; path: "vlcArgs"; placeholder: "e.g. --network-caching=60000" } }
     SettingRow { label: "Maximum stream quality"; info: "For streams that come in several qualities (HLS and DASH, such as .m3u8, and YouTube): the stream never plays above this, which saves data and work. Applies from the next stream on."

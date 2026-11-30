@@ -466,6 +466,19 @@ def setup_cleanup(c):   # #122: (Windows) an installer left in the temp folder b
     c.ok(sorted(os.listdir(tmp)) == ['other-Setup.exe'], f'left in temp: {sorted(os.listdir(tmp))}')
 
 @test
+def net_buffer(c):   # #141: the network buffer reaches every file as network-caching, and from 30 s also VLC's own buffer for HLS / DASH
+    c.vals, _ = run(c.name, ['set:netBuffer=5'] + PLAY('video.mp4', 1800) + ['log:"o5=" + en.options(current.src).join(" ")',
+                             'set:netBuffer=30', 'log:"o30=" + en.options(current.src).join(" ")',
+                             'set:vlcArgs="--network-caching=7000"', 'log:"own=" + en.options(current.src).join(" ")', 'log:"t=" + player.time'])
+    o5, o30, own = c.get('o5') or '', c.get('o30') or '', c.get('own') or ''
+    c.ok(':network-caching=5000' in o5 and 'adaptive' not in o5, f'5 s: {o5!r}')
+    c.ok(':network-caching=30000' in o30 and ':adaptive-livedelay=30000' in o30 and ':adaptive-maxbuffer=60000' in o30, f'30 s: {o30!r}')
+    c.ok(own.index(':network-caching=7000') > own.index(':network-caching=30000'), f'your own option comes after (wins): {own!r}')
+    c.ok(int(c.get('t') or 0) > 500, f'plays ({c.get("t")} ms)')
+    v, _ = run(c.name + '_hls', ['set:netBuffer=30', f'playfile:{WEB}/hls/index.m3u8', 'wait:6000', 'log:"playing="+player.playing', 'log:"time="+player.time', 'log:"error="+player.error'])
+    c.ok(v.get('playing', [''])[-1] == 'true' and int((v.get('time') or ['0'])[-1]) > 500 and not (v.get('error') or [''])[-1], f'an HLS stream with the 30 s buffer plays: {v}')
+
+@test
 def vlc_args(c):   # #123: Extra VLC options go to every file; an option libVLC doesn't know doesn't stop playback
     c.vals, _ = run(c.name, ['set:vlcArgs="--network-caching=3000 --bogus-option-x=1 --gnutls-priorities=\\"PERFORMANCE\\""'] + PLAY('video.mp4', 2500)
                     + ['log:"opts=" + en.options(current.src).join(" ")', 'log:"t=" + player.time'])
