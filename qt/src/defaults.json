@@ -146,6 +146,7 @@
   "gain": 100,
   "maxVolume": 200,
   "netBuffer": 0,
+  "audioLang": "",
   "subAuto": true,
   "subLang": "",
   "lrcAuto": true,

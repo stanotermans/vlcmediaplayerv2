@@ -76,6 +76,10 @@ QtObject {
   }
   function options(src) {
     const o = midiRe.test(src) ? [":soundfont=" + (Settings.values.soundfont || ctl.library.builtinSoundfont())] : [];
+    // #145: no damaged frames. After a seek or a resume, frames whose reference frames are missing come out with gray
+    // blocks (what FFmpeg fills in); VLC shows them by default. Without them the last good picture stays until a whole one.
+    // Files only: a stream that loses data (IPTV, a weak connection) is better with a few damaged blocks than a frozen picture.
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(src) || /^file:/i.test(src)) o.push(":no-avcodec-corrupted");
     if (byFfmpeg(src)) o.push(":vlcr-ffmpeg=" + ((ctl.library.item(src) || {}).duration || 0));   // #66: converted by FFmpeg
     // #126: deinterlacing off / on (default: libVLC decides), sound only (no picture is decoded), and power saving
     // (H.264's in-loop filter skipped, the decoder's faster shortcuts on, no post-processing)
@@ -83,6 +87,10 @@ QtObject {
     if (di === "off") o.push(":deinterlace=0"); else if (di === "on") o.push(":deinterlace=1");
     if (Settings.values.audioOnly) o.push(":no-video");
     if (Settings.values.powerSave) o.push(":avcodec-skiploopfilter=4", ":avcodec-fast", ":postproc-q=0");
+    // #144: the preferred audio language (Settings → Audio), like the subtitles' one: libVLC picks the first audio track in
+    // one of these languages ("en, nl", or names: "English", "Nederlands"); a file without it plays its own default
+    const al = ctl.subs ? ctl.subs.langCodes(Settings.values.audioLang || "").map(c => c.slice(0, 2)) : [];
+    if (al.length) o.push(":audio-language=" + al.join(","));
     // #127: streams in several qualities (HLS / DASH, YouTube) never above the chosen height
     const mq = Number(Settings.values.maxQuality) || 0;
     if (mq > 0) o.push(":adaptive-maxheight=" + mq, ":preferred-resolution=" + mq);

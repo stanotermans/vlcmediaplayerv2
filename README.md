@@ -123,7 +123,7 @@ The app is not code-signed (that requires a paid certificate), so your system sh
 | `Ctrl+P` | Settings | `Ctrl+\` | Hide interface |
 | `Shift+N` `Shift+P` | Next / previous chapter or bookmark | `Ctrl+B` | Add bookmark |
 | `Ctrl+Shift+B` | Chapters and bookmarks | `A` | A-B repeat (A, B, off) |
-| `Shift+Space` (hold) | 2× speed while held | | |
+| `Shift+Space` (hold) | 2× speed while held | `I` | Picture-in-picture |
 | `F1` | All shortcuts | `Ctrl+Q` | Quit |
 </details>
 

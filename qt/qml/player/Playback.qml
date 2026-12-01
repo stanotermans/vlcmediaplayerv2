@@ -274,6 +274,7 @@ QtObject {
     ["volDown", "Volume down", ["ArrowDown"], () => { setVol(volume - 0.05); volOsd(); }],
     ["mute", "Mute", ["m"], () => toggleMute()],
     ["fullscreen", "Fullscreen", ["f"], () => ctl.toggleFs()],
+    ["pip", "Picture-in-picture on / off", ["i"], () => ctl.togglePip()],   // #143
     ["library", "Library / player", ["l"], () => ctl.toggleLibrary()],
     ["queue", "Show / hide queue", ["q"], () => ctl.toggleQueue()],
     ["sidebar", "Show / hide sidebar", ["L"], () => ctl.toggleSide()],   // #111

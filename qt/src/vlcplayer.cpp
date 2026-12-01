@@ -4,6 +4,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QElapsedTimer>
 #include <QProcess>
 #ifdef Q_OS_ANDROID
 #include <QJniEnvironment>
@@ -219,6 +220,16 @@ static libvlc_instance_t *startLib(const QStringList &startArgs, bool quiet, QSt
 #endif
   // --quiet also keeps libVLC's messages from the log; with the log on they are wanted
   QList<QByteArray> keep = { "--no-video-title-show", "--no-sub-autodetect-file", quiet ? "--quiet" : "--verbose=2", "--no-osd", "--no-snapshot-preview", "--no-stats", "--no-lua" };
+#ifdef _WIN32
+  // #142: libVLC's plugin cache (plugins/plugins.dat) only counts when every plugin's size and time match what it lists.
+  // The installer gives the files new times, so libVLC ignored it and loaded all ~300 plugin DLLs at every start: after
+  // a fresh boot, with nothing in memory and a virus scanner checking each one, that took seconds. So on the first start
+  // of a version (in this folder) libVLC rebuilds the cache itself, and a note says it was done.
+  const QString cacheNote = dir + "/plugins/vela-cache.txt", cacheKey = QStringLiteral(VLCR_VERSION) + " " + QDir(dir).absolutePath();
+  bool cacheOk = false;
+  { QFile f(cacheNote); cacheOk = f.open(QIODevice::ReadOnly) && QString::fromUtf8(f.readAll()).trimmed() == cacheKey; }
+  if (!cacheOk) keep << "--reset-plugins-cache";
+#endif
   QList<QByteArray> all = keep;
   for (const QString &a : startArgs) all << a.toUtf8();
   QVector<const char *> args; for (const QByteArray &a : all) args << a.constData();
@@ -231,6 +242,14 @@ static libvlc_instance_t *startLib(const QStringList &startArgs, bool quiet, QSt
     if (inst) writeLog(1, "libVLC refused the extra options " + startArgs.join(' ') + ": started without them");
   }
   if (!inst) { *err = "libvlc_new failed"; return nullptr; }
+#ifdef _WIN32
+  if (!cacheOk) {   // (a folder that can't be written, like Program Files for another user: it tries again next time)
+    QFile f(cacheNote);
+    const bool saved = f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(cacheKey.toUtf8()) > 0;
+    writeLog(2, saved ? "libVLC's plugin cache rebuilt (faster starts from now on)" : "libVLC's plugin cache could not be saved in " + dir);
+    System::mark("plugin cache rebuilt");
+  }
+#endif
   return inst;
 }
 static std::atomic<int> g_starting{ 0 };
@@ -680,8 +699,30 @@ bool VlcPlayer::record(bool on, const QString &folder) {
   return r == 0;
 }
 
+// testing (#145): VLCR_FRAMESTATS=<file>: for each frame shown, how much of it is flat mid-gray (Y, U and V near 128:
+// what FFmpeg puts where a reference frame is missing), with the time, so frames right after a seek can be checked
+static void frameStats(const QVideoFrame &in) {
+  static const QString path = qEnvironmentVariable("VLCR_FRAMESTATS");
+  if (path.isEmpty()) return;
+  static QElapsedTimer clock; if (!clock.isValid()) clock.start();
+  QVideoFrame fr(in);
+  if (!fr.map(QVideoFrame::ReadOnly)) return;
+  const int w = fr.width(), h = fr.height();
+  const uchar *Y = fr.bits(0), *U = fr.bits(1), *V = fr.bits(2);
+  const int ys = fr.bytesPerLine(0), us = fr.bytesPerLine(1), vs = fr.bytesPerLine(2);
+  qint64 n = 0, gray = 0;
+  for (int y = 0; y < h; y += 4)
+    for (int x = 0; x < w; x += 4) {
+      const int yy = Y[y * ys + x], uu = U[(y / 2) * us + x / 2], vv = V[(y / 2) * vs + x / 2];
+      n++; if (qAbs(yy - 128) <= 3 && qAbs(uu - 128) <= 3 && qAbs(vv - 128) <= 3) gray++;
+    }
+  fr.unmap();
+  QFile f(path); if (f.open(QIODevice::Append | QIODevice::Text)) f.write(QString("%1 %2\n").arg(clock.elapsed()).arg(n ? double(gray) / n : 0, 0, 'f', 4).toUtf8());
+}
+
 void VlcPlayer::show(const QVideoFrame &fr) {
   m_last = fr;
+  frameStats(fr);   // (testing)
   sampleBars(fr);   // #137
   if (m_sink) m_sink->setVideoFrame(fr);
   if (m_extra) m_extra->setVideoFrame(fr);

@@ -19,6 +19,11 @@ Column {
     SettingRow { label: "Passthrough (Dolby / DTS to receiver)"; info: "Sends Dolby Digital, Dolby TrueHD (Atmos), DTS and DTS-HD unchanged to an AV receiver or soundbar over HDMI or S/PDIF, which decodes them. The equalizer, effects and volume of the app do not apply to that sound. Takes effect after restarting the app."
                  Toggle { path: "passthrough"; onToggled: page.ctl.osd(qsTr("Restart the app to apply this")) } }
   }
+  Section {   // #144
+    title: "Tracks and languages"
+    SettingRow { label: "Preferred language"; info: "When a file has several audio tracks, the one in this language plays. Several languages: the first one the file has. Applies from the next file on."
+                 TextField { path: "audioLang"; placeholder: "e.g. en, nl" } }
+  }
   Section {
     title: "Volume"
     Slider { label: "Volume boost"; min: 0; max: 200; path: "gain"; fmt: v => v + "%"; ticks: 2 }

@@ -466,6 +466,61 @@ def setup_cleanup(c):   # #122: (Windows) an installer left in the temp folder b
     c.ok(sorted(os.listdir(tmp)) == ['other-Setup.exe'], f'left in temp: {sorted(os.listdir(tmp))}')
 
 @test
+def no_gray_frames(c):   # #145: after seeks, frames with missing references (gray blocks) are not shown. A video without keyframes
+                         # (intra refresh) has such frames after every seek; the frames shown are checked for flat mid-gray
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = os.path.join(OUT, c.name); os.makedirs(d, exist_ok=True); f = os.path.join(d, 'ir.mkv'); fs = os.path.join(d, 'fs.txt')
+    if os.path.exists(fs): os.remove(fs)
+    subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'mandelbrot=size=640x360:rate=30', '-t', '20', '-c:v', 'libx264', '-preset', 'veryfast',
+                    '-x264-params', 'intra-refresh=1:keyint=60', '-pix_fmt', 'yuv420p', f], check=True)
+    steps = [f'playfile:{f}', 'wait:2000'] + [x for s in (6.3, 13.1, 3.7, 9.9) for x in (f'seek:{s}', 'wait:1200')]
+    c.vals, _ = run(c.name, steps + ['log:"t=" + player.time'], extra_env={'VLCR_FRAMESTATS': fs})
+    g = [float(l.split()[1]) for l in open(fs)] if os.path.exists(fs) else []
+    c.ok(len(g) > 30, f'frames shown: {len(g)}'); c.ok(max(g or [1]) < 0.05, f'the grayest frame: {max(g or [1]):.3f} of the picture flat gray')
+    v, _ = run(c.name + '_stream', [f'playfile:{WEB}/hls/index.m3u8', 'wait:4000', 'log:"opts=" + en.options(current.src).join(" ")'])
+    c.ok('no-avcodec-corrupted' not in (v.get('opts') or [''])[-1], f'a stream keeps the way VLC does it: {v.get("opts")}')
+
+@test
+def plugin_cache(c):   # #142 (Windows): on the first start of a version libVLC rebuilds its plugin cache (so it matches the installed
+                       # files and the plugins aren't all loaded at every start), and notes it; the next start leaves it alone
+    if sys.platform != 'win32': return c.ok(True, 'Windows only')
+    src = os.path.abspath(A.vlc) if A.vlc else os.path.join(os.path.dirname(os.path.abspath(A.app)), 'vlc')
+    vlc = os.path.join(OUT, c.name, 'vlc'); shutil.rmtree(vlc, ignore_errors=True); shutil.copytree(src, vlc)
+    note, dat = os.path.join(vlc, 'plugins', 'vela-cache.txt'), os.path.join(vlc, 'plugins', 'plugins.dat')
+    if os.path.exists(note): os.remove(note)
+    before = os.path.getmtime(dat) if os.path.exists(dat) else 0
+    time.sleep(1.2)
+    run(c.name, ['nowait', 'wait:2500'], extra_env={'VLCR_VLC': vlc})
+    first = os.path.getmtime(dat) if os.path.exists(dat) else 0
+    c.ok(os.path.exists(note) and first > before, f'the cache was rebuilt and noted (note: {os.path.exists(note)}, plugins.dat newer: {first > before})')
+    run(c.name, ['nowait', 'wait:2500'], extra_env={'VLCR_VLC': vlc})
+    c.ok(os.path.exists(dat) and os.path.getmtime(dat) == first, 'the second start left the cache alone')
+
+@test
+def audio_language(c):   # #144: the preferred audio language picks that track; without it the file's first one plays
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = os.path.join(OUT, c.name); os.makedirs(d, exist_ok=True); f = os.path.join(d, 'two.mkv')
+    subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=440', '-f', 'lavfi', '-i', 'sine=frequency=880',
+                    '-t', '8', '-map', '0', '-map', '1', '-map', '2', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-metadata:s:a:0', 'language=eng', '-metadata:s:a:1', 'language=nld', f], check=True)
+    ask = 'log:"tracks=" + JSON.stringify(player.audioTracks()) + " active=" + player.audioTrack()'
+    c.vals, _ = run(c.name, ['set:audioLang="Nederlands"', f'playfile:{f}', 'wait:2500', ask])
+    v2, _ = run(c.name + '_none', [f'playfile:{f}', 'wait:2500', ask])
+    def active(vals):
+        s = (vals.get('tracks') or [''])[-1]; m = re.match(r'(\[.*\]) active=(-?\d+)$', s)
+        if not m: return None, s
+        tr = json.loads(m.group(1)); ids = [t['id'] for t in tr if t['id'] != -1]
+        return (ids.index(int(m.group(2))) if int(m.group(2)) in ids else None), s
+    a1, s1 = active(c.vals); a2, s2 = active(v2)
+    c.ok(a1 == 1, f'with Nederlands the second (Dutch) track plays: {s1}'); c.ok(a2 == 0, f'without, the first: {s2}')
+
+@test
+def pip_alone(c):   # #143: I opens picture-in-picture, which stays on screen when the main window is minimised; I again closes it
+    c.vals, _ = run(c.name, PLAY('video.mp4', 1500) + ['key:i', 'wait:800', 'log:"open=" + pipOpen + " " + System.testShown(pip)',
+                    'log:(win.minimizeWin(), "min")', 'wait:1200', 'log:"min=" + System.testShown(win) + " " + System.testShown(pip)',
+                    'log:(win.raiseMain(), "back")', 'wait:800', 'key:i', 'wait:600', 'log:"closed=" + pipOpen'])
+    c.eq('open', 'true true'); c.eq('min', 'false true'); c.eq('closed', 'false')
+
+@test
 def net_buffer(c):   # #141: the network buffer reaches every file as network-caching, and from 30 s also VLC's own buffer for HLS / DASH
     c.vals, _ = run(c.name, ['set:netBuffer=5'] + PLAY('video.mp4', 1800) + ['log:"o5=" + en.options(current.src).join(" ")',
                              'set:netBuffer=30', 'log:"o30=" + en.options(current.src).join(" ")',

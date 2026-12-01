@@ -12,6 +12,9 @@ Window {
   width: 400; height: 225
   minimumWidth: 200; minimumHeight: 112
   flags: Qt.Window | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+  // #143: a window of its own, not owned by the main one: Windows hides owned windows when their owner is minimised,
+  // and the point of picture-in-picture is to keep watching with the main window out of the way
+  transientParent: null
   color: "#000000"
   title: ctl.current && Settings.values.titleName !== false ? ctl.current.name : "Vela Player"
   VideoOutput { id: video; anchors.fill: parent; fillMode: VideoOutput.Stretch }   // the window keeps the picture's shape

@@ -595,6 +595,15 @@ void System::writeStartup() {
 }
 
 // testing (#129): what a click on the taskbar button does to a minimised window
+bool System::testShown(QWindow *w) const {
+  if (!w) return false;
+#ifdef Q_OS_WIN
+  const HWND h = reinterpret_cast<HWND>(w->winId());
+  return IsWindowVisible(h) && !IsIconic(h);
+#else
+  return w->isVisible() && w->visibility() != QWindow::Minimized;
+#endif
+}
 bool System::testZoomed(QWindow *w) const {
 #ifdef Q_OS_WIN
   return w && IsZoomed(reinterpret_cast<HWND>(w->winId()));
