@@ -26,7 +26,20 @@ rm -rf "$APP/qml/QtQuick/NativeStyle" "$APP/vc_redist.x64.exe" "$APP/dxcompiler.
 REDIST=$(ls -d "${VCToolsRedistDir:-/c/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Redist/MSVC/latest/}"x64/Microsoft.VC*.CRT 2>/dev/null | head -1 || true)
 if [ -z "$REDIST" ]; then REDIST=$(ls -d "/c/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Redist/MSVC/"*/x64/Microsoft.VC*.CRT 2>/dev/null | tail -1 || true); fi
 cp "$REDIST"/{msvcp140.dll,msvcp140_1.dll,msvcp140_2.dll,vcruntime140.dll,vcruntime140_1.dll,concrt140.dll} "$APP/"
-cp -r ../app/vendor/vlc "$APP/vlc"
+# (-p: the files keep their times, which libVLC's plugin cache, plugins.dat, checks; with new times it was ignored and every
+# start loaded all ~300 plugins, #142)
+cp -rp ../app/vendor/vlc "$APP/vlc"
+# (a check in the log: how many plugins match plugins.dat, by name, size and time)
+python - "$APP/vlc/plugins" <<'PY' || true
+import os, struct, sys
+P = sys.argv[1]; d = open(os.path.join(P, "plugins.dat"), "rb").read(); ok = bad = 0
+for root, _, files in os.walk(P):
+    for f in (x for x in files if x.endswith(".dll")):
+        full = os.path.join(root, f); st = os.stat(full); rel = os.path.relpath(full, P); i = d.find(rel.encode())
+        w = d[i:i + len(rel) + 64] if i >= 0 else b""
+        ok, bad = (ok + 1, bad) if i >= 0 and struct.pack("<q", int(st.st_mtime)) in w and struct.pack("<Q", st.st_size) in w else (ok, bad + 1)
+print(f"libVLC plugin cache: {ok} plugins match, {bad} don't")
+PY
 cp "$FFMPEG" "$APP/ffmpeg.exe"
 mkdir -p "$APP/assets" && cp ../app/assets/FluidR3Mono_GM.sf3 "$APP/assets/"
 [ -f keys.json ] && cp keys.json "$APP/" || true

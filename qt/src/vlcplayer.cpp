@@ -224,11 +224,15 @@ static libvlc_instance_t *startLib(const QStringList &startArgs, bool quiet, QSt
   // #142: libVLC's plugin cache (plugins/plugins.dat) only counts when every plugin's size and time match what it lists.
   // The installer gives the files new times, so libVLC ignored it and loaded all ~300 plugin DLLs at every start: after
   // a fresh boot, with nothing in memory and a virus scanner checking each one, that took seconds. So on the first start
-  // of a version (in this folder) libVLC rebuilds the cache itself, and a note says it was done.
+  // of a version (in this folder) libVLC rebuilds the cache itself, and a note says it was done. Only where Vela may write
+  // (installed for this user, or portable): elsewhere a rebuild couldn't be saved and would scan everything at each start,
+  // and the installer's cache (files keep their times since 3.2.31) is used as it is.
   const QString cacheNote = dir + "/plugins/vela-cache.txt", cacheKey = QStringLiteral(VLCR_VERSION) + " " + QDir(dir).absolutePath();
   bool cacheOk = false;
   { QFile f(cacheNote); cacheOk = f.open(QIODevice::ReadOnly) && QString::fromUtf8(f.readAll()).trimmed() == cacheKey; }
-  if (!cacheOk) keep << "--reset-plugins-cache";
+  bool cacheReset = false;
+  if (!cacheOk) { QFile f(cacheNote); cacheReset = f.open(QIODevice::WriteOnly | QIODevice::Append); }
+  if (cacheReset) keep << "--reset-plugins-cache";
 #endif
   QList<QByteArray> all = keep;
   for (const QString &a : startArgs) all << a.toUtf8();
@@ -243,10 +247,10 @@ static libvlc_instance_t *startLib(const QStringList &startArgs, bool quiet, QSt
   }
   if (!inst) { *err = "libvlc_new failed"; return nullptr; }
 #ifdef _WIN32
-  if (!cacheOk) {   // (a folder that can't be written, like Program Files for another user: it tries again next time)
+  if (cacheReset) {
     QFile f(cacheNote);
     const bool saved = f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(cacheKey.toUtf8()) > 0;
-    writeLog(2, saved ? "libVLC's plugin cache rebuilt (faster starts from now on)" : "libVLC's plugin cache could not be saved in " + dir);
+    writeLog(2, saved ? "libVLC's plugin cache rebuilt (faster starts from now on)" : "libVLC's plugin cache could not be noted in " + dir);
     System::mark("plugin cache rebuilt");
   }
 #endif

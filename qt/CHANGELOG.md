@@ -1,3 +1,9 @@
+## 3.2.31
+- 🐛 **No gray, blocky frames after seeking or resuming:** frames whose reference frames are missing (right after a seek, or when a file resumes where you left off) came out with gray blocks for a moment. They are no longer shown; the picture waits for a whole one. Streams keep showing them, so a stream that loses data doesn't freeze (#145).
+- 🚀 **Faster first start (Windows):** libVLC's plugin cache didn't match the installed files, so every start loaded all ~300 of its plugins, which took seconds after a fresh boot. On the first start of a new version it is now rebuilt once; after that libVLC starts about 4× faster (#142).
+- ✨ **Preferred audio language** (Settings → Audio): when a file has several audio tracks, the one in your language plays (#144).
+- ✨ **Picture-in-picture:** press **I** to open or close it, and it now stays on screen when you minimise the main window (#143).
+
 ## 3.2.30
 - ✨ **Network buffer** (Settings → Playback): how many seconds of a stream Vela loads ahead (1 to 60), against stuttering on a slow connection, without typing VLC options. For HLS and DASH streams (.m3u8, .mpd, most streaming sites), which VLC buffers with its own module, 30 and 60 seconds stretch that buffer too; shorter choices already fit inside it (#141).
 
