@@ -63,7 +63,7 @@ QtObject {
   function setup(i) {
     clear();
     const info = ctl.library.item(i.src);
-    const list = ((info && info.subs) || []).map((s, k) => ({ label: s.label, lang: s.lang, src: i.src, idx: s.i, bitmap: bitmapRe.test(s.codec), k: k }));
+    const list = ((info && info.subs) || []).map((s, k) => ({ label: System.trackLabel(s.label, s.lang), lang: s.lang, src: i.src, idx: s.i, bitmap: bitmapRe.test(s.codec), k: k }));
     tracks = list;
     if (!i.remote && (Settings.values.subAuto !== false || Settings.values.lrcAuto !== false)) {
       const all = subs.siblings(i.src);
@@ -77,7 +77,7 @@ QtObject {
   // the probe arrives after a file was opened: add its tracks then
   function refreshTracks(info) {
     if (!it || !info || tracks.some(t => t.src === it.src && t.idx !== null)) return;
-    const list = (info.subs || []).map((s, k) => ({ label: s.label, lang: s.lang, src: it.src, idx: s.i, bitmap: bitmapRe.test(s.codec), k: k }));
+    const list = (info.subs || []).map((s, k) => ({ label: System.trackLabel(s.label, s.lang), lang: s.lang, src: it.src, idx: s.i, bitmap: bitmapRe.test(s.codec), k: k }));
     if (list.length) tracks = list.concat(tracks), active = active >= 0 ? active + list.length : -1;
   }
   function addFile(file, choose) {

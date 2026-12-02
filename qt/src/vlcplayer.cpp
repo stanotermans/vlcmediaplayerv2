@@ -446,6 +446,11 @@ void VlcPlayer::reopen(const QStringList &options) {
   open(m_src, m_state == 6 ? 0 : time(), options);
   m_pauseWhenPlaying = paused;
 }
+void VlcPlayer::setKnownLength(double seconds) {
+  if (!m_tc || m_tcLength > 0 || seconds <= 0) return;
+  m_tcLength = qint64(seconds * 1000);
+  for (QString &o : m_opts) if (o.startsWith(":vlcr-ffmpeg=")) o = ":vlcr-ffmpeg=" + QString::number(seconds);   // (a seek opens it again)
+}
 void VlcPlayer::seek(qint64 ms) {
   if (!m_mp) return;
   m_lastBarSample = -1;   // (#137: the next frame is a new moment)

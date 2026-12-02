@@ -56,6 +56,9 @@ public:
   void setExtraSink(QVideoSink *s) { if (m_extra != s) { m_extra = s; if (s && m_last.isValid()) s->setVideoFrame(m_last); emit videoSinkChanged(); } }
   qint64 time() const { return m_time; }
   qint64 length() const { return m_length; }
+  // through FFmpeg (#66) the length comes from the library; when its look at the file finishes after the file opened,
+  // it is given here (else the length, and with it the seek bar, stayed unknown)
+  Q_INVOKABLE void setKnownLength(double seconds);
   bool playing() const { return m_playing; }
   bool loading() const { return m_loading; }
   bool active() const { return m_mp != nullptr; }

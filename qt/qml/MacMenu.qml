@@ -21,9 +21,10 @@ P.MenuBar {
     P.MenuItem { text: qsTr("New playlist…"); onTriggered: bar.ctl.doAct("newpl") }
     P.MenuSeparator {}
     P.MenuItem { text: qsTr("Media information"); shortcut: "Ctrl+I"; enabled: !!bar.ctl.current; onTriggered: bar.ctl.mediaInfo() }
-    // (these three move to the app's own menu)
+    // (these move to the app's own menu)
     P.MenuItem { text: qsTr("Settings…"); role: P.MenuItem.PreferencesRole; onTriggered: bar.ctl.openSettings() }
     P.MenuItem { text: qsTr("About Vela Player"); role: P.MenuItem.AboutRole; onTriggered: bar.ctl.openSettings("about") }
+    P.MenuItem { text: qsTr("Check for Updates…"); role: P.MenuItem.ApplicationSpecificRole; onTriggered: System.checkUpdates(true) }   // #147
     P.MenuItem { text: qsTr("Quit"); role: P.MenuItem.QuitRole; onTriggered: bar.ctl.quit() }
   }
   P.Menu {

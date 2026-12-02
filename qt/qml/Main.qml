@@ -550,7 +550,8 @@ C.ApplicationWindow {
     startArgs: en.startArgs
     logAll: Settings.values.logLevel === "info"
     logFile: Settings.values.logOn ? (Settings.values.logFile || library.logFile()) : ""
-    videoSink: playerView.video.videoSink
+    // (#143: while picture-in-picture is open the main window gets no frames: one picture drawn, not two)
+    videoSink: win.pipOpen ? null : playerView.video.videoSink
     // the mini player and picture-in-picture get the same frames
     extraSink: win.pipOpen ? pip.video.videoSink : mini.visible ? mini.video.videoSink : null
   }
@@ -1024,7 +1025,9 @@ C.ApplicationWindow {
           { label: qsTr("Mirror"), checked: !!Settings.values.vf.mirror, action: () => Settings.set("vf.mirror", !Settings.values.vf.mirror) },
           { label: qsTr("Video filters…"), icon: "settings", action: () => quick.toggle("video") }]) },
       { label: qsTr("Audio"), icon: "audio", sub: () => [{ header: qsTr("Audio track") }].concat(
-          player.audioTracks().filter(t => t.id >= 0).map(t => ({ label: t.name, checked: player.audioTrack() === t.id, action: () => player.setAudioTrack(t.id) })), [
+          // (#146: the language first, from FFmpeg's look at the file when there is one, else libVLC's name)
+          player.audioTracks().filter(t => t.id >= 0).map((t, i, all) => { const a = (pb.info || {}).audio || [];
+            return { label: a.length === all.length && a[i] ? System.trackLabel(a[i].label, a[i].lang) : System.vlcTrackLabel(t.name), checked: player.audioTrack() === t.id, action: () => player.setAudioTrack(t.id) }; }), [
           { sep: true },
           { label: player.muted ? qsTr("Unmute") : qsTr("Mute"), icon: player.muted ? "volume" : "mute", kbd: "M", action: () => pb.toggleMute() },
           { label: qsTr("Equalizer"), checked: !!Settings.values.eqOn, action: () => Settings.set("eqOn", !Settings.values.eqOn) },
@@ -1060,6 +1063,11 @@ C.ApplicationWindow {
       { label: qsTr("Settings…"), icon: "settings", kbd: "Ctrl + P", action: () => openSettings() },
       { label: qsTr("Keyboard shortcuts"), icon: "keyboard", kbd: "F1", action: shortcuts },
       { label: qsTr("Welcome screen"), icon: "info", action: showOnboarding },
+      { sep: true },
+      // #147: also from the menu (with automatic updates off, this is how to get the next version)
+      { label: qsTr("Check for updates"), icon: "download", action: () => System.checkUpdates(true) },
+      { label: qsTr("What's new"), icon: "file", action: () => dialog("dialogs/WhatsNew.qml", { since: "" }) },
+      { label: qsTr("About Vela Player %1").arg(System.version), icon: "info", action: () => openSettings("about") },
       { sep: true },
       { label: qsTr("Quit"), icon: "quit", kbd: "Ctrl + Q", action: quit }]), x, y);
   }

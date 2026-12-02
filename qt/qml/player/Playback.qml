@@ -76,6 +76,7 @@ QtObject {
     if (info && it && info.duration && !frames.src && it.type !== "audio" && !it.remote && Settings.values.seekPreview)
       frames.storyboard(it.src, info.duration, info.width * info.height > 2560 * 1440);
     if (info && info.ready) ctl.sb.refreshTracks(info);
+    if (info && info.duration > 0 && player.length <= 0) player.setKnownLength(info.duration);   // (the FFmpeg route, #66: a length that came after opening)
   }
 
   function togglePlay() {
@@ -249,7 +250,7 @@ QtObject {
   function cycleAudio() {
     const t = player.audioTracks().filter(x => x.id >= 0); if (t.length < 2) return osd(qsTr("Only one audio track"));
     const i = t.findIndex(x => x.id === player.audioTrack()), n = t[(i + 1) % t.length];
-    player.setAudioTrack(n.id); osd(qsTr("Audio: %1").arg(n.name));
+    player.setAudioTrack(n.id); osd(qsTr("Audio: %1").arg(System.vlcTrackLabel(n.name)));   // (#146)
   }
   // #55 #58: the sound against the picture, in 10 ms steps (the effect itself comes with the audio settings, phase 6)
   function nudgeAudio(d) { const v = Math.max(-1000, Math.min(1000, (Settings.values.audioDelay || 0) + d)); Settings.set("audioDelay", v); osd(qsTr("Audio delay %1 ms").arg((v > 0 ? "+" : "") + v)); }

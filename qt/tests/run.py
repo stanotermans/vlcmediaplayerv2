@@ -515,10 +515,26 @@ def audio_language(c):   # #144: the preferred audio language picks that track; 
 
 @test
 def pip_alone(c):   # #143: I opens picture-in-picture, which stays on screen when the main window is minimised; I again closes it
-    c.vals, _ = run(c.name, PLAY('video.mp4', 1500) + ['key:i', 'wait:800', 'log:"open=" + pipOpen + " " + System.testShown(pip)',
+    c.vals, _ = run(c.name, PLAY('video.mp4', 1500) + ['key:i', 'wait:800', 'log:"open=" + pipOpen + " " + System.testShown(pip)', 'log:"sinks=" + (player.videoSink === null) + " " + (player.extraSink !== null)',
                     'log:(win.minimizeWin(), "min")', 'wait:1200', 'log:"min=" + System.testShown(win) + " " + System.testShown(pip)',
-                    'log:(win.raiseMain(), "back")', 'wait:800', 'key:i', 'wait:600', 'log:"closed=" + pipOpen'])
-    c.eq('open', 'true true'); c.eq('min', 'false true'); c.eq('closed', 'false')
+                    'log:(win.raiseMain(), "back")', 'wait:800', 'key:i', 'wait:600', 'log:"closed=" + pipOpen + " " + (player.videoSink !== null)'])
+    c.eq('open', 'true true'); c.eq('min', 'false true'); c.eq('closed', 'false true')
+    c.eq('sinks', 'true true')   # (only picture-in-picture gets frames, the main window none)
+
+@test
+def track_names(c):   # #146: track names lead with their language, also when the title is a website's name
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = os.path.join(OUT, c.name); os.makedirs(d, exist_ok=True); f = os.path.join(d, 'named.mkv'); srt = os.path.join(d, 's.srt')
+    open(srt, 'w').write('1\n00:00:00,500 --> 00:00:05,000\nHello\n')
+    subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=440', '-f', 'lavfi', '-i', 'sine=frequency=880', '-i', srt,
+                    '-t', '6', '-map', '0', '-map', '1', '-map', '2', '-map', '3', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-c:s', 'srt',
+                    '-metadata:s:a:0', 'language=hin', '-metadata:s:a:0', 'title=1.targamovies.tw', '-metadata:s:a:1', 'language=eng',
+                    '-metadata:s:s:0', 'language=eng', '-metadata:s:s:0', 'title=HDHub4u.Ag', f], check=True)
+    c.vals, _ = run(c.name, [f'playfile:{f}', 'wait:3500', 'log:"subs=" + sb.tracks.map(t => t.label).join(" | ")',
+                             'log:"audio=" + ((pb.info || {}).audio || []).map(a => System.trackLabel(a.label, a.lang)).join(" | ")',
+                             'log:"vlc=" + System.vlcTrackLabel("1.targamovies.tw - [Hindi]") + " | " + System.vlcTrackLabel("Track 1 - [English]") + " | " + System.vlcTrackLabel("Track 2")'])
+    c.eq('audio', 'Hindi — 1.targamovies.tw | English'); c.ok('English — HDHub4u.Ag' in (c.get('subs') or ''), f'subtitles: {c.get("subs")}')
+    c.eq('vlc', 'Hindi — 1.targamovies.tw | English — Track 1 | Track 2')
 
 @test
 def net_buffer(c):   # #141: the network buffer reaches every file as network-caching, and from 30 s also VLC's own buffer for HLS / DASH

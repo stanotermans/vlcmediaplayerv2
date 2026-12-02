@@ -1,3 +1,10 @@
+## 3.2.32
+- 🚀 **Faster start after a boot (Windows):** libVLC's files are read while the window is being built, instead of after it. Right after a boot that reading took 1 to 3 seconds on top of the window's own start (#142).
+- ✨ **Picture-in-picture draws once:** while it is open, the main window no longer draws the video too (it says the video plays in picture-in-picture, with a button to bring it back), which saves work and memory (#143).
+- ✨ **Track names lead with the language:** audio and subtitle tracks named after a website (`1.targamovies.tw`) now read `Hindi — 1.targamovies.tw` in the menus and settings, so the language is never cut off or missing (#146).
+- ✨ **Check for updates, What's new and About in the menu** (⋯ at the top left; on a Mac in the app menu), with the version number, for when automatic updates are off (#147).
+- 🐛 **Length and seeking for files played through FFmpeg:** a file opened before Vela had finished looking at it kept an unknown length, so its seek bar didn't work. The length now arrives as soon as it is known.
+
 ## 3.2.31
 - 🐛 **No gray, blocky frames after seeking or resuming:** frames whose reference frames are missing (right after a seek, or when a file resumes where you left off) came out with gray blocks for a moment. They are no longer shown; the picture waits for a whole one. Streams keep showing them, so a stream that loses data doesn't freeze (#145).
 - 🚀 **Faster first start (Windows):** libVLC's plugin cache didn't match the installed files, so every start loaded all ~300 of its plugins, which took seconds after a fresh boot. On the first start of a new version it is now rebuilt once; after that libVLC starts about 4× faster (#142).

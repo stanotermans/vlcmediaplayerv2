@@ -23,6 +23,7 @@
 #include <QNetworkReply>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QLocale>
 #include <QSet>
 #include <mutex>
 #include <QDateTime>
@@ -179,6 +180,27 @@ void System::listen() {
 }
 
 QString System::version() const { return QCoreApplication::applicationVersion(); }
+QString System::languageName(const QString &code) const {
+  const QString c = code.trimmed().section('-', 0, 0).section('_', 0, 0);
+  if (c.isEmpty() || c.compare("und", Qt::CaseInsensitive) == 0) return {};
+  const QLocale::Language l = QLocale::codeToLanguage(c, QLocale::AnyLanguageCode);
+  return l == QLocale::AnyLanguage || l == QLocale::C ? QString() : QLocale::languageToString(l);
+}
+QString System::trackLabel(const QString &label, const QString &lang) const {
+  const QString name = languageName(lang), t = label.trimmed();
+  if (name.isEmpty()) return t;
+  if (t.isEmpty() || t.compare(lang, Qt::CaseInsensitive) == 0 || t.compare(name, Qt::CaseInsensitive) == 0) return name;
+  if (t.contains(name, Qt::CaseInsensitive)) return t;   // ("English (SDH)" already says it)
+  return name + QStringLiteral(" — ") + t;
+}
+QString System::vlcTrackLabel(const QString &name) const {
+  static const QRegularExpression re(R"(^(.*) - \[(.+)\]$)");
+  const auto m = re.match(name);
+  if (!m.hasMatch()) return name;
+  const QString title = m.captured(1).trimmed(), lang = m.captured(2).trimmed();
+  if (title.isEmpty() || title.contains(lang, Qt::CaseInsensitive)) return title.isEmpty() ? lang : title;
+  return lang + QStringLiteral(" — ") + title;
+}
 QString System::changelog() const { QFile f(":/qt/qml/VLCR/CHANGELOG.md"); return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString(); }
 // the portable Windows version has a file "portable" next to the program (and keeps its data there)
 bool System::portable() const { return QFile::exists(QCoreApplication::applicationDirPath() + "/portable"); }

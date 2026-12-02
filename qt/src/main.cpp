@@ -1,5 +1,6 @@
 // Vela Player (Qt/QML + libVLC). The interface is QML (qml/), playback is libVLC (vlcplayer.cpp).
 #include <QFont>
+#include <thread>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include "vlcplayer.h"
@@ -115,6 +116,30 @@ int main(int argc, char *argv[]) {
   const bool testing = qEnvironmentVariableIsSet("VLCR_SHOT") && !qEnvironmentVariableIsSet("VLCR_SERVER");   // (#131: the tests of the hand-over set VLCR_SERVER)
   if (!testing && System::forwardToRunning(paths, argOpts)) return 0;
   if (!testing) sys.listen();
+#ifdef Q_OS_WIN
+  // #142: libVLC's DLLs (and the plugins nearly every film needs) are read from disk while Qt builds the window, instead
+  // of after it. Right after a boot that reading took 1–3 seconds (nothing in memory yet, a virus scanner checking each
+  // file), and it came on top of the window's own start. The player loads the same DLLs later and finds them loaded.
+  {
+    const QString vlc = qEnvironmentVariable("VLCR_VLC", QCoreApplication::applicationDirPath() + "/vlc");
+    std::thread([vlc]() {
+      for (const char *dll : { "libvlccore.dll", "libvlc.dll" }) {
+        const QString n = QDir::toNativeSeparators(vlc + "/" + dll);
+        LoadLibraryExW(reinterpret_cast<const wchar_t *>(n.utf16()), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+      }
+      System::mark("libVLC preloaded");
+      static const char *const warm[] = { "codec/libavcodec_plugin.dll", "demux/libmkv_plugin.dll", "demux/libmp4_plugin.dll", "demux/libes_plugin.dll",
+        "packetizer/libpacketizer_h264_plugin.dll", "packetizer/libpacketizer_hevc_plugin.dll", "audio_output/libmmdevice_plugin.dll",
+        "video_output/libvmem_plugin.dll", "video_chroma/libswscale_plugin.dll", "access/libfilesystem_plugin.dll", "codec/libsubsdec_plugin.dll",
+        "audio_filter/libscaletempo_plugin.dll" };
+      QByteArray buf(1 << 20, Qt::Uninitialized);
+      for (const char *w : warm) {   // (read once: the system keeps them in memory for the moment libVLC loads them)
+        QFile f(vlc + "/plugins/" + w);
+        if (f.open(QIODevice::ReadOnly)) while (f.read(buf.data(), buf.size()) > 0) {}
+      }
+    }).detach();
+  }
+#endif
   QObject::connect(&app, &QCoreApplication::aboutToQuit, &sys, &System::stopListening);   // #131
   app.installEventFilter(&sys);   // (#105: files from Finder)
   sys.setStartPaths(paths);

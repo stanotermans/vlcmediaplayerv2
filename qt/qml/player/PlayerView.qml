@@ -159,6 +159,17 @@ Rectangle {
     }
   }
 
+  Rectangle {   // #143: while picture-in-picture is open, only that window draws the video
+    anchors.fill: parent
+    visible: root.ctl.pipOpen && root.showVideo
+    color: "#000000"
+    Column {
+      anchors.centerIn: parent; spacing: 14
+      T { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Playing in picture-in-picture"); px: 15; color: "#ffffff" }
+      Button { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Back to this window"); onClicked: root.ctl.togglePip() }
+    }
+  }
+
   Rectangle {   // #rec: REC and the time while recording
     visible: root.ctl.player.recording
     x: 12; y: 12; z: 5

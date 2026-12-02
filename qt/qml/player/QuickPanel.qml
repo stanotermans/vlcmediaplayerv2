@@ -180,7 +180,7 @@ Rectangle {
         SettingRow { label: "Audio track"
                      Select { width: 160; options: { root.ctl.player.time; const t = root.ctl.player.audioTracks().filter(x => x.id >= 0); const a = (root.ctl.pb.info || {}).audio || [];
                                        // named like v2.x from FFmpeg's look at the file: "Track 1 (aac, 2ch)"
-                                       return t.length ? t.map((x, i) => [x.id, a[i] ? a[i].label + " (" + a[i].codec + (a[i].ch ? ", " + a[i].ch + "ch" : "") + ")" : x.name]) : [[-2, "Default"]]; }
+                                       return t.length ? t.map((x, i) => [x.id, a[i] ? System.trackLabel(a[i].label, a[i].lang) + " (" + a[i].codec + (a[i].ch ? ", " + a[i].ch + "ch" : "") + ")" : System.vlcTrackLabel(x.name)]) : [[-2, "Default"]]; }
                               value: { root.ctl.player.time; return root.ctl.player.audioTrack(); } onPicked: v => { if (v >= 0) root.ctl.player.setAudioTrack(v); } } }
         Slider { label: "Volume boost"; min: 0; max: 200; path: "gain"; fmt: v => v + "%"; ticks: 2 }
         Slider { label: "Audio delay"; min: -1000; max: 1000; step: 10; path: "audioDelay"; fmt: v => (v > 0 ? "+" : "") + v + " ms"; center: true; ticks: 2 }
