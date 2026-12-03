@@ -517,9 +517,12 @@ def audio_language(c):   # #144: the preferred audio language picks that track; 
 def pip_alone(c):   # #143: I opens picture-in-picture, which stays on screen when the main window is minimised; I again closes it
     c.vals, _ = run(c.name, PLAY('video.mp4', 1500) + ['key:i', 'wait:800', 'log:"open=" + pipOpen + " " + System.testShown(pip)', 'log:"sinks=" + (player.videoSink === null) + " " + (player.extraSink !== null)',
                     'log:(win.minimizeWin(), "min")', 'wait:1200', 'log:"min=" + System.testShown(win) + " " + System.testShown(pip)',
-                    'log:(win.raiseMain(), "back")', 'wait:800', 'key:i', 'wait:600', 'log:"closed=" + pipOpen + " " + (player.videoSink !== null)'])
+                    'log:"corner=" + (pip.x + pip.width > pip.screen.virtualX + pip.screen.width * 0.7) + " " + (pip.y + pip.height > pip.screen.virtualY + pip.screen.height * 0.6)',
+                    'log:(win.raiseMain(), "back")', 'wait:800', 'log:(System.testKey(pip, Qt.Key_I, "i"), "k")', 'wait:600', 'log:"closed=" + pipOpen + " " + (player.videoSink !== null)',
+                    'log:"btn=" + (win.inPlayer && Settings.values.titlePip !== false)'])
     c.eq('open', 'true true'); c.eq('min', 'false true'); c.eq('closed', 'false true')
     c.eq('sinks', 'true true')   # (only picture-in-picture gets frames, the main window none)
+    c.eq('corner', 'true true')   # (it opens in the bottom-right corner of the screen)
 
 @test
 def track_names(c):   # #146: track names lead with their language, also when the title is a website's name

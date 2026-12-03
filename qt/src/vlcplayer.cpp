@@ -375,6 +375,7 @@ QString VlcPlayer::oggCopy(const QString &src) {
 }
 
 void VlcPlayer::open(const QString &src, qint64 startMs, const QStringList &options) {
+  System::mark("file opened");   // #142 (the first time only)
   if (m_starting) { m_pendingOpen = { { "src", src }, { "startMs", startMs }, { "options", options } }; m_pendingPause = false; return; }   // #131
   if (!load()) return;
   stop();
@@ -730,6 +731,7 @@ static void frameStats(const QVideoFrame &in) {
 }
 
 void VlcPlayer::show(const QVideoFrame &fr) {
+  System::mark("first frame");   // #142 (the first time only)
   m_last = fr;
   frameStats(fr);   // (testing)
   sampleBars(fr);   // #137

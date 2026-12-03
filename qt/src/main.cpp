@@ -128,13 +128,18 @@ int main(int argc, char *argv[]) {
         LoadLibraryExW(reinterpret_cast<const wchar_t *>(n.utf16()), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
       }
       System::mark("libVLC preloaded");
-      static const char *const warm[] = { "codec/libavcodec_plugin.dll", "demux/libmkv_plugin.dll", "demux/libmp4_plugin.dll", "demux/libes_plugin.dll",
+      static const char *const warm[] = { "codec/libd3d11va_plugin.dll", "codec/libdxva2_plugin.dll", "video_chroma/libi420_nv12_plugin.dll", "codec/libavcodec_plugin.dll", "demux/libmkv_plugin.dll", "demux/libmp4_plugin.dll", "demux/libes_plugin.dll",
         "packetizer/libpacketizer_h264_plugin.dll", "packetizer/libpacketizer_hevc_plugin.dll", "audio_output/libmmdevice_plugin.dll",
         "video_output/libvmem_plugin.dll", "video_chroma/libswscale_plugin.dll", "access/libfilesystem_plugin.dll", "codec/libsubsdec_plugin.dll",
         "audio_filter/libscaletempo_plugin.dll" };
       QByteArray buf(1 << 20, Qt::Uninitialized);
       for (const char *w : warm) {   // (read once: the system keeps them in memory for the moment libVLC loads them)
         QFile f(vlc + "/plugins/" + w);
+        if (f.open(QIODevice::ReadOnly)) while (f.read(buf.data(), buf.size()) > 0) {}
+      }
+      // (and Qt's own FFmpeg, which its video output loads when the first picture comes)
+      for (const char *w : { "avcodec-61.dll", "avformat-61.dll", "avutil-59.dll", "swscale-8.dll", "swresample-5.dll" }) {
+        QFile f(QCoreApplication::applicationDirPath() + "/" + w);
         if (f.open(QIODevice::ReadOnly)) while (f.read(buf.data(), buf.size()) > 0) {}
       }
     }).detach();
@@ -183,13 +188,16 @@ int main(int argc, char *argv[]) {
   // #131: the first picture of the window, and the start written down a few seconds later (libVLC and the library come in between)
   if (!engine->rootObjects().isEmpty())
     if (auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().first())) {
-      QObject::connect(w, &QQuickWindow::frameSwapped, &app, []() {
+      const bool withFiles = !paths.isEmpty();
+      QObject::connect(w, &QQuickWindow::frameSwapped, &app, [withFiles]() {
         static bool once = false; if (once) return; once = true;
         System::mark("window shown");
         // (written once libVLC has started too, which can take long on a slow start: at most 90 seconds)
         auto *t = new QTimer(qApp); t->setInterval(1000);
-        QObject::connect(t, &QTimer::timeout, qApp, [t, n = 0]() mutable {
+        // (#142: started with a file, also once its first frame shows, at most 20 seconds: the time until it plays counts too)
+        QObject::connect(t, &QTimer::timeout, qApp, [t, withFiles, n = 0]() mutable {
           if (++n < 4 || (!System::hasMark("libVLC started") && n < 90)) return;
+          if (withFiles && !System::hasMark("first frame") && n < 20) return;
           System::writeStartup(); t->deleteLater();
         });
         t->start();

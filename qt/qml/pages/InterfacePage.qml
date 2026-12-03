@@ -10,6 +10,7 @@ Column {
     SettingRow { label: "Sidebar with labels"; Toggle { path: "navExpanded" } }
     SettingRow { label: "Show the file name in the title bar"; info: "Off: the title bar and the taskbar only say Vela Player."; Toggle { path: "titleName" } }
     SettingRow { label: "Show the folder in the title bar"; Toggle { path: "titleFolder" } }
+    SettingRow { label: "Picture-in-picture button in the title bar"; info: "Next to the window buttons while a video plays."; Toggle { path: "titlePip" } }   // #143
     SettingRow { label: "Call the music section \"Audio\""; Toggle { path: "audioLabel" } }
     SettingRow { label: "Rounded window corners"; info: "Windows 11 rounds window corners automatically."; shown: Qt.platform.os === "windows"
                  Note { width: implicitWidth; text: qsTr("Set by Windows"); topPadding: 0; bottomPadding: 0 } }

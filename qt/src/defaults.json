@@ -57,6 +57,7 @@
   "resume": true,
   "titleName": true,
   "titleFolder": true,
+  "titlePip": true,
   "resumeMode": "always",
   "speed": 1,
   "jump": 10,

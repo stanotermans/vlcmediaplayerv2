@@ -1,3 +1,12 @@
+## 3.2.33
+- ✨ **Picture-in-picture, easier to use** (#143):
+  - it opens in the bottom-right corner of the screen, or where you left it last time;
+  - it can be resized at every edge and corner;
+  - the buttons sit at the edges (back to the app top left, close top right, play/pause bottom middle), so the picture stays free;
+  - **I**, Space and Esc also work when the picture-in-picture window has the focus;
+  - a picture-in-picture button in the title bar while a video plays (Settings → Interface can hide it).
+- 🚀 **Start after a boot (Windows):** Qt's own video files and VLC's hardware-decoding plugins are also read in the background while the window is built, and startup.log now also notes when a file opened at start was added, opened and showed its first picture (#142).
+
 ## 3.2.32
 - 🚀 **Faster start after a boot (Windows):** libVLC's files are read while the window is being built, instead of after it. Right after a boot that reading took 1 to 3 seconds on top of the window's own start (#142).
 - ✨ **Picture-in-picture draws once:** while it is open, the main window no longer draws the video too (it says the video plays in picture-in-picture, with a button to bring it back), which saves work and memory (#143).

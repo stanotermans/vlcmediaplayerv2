@@ -246,8 +246,10 @@ C.ApplicationWindow {
   function addSources(srcs, play, keepLists) {
     // #106: a playlist file (.m3u, .m3u8, .xspf, .pls) that is opened plays, and is kept under Playlists
     if (keepLists === undefined) keepLists = srcs.some(s => /\.(m3u8?|xspf|pls)$/i.test(s));
+    System.mark("adding files");
     const added = library.addSources(srcs, true, !!keepLists);
-    if (play !== false && added.length) playItem(library.item(added[0]), added.length > 1 ? added.map(s => library.item(s)) : undefined);
+    System.mark("files added");   // (#142: startup.log; the first time only)
+    if (play !== false && added.length) { playItem(library.item(added[0]), added.length > 1 ? added.map(s => library.item(s)) : undefined); System.mark("play asked"); }
     else if (added.length && play === false) osd(qsTr("%1 item(s) added").arg(added.length));
     return added;
   }
@@ -525,8 +527,9 @@ C.ApplicationWindow {
   property bool pipOpen: false
   function togglePip() {
     if (!current || current.type === "audio") return osd(qsTr("Picture-in-picture not available"));
-    if (pipOpen) { pip.close(); return; }
-    pip.show(); pipOpen = true;
+    if (pipOpen) { pip.remember(); pip.close(); return; }
+    pip.place(); pip.show(); pipOpen = true;   // (#143: in a corner, or where it was)
+    pip.requestActivate();
     if (mac) System.styleWindow(pip, "pip");
   }
 
@@ -821,7 +824,8 @@ C.ApplicationWindow {
       visible: !Theme.mobile && !Settings.values.compactTest && !win.mac   // (a Mac: the system's own, top left)
       anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
       Repeater {
-        model: ["minBtn", "maxBtn", "fsBtn2", "closeBtn"]
+        // (#143: picture-in-picture while a video plays; Settings → Interface can hide it)
+        model: (win.inPlayer && current && current.type !== "audio" && Settings.values.titlePip !== false ? ["pipBtn"] : []).concat(["minBtn", "maxBtn", "fsBtn2", "closeBtn"])
         Rectangle {
           id: wbtn
           required property string modelData
@@ -830,10 +834,10 @@ C.ApplicationWindow {
           color: hot ? (modelData === "closeBtn" ? "#c42b1c" : Theme.panel2) : "transparent"
           Component.onCompleted: if (modelData === "maxBtn") maxBtn = wbtn
           Icon { anchors.centerIn: parent; color: parent.hot ? (modelData === "closeBtn" ? "#fff" : Theme.text) : Theme.muted
-                 html: modelData === "maxBtn" && win.maximized ? "" : modelData
-                 name: modelData === "maxBtn" && win.maximized ? "restore" : "" }
+                 html: (modelData === "maxBtn" && win.maximized) || modelData === "pipBtn" ? "" : modelData
+                 name: modelData === "maxBtn" && win.maximized ? "restore" : modelData === "pipBtn" ? "pip" : "" }
           MouseArea { id: a; anchors.fill: parent; hoverEnabled: true
-            onClicked: modelData === "minBtn" ? win.minimizeWin() : modelData === "maxBtn" ? win.toggleMax()
+            onClicked: modelData === "pipBtn" ? win.togglePip() : modelData === "minBtn" ? win.minimizeWin() : modelData === "maxBtn" ? win.toggleMax()
                      : modelData === "fsBtn2" ? win.toggleFs() : win.quit() }
         }
       }

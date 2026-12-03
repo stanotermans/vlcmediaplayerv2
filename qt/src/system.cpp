@@ -43,6 +43,7 @@
 #include <QGuiApplication>
 #include <QCursor>
 #include <QMouseEvent>
+#include <QKeyEvent>
 #include <QDateTime>
 #include <QStyleHints>
 #include <QWheelEvent>
@@ -617,6 +618,11 @@ void System::writeStartup() {
 }
 
 // testing (#129): what a click on the taskbar button does to a minimised window
+void System::testKey(QWindow *w, int key, const QString &text) {
+  if (!w) return;
+  QKeyEvent down(QEvent::KeyPress, key, Qt::NoModifier, text), up(QEvent::KeyRelease, key, Qt::NoModifier, text);
+  QCoreApplication::sendEvent(w, &down); QCoreApplication::sendEvent(w, &up);
+}
 bool System::testShown(QWindow *w) const {
   if (!w) return false;
 #ifdef Q_OS_WIN
