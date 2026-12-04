@@ -194,6 +194,23 @@ QString System::trackLabel(const QString &label, const QString &lang) const {
   if (t.contains(name, Qt::CaseInsensitive)) return t;   // ("English (SDH)" already says it)
   return name + QStringLiteral(" — ") + t;
 }
+QString System::fileTrackLabel(const QString &path) const {
+  const QString file = QFileInfo(path).fileName();
+  const QStringList parts = QFileInfo(path).completeBaseName().split('.');
+  // the language is one of the last parts of the name, after the film's own (film.en.srt, film.eng.forced.srt, film.English.srt)
+  for (int i = parts.size() - 1; i >= 1 && i >= parts.size() - 3; --i) {
+    const QString p = parts[i].trimmed();
+    QString name;
+    static const QRegularExpression code(R"(^[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,4})?$)");   // (en, eng, pt-BR, zh_TW)
+    if (code.match(p).hasMatch()) name = languageName(p);
+    else if (p.size() > 3) { const QLocale::Language l = QLocale::codeToLanguage(p, QLocale::AnyLanguageCode);   // (en-US, pt-BR)
+      if (l != QLocale::AnyLanguage && l != QLocale::C) name = QLocale::languageToString(l);
+      else for (int k = QLocale::Abkhazian; k <= QLocale::LastLanguage; ++k)   // a name: English, French …
+        if (QLocale::languageToString(QLocale::Language(k)).compare(p, Qt::CaseInsensitive) == 0) { name = QLocale::languageToString(QLocale::Language(k)); break; } }
+    if (!name.isEmpty()) return name + QStringLiteral(" — ") + file;
+  }
+  return file;
+}
 QString System::vlcTrackLabel(const QString &name) const {
   static const QRegularExpression re(R"(^(.*) - \[(.+)\]$)");
   const auto m = re.match(name);

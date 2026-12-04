@@ -7,6 +7,7 @@ import VLCR
 
 Rectangle {
   id: root
+  property alias nextButton: nextB   // (testing)
   property var ctl: null
   readonly property var pb: ctl.pb
   readonly property var player: ctl.player
@@ -18,7 +19,11 @@ Rectangle {
     id: leftCtl
     anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
     spacing: 6
-    IconButton { html: "prevBtn"; visible: root.c.prevnext !== false; tip: qsTr("Previous (P)"); onClicked: root.pb.prev() }
+    // #152: the buttons beside play skip seconds instead of files (Settings → Interface → Player controls)
+    readonly property int skip: Number(Settings.values.skipButtons) || 0
+    IconButton { html: parent.skip ? "" : "prevBtn"; name: parent.skip ? "replay" : ""; visible: root.c.prevnext !== false
+                 tip: parent.skip ? qsTr("Back %1 s").arg(parent.skip) : qsTr("Previous (P)")
+                 onClicked: parent.skip ? root.pb.jumpBy(-parent.skip, "−" + parent.skip + " s") : root.pb.prev() }
     Rectangle {   // #playBtn: 46×26, accent, rounded 5
       visible: root.c.play !== false
       width: root.compact ? 56 : 46; height: root.compact ? 36 : 26; radius: root.compact ? 8 : 5; anchors.verticalCenter: parent.verticalCenter
@@ -27,7 +32,9 @@ Rectangle {
       Icon { anchors.centerIn: parent; width: 14; height: 14; name: root.player.playing ? "pause_fill" : "play_fill"; filled: true; color: Theme.accentText }
       MouseArea { id: pa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.pb.togglePlay() }
     }
-    IconButton { html: "nextBtn"; visible: root.c.prevnext !== false; tip: qsTr("Next (N)"); onClicked: root.pb.step(1) }
+    IconButton { id: nextB; html: parent.skip ? "" : "nextBtn"; name: parent.skip ? "forward" : ""; visible: root.c.prevnext !== false
+                 tip: parent.skip ? qsTr("Forward %1 s").arg(parent.skip) : qsTr("Next (N)")
+                 onClicked: parent.skip ? root.pb.jumpBy(parent.skip, "+" + parent.skip + " s") : root.pb.step(1) }
     T { visible: root.c.time !== false && !root.compact; width: 70; horizontalAlignment: Text.AlignHCenter; anchors.verticalCenter: parent.verticalCenter
         text: root.pb.fmt(root.player.time / 1000); color: Theme.muted; px: 12; font.features: { "tnum": 1 } }
   }

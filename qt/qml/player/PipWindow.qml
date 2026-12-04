@@ -47,13 +47,18 @@ Window {
     onDoubleClicked: { pip.close(); pip.ctl.raiseMain(); }
   }
   Rectangle {
-    anchors.fill: parent; color: "#33000000"; opacity: area.containsMouse || b1.hovered || b2.hovered || b3.hovered ? 1 : 0
+    anchors.fill: parent; color: "#40000000"; opacity: area.containsMouse || b1.hovered || b2.hovered || b3.hovered ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: 150 } }
     // the controls at the edges, so the picture stays free (#143)
-    IconButton { id: b2; anchors { left: parent.left; top: parent.top; margins: 10 } width: 36; height: 36; iconSize: 20; name: "pip"; tip: qsTr("Back to the app")
+    // (#143: each on a dark round plate, so they show on any picture)
+    component Plate: Rectangle { radius: width / 2; color: "#b0000000"; border.width: 1; border.color: "#33ffffff" }
+    Plate { anchors.centerIn: b2; width: b2.width + 4; height: width }
+    Plate { anchors.centerIn: b3; width: b3.width + 4; height: width }
+    Plate { anchors.centerIn: b1; width: b1.width + 6; height: width }
+    IconButton { id: b2; anchors { left: parent.left; top: parent.top; margins: 12 } width: 34; height: 34; iconSize: 19; name: "pip"; tip: qsTr("Back to the app")
                  onClicked: { pip.close(); pip.ctl.raiseMain(); } }
-    IconButton { id: b3; anchors { right: parent.right; top: parent.top; margins: 10 } width: 36; height: 36; iconSize: 20; name: "x"; tip: qsTr("Close"); onClicked: pip.close() }
-    IconButton { id: b1; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 } width: 40; height: 40; iconSize: 22
+    IconButton { id: b3; anchors { right: parent.right; top: parent.top; margins: 12 } width: 34; height: 34; iconSize: 19; name: "x"; tip: qsTr("Close"); onClicked: pip.close() }
+    IconButton { id: b1; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 } width: 40; height: 40; iconSize: 22
                  name: pip.ctl.player.playing ? "pause" : "play"; onClicked: pip.ctl.pb.togglePlay() }
   }
   // resizing at every edge and corner (#143)
@@ -70,6 +75,21 @@ Window {
   Grip { anchors { right: parent.right; bottom: parent.bottom } width: 14; height: 14; edges: Qt.RightEdge | Qt.BottomEdge; cursorShape: Qt.SizeFDiagCursor }
   Grip { anchors { right: parent.right; top: parent.top } width: 14; height: 14; edges: Qt.RightEdge | Qt.TopEdge; cursorShape: Qt.SizeBDiagCursor }
   Grip { anchors { left: parent.left; bottom: parent.bottom } width: 14; height: 14; edges: Qt.LeftEdge | Qt.BottomEdge; cursorShape: Qt.SizeBDiagCursor }
-  // keep the picture's shape
-  Connections { target: pip.ctl.player; function onVideoSizeChanged() { const s = pip.ctl.player.videoSize; if (s.width > 0) pip.height = Math.round(pip.width * s.height / s.width); } }
+  // keep the picture's shape: when a file changes, and (#143) after you resize it at any edge or corner, the side you
+  // changed most stays and the other follows
+  readonly property real aspect: { const v = ctl.player.videoSize; return v.width > 0 && v.height > 0 ? v.width / v.height : 16 / 9; }
+  property size fitted: Qt.size(width, height)
+  property bool fitting: false
+  function fit() {
+    if (fitting || !visible) return;
+    const dw = Math.abs(width - fitted.width) / Math.max(1, fitted.width), dh = Math.abs(height - fitted.height) / Math.max(1, fitted.height);
+    fitting = true;
+    if (dh > dw) width = Math.max(minimumWidth, Math.round(height * aspect)); else height = Math.max(minimumHeight, Math.round(width / aspect));
+    fitted = Qt.size(width, height); fitting = false;
+  }
+  Timer { id: fitT; interval: 180; onTriggered: pip.fit() }
+  onWidthChanged: if (!fitting) fitT.restart()
+  onHeightChanged: if (!fitting) fitT.restart()
+  onVisibleChanged: if (visible) fitted = Qt.size(width, height)
+  Connections { target: pip.ctl.player; function onVideoSizeChanged() { pip.fitting = true; pip.height = Math.round(pip.width / pip.aspect); pip.fitted = Qt.size(pip.width, pip.height); pip.fitting = false; } }
 }

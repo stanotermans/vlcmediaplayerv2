@@ -1,3 +1,13 @@
+## 3.2.34
+- 🐛 **The volume OSD says what you hear:** with the volume boost below 100 %, the volume bar could reach 100 % while the sound stayed at the maximum you set, and the OSD said 100 %. It now shows the real level, with "(maximum)" when the limit is reached (#151).
+- 🐛 **Restore after maximising from full screen** goes back to the normal window, not to full screen again (#148).
+- ✨ **Window at start** (Settings → Interface): as last time (now also its size and place), maximized, or normal size (#148).
+- 🐛 **No black bars when you hide the interface** in a window: the window takes the video's shape again, as when you leave full screen (#149).
+- ✨ **Subtitle files show their language:** `film.en.srt`, `film.eng.forced.srt` or `film.Arabic.srt` now read `English — …`, `Arabic — …` in the subtitle lists (#146).
+- ✨ **The buttons beside play can skip** 5, 10, 20, 30 or 85 seconds back and forward instead of going to the previous or next file (Settings → Interface → Player controls). P and N still change files (#152).
+- ✨ **Picture-in-picture:** it keeps the video's shape when you resize it, and its buttons sit on dark round plates so they show on any picture (#143).
+- 🚀 **Start after a boot (Windows):** Qt's own files for building the window are also read in the background at the start, in parallel with the window, instead of one by one while it is built (#142).
+
 ## 3.2.33
 - ✨ **Picture-in-picture, easier to use** (#143):
   - it opens in the bottom-right corner of the screen, or where you left it last time;

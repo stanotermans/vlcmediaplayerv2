@@ -10,6 +10,8 @@ Column {
     SettingRow { label: "Sidebar with labels"; Toggle { path: "navExpanded" } }
     SettingRow { label: "Show the file name in the title bar"; info: "Off: the title bar and the taskbar only say Vela Player."; Toggle { path: "titleName" } }
     SettingRow { label: "Show the folder in the title bar"; Toggle { path: "titleFolder" } }
+    SettingRow { label: "Window at start"; info: "As last time: the size, place and maximised or not, as you left it."   // #148
+                 Select { path: "startWindow"; options: [["last", "As last time"], ["maximized", "Maximized"], ["normal", "Normal size"]] } }
     SettingRow { label: "Picture-in-picture button in the title bar"; info: "Next to the window buttons while a video plays."; Toggle { path: "titlePip" } }   // #143
     SettingRow { label: "Call the music section \"Audio\""; Toggle { path: "audioLabel" } }
     SettingRow { label: "Rounded window corners"; info: "Windows 11 rounds window corners automatically."; shown: Qt.platform.os === "windows"
@@ -34,6 +36,8 @@ Column {
   Section {
     title: "Player controls"
     SettingRow { label: "Previous / next"; Toggle { path: "ctl.prevnext" } }
+    SettingRow { label: "The buttons beside play"; info: "Go to the previous or next file, or skip back and forward in what plays. P and N still go to the previous and next file."   // #152
+                 Select { path: "skipButtons"; options: [[0, "Previous / next file"], [5, "Skip 5 s"], [10, "Skip 10 s"], [20, "Skip 20 s"], [30, "Skip 30 s"], [85, "Skip 85 s (an intro)"]] } }
     SettingRow { label: "Play / pause"; Toggle { path: "ctl.play" } }
     SettingRow { label: "Time"; Toggle { path: "ctl.time" } }
     SettingRow { label: "Video quality"; info: "The quality of the picture next to the length, such as 480p SD or 1080p Full HD. For streams it changes when the stream changes quality."; Toggle { path: "ctl.quality" } }

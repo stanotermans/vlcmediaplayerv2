@@ -22,6 +22,7 @@
 
 #include <QFile>
 #include <QDir>
+#include <QDirIterator>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -121,6 +122,21 @@ int main(int argc, char *argv[]) {
   // of after it. Right after a boot that reading took 1–3 seconds (nothing in memory yet, a virus scanner checking each
   // file), and it came on top of the window's own start. The player loads the same DLLs later and finds them loaded.
   {
+    // (and Qt's own files that building the window loads one by one: its QML modules, controls, plugins. Right after a boot
+    // that took 5 of the 6 seconds before the window; read here in parallel, the window finds them in memory, #142)
+    std::thread([]() {
+      const QString app = QCoreApplication::applicationDirPath();
+      QByteArray buf(1 << 20, Qt::Uninitialized);
+      const auto readAll = [&](const QString &path) { QFile f(path); if (f.open(QIODevice::ReadOnly)) while (f.read(buf.data(), buf.size()) > 0) {} };
+      for (const char *d : { "qml/QtQuick", "qml/QtQml", "qml/QtMultimedia", "qml/Qt", "qml/QML", "platforms", "styles", "imageformats", "iconengines",
+                             "multimedia", "generic", "networkinformation", "tls", "texttospeech", "qml" }) {
+        QDirIterator it(app + "/" + d, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) readAll(it.next());
+      }
+      QDirIterator it(app, { "*.dll" }, QDir::Files);
+      while (it.hasNext()) readAll(it.next());
+      System::mark("Qt files read");
+    }).detach();
     const QString vlc = qEnvironmentVariable("VLCR_VLC", QCoreApplication::applicationDirPath() + "/vlc");
     std::thread([vlc]() {
       for (const char *dll : { "libvlccore.dll", "libvlc.dll" }) {

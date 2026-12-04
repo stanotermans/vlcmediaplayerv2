@@ -362,6 +362,12 @@ def accent_logo(c):   # the logo in the title bar and the window's icon (the tas
     c.eq('i1', '#3b82f6'); c.eq('i2', '#f28c1b'); c.ok((c.get('t2') or '').endswith('#141414'), f'a dark sail on orange: {c.get("t2")}')
 
 @test
+def max_volume_osd(c):   # #151: the OSD says what you hear: with the boost at 80 % and a maximum of 80 %, the bar goes to 100 % but the sound stays at 80 %
+    c.vals, _ = run(c.name, ['set:volume=0.5', 'set:gain=80', 'set:maxVolume=80'] + PLAY('video.mp4', 1200) + ['key:ArrowUp', 'key:ArrowUp', 'key:ArrowUp', 'key:ArrowUp', 'key:ArrowUp', 'key:ArrowUp', 'key:ArrowUp', 'key:ArrowUp', 'key:ArrowUp', 'key:ArrowUp', 'key:ArrowUp',
+                             'wait:200', 'log:"osd=" + osdText.text + " | " + pb.volume + " " + player.volume'])
+    c.ok((c.get('osd') or '').startswith('Volume 80% (maximum) | 1 80'), f'the OSD and the sound: {c.get("osd")}')
+
+@test
 def max_volume(c):   # #139: the maximum volume holds for the bar, the keys and the wheel, and for the boost; lowering it lowers what plays
     c.vals, _ = run(c.name, ['set:volume=0.5', 'set:gain=100'] + PLAY('video.mp4', 1200) + ['set:maxVolume=80',
                              'log:(pb.setVol(1), "bar=" + pb.volume + " " + player.volume)', 'key:ArrowUp', 'wait:200', 'log:"key=" + pb.volume + " " + player.volume',
@@ -519,10 +525,12 @@ def pip_alone(c):   # #143: I opens picture-in-picture, which stays on screen wh
                     'log:(win.minimizeWin(), "min")', 'wait:1200', 'log:"min=" + System.testShown(win) + " " + System.testShown(pip)',
                     'log:"corner=" + (pip.x + pip.width > pip.screen.virtualX + pip.screen.width * 0.7) + " " + (pip.y + pip.height > pip.screen.virtualY + pip.screen.height * 0.6)',
                     'log:(win.raiseMain(), "back")', 'wait:800', 'log:(System.testKey(pip, Qt.Key_I, "i"), "k")', 'wait:600', 'log:"closed=" + pipOpen + " " + (player.videoSink !== null)',
-                    'log:"btn=" + (win.inPlayer && Settings.values.titlePip !== false)'])
+                    'log:"btn=" + (win.inPlayer && Settings.values.titlePip !== false)',
+                    'key:i', 'wait:800', 'log:(pip.width = 700, "wide")', 'wait:900', 'log:"shape=" + (pip.width / pip.height).toFixed(2) + " " + pip.aspect.toFixed(2)', 'key:i', 'wait:400'])
     c.eq('open', 'true true'); c.eq('min', 'false true'); c.eq('closed', 'false true')
     c.eq('sinks', 'true true')   # (only picture-in-picture gets frames, the main window none)
     c.eq('corner', 'true true')   # (it opens in the bottom-right corner of the screen)
+    sh = (c.get('shape') or '0 1').split(); c.ok(abs(float(sh[0]) - float(sh[1])) < 0.03, f'after a resize it keeps the shape of the video: {c.get("shape")}')
 
 @test
 def track_names(c):   # #146: track names lead with their language, also when the title is a website's name
@@ -538,6 +546,31 @@ def track_names(c):   # #146: track names lead with their language, also when th
                              'log:"vlc=" + System.vlcTrackLabel("1.targamovies.tw - [Hindi]") + " | " + System.vlcTrackLabel("Track 1 - [English]") + " | " + System.vlcTrackLabel("Track 2")'])
     c.eq('audio', 'Hindi — 1.targamovies.tw | English'); c.ok('English — HDHub4u.Ag' in (c.get('subs') or ''), f'subtitles: {c.get("subs")}')
     c.eq('vlc', 'Hindi — 1.targamovies.tw | English — Track 1 | Track 2')
+    v, _ = run(c.name + '_files', ['nowait', 'wait:800', 'log:"files=" + ["C:/v/Film.2023.en.srt", "C:/v/Film.eng.forced.srt", "C:/v/Film.Arabic.srt", "C:/v/Film.pt-BR.srt", "C:/v/Film.2023.1080p.srt"].map(f => System.fileTrackLabel(f)).join(" | ")'])
+    c.ok((v.get('files') or [''])[-1] == 'English — Film.2023.en.srt | English — Film.eng.forced.srt | Arabic — Film.Arabic.srt | Portuguese — Film.pt-BR.srt | Film.2023.1080p.srt', f'subtitle files (#146): {v.get("files")}')
+
+@test
+def fs_max_restore(c):   # #148: full screen → maximise (title bar) → restore gives the normal window, not full screen again
+    c.vals, _ = run(c.name, ['wait:1800', 'log:"w0=" + win.width', 'log:(win.toggleFs(), "fs")', 'wait:1200', 'log:"a=" + win.fullscreen',
+                             'log:(win.toggleMax(), "max")', 'wait:1500', 'log:"b=" + win.fullscreen + " " + win.maximized + " " + System.testZoomed(win)',
+                             'log:(win.toggleMax(), "restore")', 'wait:1500', 'log:"c=" + win.fullscreen + " " + win.maximized + " " + System.testZoomed(win) + " " + win.width'])
+    c.eq('a', 'true'); c.eq('b', 'false true true')
+    cc = (c.get('c') or '').split(); w0 = int(c.get('w0') or 0)
+    c.ok(cc[:3] == ['false', 'false', 'false'] and abs(int(cc[3]) - w0) < 40, f'back to the normal window ({w0} wide): {c.get("c")}')
+
+@test
+def hide_ui_shape(c):   # #149: hiding the interface in a window leaves no black bars: the window takes the video's shape
+    shape = 'log:"r=" + (playerView.width / playerView.height).toFixed(3) + " " + (player.videoSize.width / player.videoSize.height).toFixed(3)'
+    c.vals, _ = run(c.name, ['set:fitWindow=true'] + PLAY('video.mp4', 2500) + [shape, 'log:(win.toggleHideUi(), "h")', 'wait:1500', shape, 'log:(win.toggleHideUi(), "s")', 'wait:1500', shape])
+    rs = [tuple(map(float, x.split())) for x in c.vals.get('r', [])]
+    c.ok(len(rs) == 3 and all(abs(a - b) < 0.02 for a, b in rs), f'the picture keeps the video\'s shape (shown, hidden, shown again): {c.vals.get("r")}')
+
+@test
+def skip_buttons(c):   # #152: the buttons beside play can skip seconds instead of going to another file
+    c.vals, _ = run(c.name, ['set:skipButtons=10'] + PLAY('video.mp4', 1500) + ['pause', 'seek:5', 'wait:700', 'log:"t0=" + player.time',
+                             'log:(controls.nextButton.clicked(), "f")', 'wait:700', 'log:"t1=" + player.time', 'log:"cur=" + current.name'])
+    t0, t1 = int(c.get('t0') or 0), int(c.get('t1') or 0)
+    c.ok(9000 < t1 - t0 < 11000 or (t1 > 9000 and t0 < 6000), f'+10 s: {t0} → {t1}'); c.eq('cur', 'video.mp4')
 
 @test
 def net_buffer(c):   # #141: the network buffer reaches every file as network-caching, and from 30 s also VLC's own buffer for HLS / DASH

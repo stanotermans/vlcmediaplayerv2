@@ -156,7 +156,13 @@ QtObject {
   readonly property real volTop: Math.min(1, maxOut * 100 / (Settings.values.gain || 100))   // the highest the bar goes
   property Binding volBinding: Binding { target: pb.player; property: "volume"; value: Math.round(Math.min(pb.maxOut, pb.volume * (Settings.values.gain || 100) / 100) * pb.duck * 100) }
   function setVol(v) { Settings.set("volume", Math.round(Math.min(volTop, Math.max(0, v)) * 100) / 100); }
-  function volOsd() { osd(volume >= volTop - 0.001 && volTop < 1 ? qsTr("Volume %1% (maximum)").arg(Math.round(volume * 100)) : qsTr("Volume %1%").arg(Math.round(volume * 100))); }
+  // #151: what you hear (the bar times the volume boost, never above the maximum), not only where the bar is: with the
+  // boost below 100 % the bar could reach 100 % while the sound stayed at the maximum, and the OSD said 100 %
+  readonly property real outLevel: Math.min(maxOut, volume * (Settings.values.gain || 100) / 100)
+  function volOsd() {
+    const pct = Math.round(outLevel * 100), capped = maxOut < 2 && outLevel >= maxOut - 0.001;
+    osd(capped ? qsTr("Volume %1% (maximum)").arg(pct) : qsTr("Volume %1%").arg(pct));
+  }
   function toggleMute() { player.muted = !player.muted; osd(player.muted ? qsTr("Muted") : qsTr("Volume %1%").arg(Math.round(volume * 100))); }
 
   // ---------- speed, and hold for 2× (#46): while Shift+Space or the mouse button on the video is held ----------

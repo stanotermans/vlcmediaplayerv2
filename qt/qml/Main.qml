@@ -307,7 +307,13 @@ C.ApplicationWindow {
 
   property double stateTime: 0                                     // #95: when the window last changed state
   function minimizeWin() { if (Theme.mobile) win.showMinimized(); else System.minimize(win); }   // #129
-  function toggleMax() { if (Date.now() - stateTime < 500) return; win.maximized ? win.normalWin() : win.maximizeWin(); }
+  function toggleMax() {
+    if (Date.now() - stateTime < 500) return;
+    // #148: from full screen, first back to the normal window and then maximised: maximising straight from full screen
+    // made the full screen the window's "normal" size, so Restore went back to full screen
+    if (win.fullscreen) { fsWanted = false; wasMaximized = false; showNormal(); timerAt(80, maximizeWin); return; }
+    win.maximized ? win.normalWin() : win.maximizeWin();
+  }
   function normalWin() { if (Qt.platform.os === "windows") System.restoreNormal(win); else win.showNormal(); }   // #134
   function maximizeWin() { if (Qt.platform.os === "windows") System.maximize(win); else win.showMaximized(); }   // #134
   property var settingsWin: null
@@ -353,8 +359,8 @@ C.ApplicationWindow {
   // a phone (#53): the status and navigation bars lie over the app (Android 15+); the bars of the app stay clear of them
   readonly property int safeTop: Theme.mobile && !fsMode ? (System.insets.top || 0) : 0
   readonly property int safeBottom: Theme.mobile && !fsMode ? (System.insets.bottom || 0) : 0
-  onWidthChanged: { if (Theme.mobile) Qt.callLater(() => System.readInsets(Screen.devicePixelRatio)); if (!fitting) shapeT.restart(); geoNote.restart(); }
-  onHeightChanged: { if (Theme.mobile) Qt.callLater(() => System.readInsets(Screen.devicePixelRatio)); if (!fitting) shapeT.restart(); geoNote.restart(); }
+  onWidthChanged: { if (Theme.mobile) Qt.callLater(() => System.readInsets(Screen.devicePixelRatio)); if (!fitting) shapeT.restart(); geoNote.restart(); rectSave.restart(); }
+  onHeightChanged: { if (Theme.mobile) Qt.callLater(() => System.readInsets(Screen.devicePixelRatio)); if (!fitting) shapeT.restart(); geoNote.restart(); rectSave.restart(); }
   // #89: with "Resize window to the video" on, a window you resize takes the video's shape again when you let go
   // (no black bars): its width stays, the height follows
   property bool fitting: false
@@ -383,6 +389,7 @@ C.ApplicationWindow {
   // ---------- library / player, fullscreen, the interface (app.js showPlayer / showBrowser / toggleFs) ----------
   property bool sideOverride: false    // the sidebar button brought the rail and panel back while a video plays
   property bool hideUi: false          // Ctrl+\: only the picture
+  onHideUiChanged: shapeT.restart()   // (#149: the picture's place changed: the window takes the video's shape again, no black bars)
   property bool fsTop: false           // fullscreen: the mouse is near the top / bottom edge
   property bool fsBottom: false
   property bool cursorHidden: false
@@ -402,6 +409,8 @@ C.ApplicationWindow {
   function enterFs() { wasMaximized = maximized; fsWanted = true; showFullScreen(); }
   function leaveFs() { fsWanted = false; if (wasMaximized) { if (Qt.platform.os === "windows") { showNormal(); timerAt(50, maximizeWin); } else showMaximized(); } else showNormal(); }
   property bool stateKept: false   // set a moment after the start: the first states are the app's own
+  // #148: the normal window's size and place, kept for the next start (Settings → Interface → Window at start)
+  Timer { id: rectSave; interval: 700; onTriggered: if (win.stateKept && !shotPath && win.visibility === Window.Windowed && !Theme.mobile) Settings.set("winRect", { x: win.x, y: win.y, w: win.width, h: win.height }) }
   Timer { interval: 1500; running: true; onTriggered: win.stateKept = true }
   // #129: Qt maximises this frameless window itself (Windows doesn't know it is maximised), so a maximised window that
   // was minimised came back as a normal window: maximised again
@@ -459,8 +468,8 @@ C.ApplicationWindow {
     win.width = Math.round(r.width); win.height = Math.round(r.height); win.x = Math.round(r.x); win.y = Math.round(r.y);
     fitting = false;
   }
-  onXChanged: geoNote.restart()
-  onYChanged: geoNote.restart()
+  onXChanged: { geoNote.restart(); rectSave.restart(); }
+  onYChanged: { geoNote.restart(); rectSave.restart(); }
   // the window stops drawing (while it should: something plays): noted once, and again when it draws again
   property int lastSwaps: 0
   property bool drawing: true
@@ -638,8 +647,15 @@ C.ApplicationWindow {
       const sc = ts || Screen, aw = sc.width, ah = sc.height - 48;
       win.width = Math.min(1600, aw - 48); win.height = Math.min(1000, ah - 48);
       win.x = sc.virtualX + Math.round((aw - win.width) / 2); win.y = sc.virtualY + Math.round((ah - win.height) / 2);
+      // #148: where it was last time (if that place is still on a screen)
+      const r = Settings.values.winRect;
+      if ((Settings.values.startWindow || "last") === "last" && r && r.w >= 400 && r.h >= 300
+          && Qt.application.screens.some(s => r.x + 80 < s.virtualX + s.width && r.x + r.w - 80 > s.virtualX && r.y >= s.virtualY - 8 && r.y + 40 < s.virtualY + s.height)) {
+        win.width = r.w; win.height = r.h; win.x = r.x; win.y = r.y;
+      }
     }
-    if ((((!shotPath || Settings.values.testStartMax) && Settings.values.winMaximized) || startMaximized) && !Theme.mobile) {   // (#104: or asked by the shortcut)   // #73: shown maximised (testStartMax: also in a test)
+    const startMode = Settings.values.startWindow || "last";   // #148
+    if (((!shotPath || Settings.values.testStartMax) && (startMode === "maximized" || (startMode === "last" && Settings.values.winMaximized)) || startMaximized) && !Theme.mobile) {   // (#104: or asked by the shortcut)   // #73: shown maximised (testStartMax: also in a test)
       // #134 (Windows): shown first, then maximised by Windows itself
       if (Qt.platform.os === "windows") timerAt(150, () => { if (!win.fullscreen) win.maximizeWin(); });
       else {

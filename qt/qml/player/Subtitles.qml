@@ -69,7 +69,7 @@ QtObject {
       const all = subs.siblings(i.src);
       const lrc = all.filter(f => /\.lrc$/i.test(f)), sib = Settings.values.subAuto !== false ? all.filter(f => !/\.lrc$/i.test(f)) : [];
       if (lrc.length && Settings.values.lrcAuto !== false && useLyricsFile(lrc[0]) && i.type === "audio") return;
-      if (sib.length) { tracks = tracks.concat(sib.map(f => ({ label: baseName(f), src: f, idx: null }))); return select(tracks.length - sib.length); }
+      if (sib.length) { tracks = tracks.concat(sib.map(f => ({ label: System.fileTrackLabel(f), src: f, idx: null }))); return select(tracks.length - sib.length); }
     }
     const prefs = subs.langCodes(Settings.values.subLang || "").map(c => c.slice(0, 2));
     if (prefs.length) { const k = tracks.findIndex(t => !t.bitmap && t.lang && prefs.some(p => t.lang.toLowerCase().startsWith(p))); if (k >= 0) select(k); }
@@ -82,7 +82,7 @@ QtObject {
   }
   function addFile(file, choose) {
     if (/\.lrc$/i.test(file)) { if (!useLyricsFile(file)) osd(qsTr("No lyrics found")); return; }
-    tracks = tracks.concat([{ label: baseName(file), src: file, idx: null }]);
+    tracks = tracks.concat([{ label: System.fileTrackLabel(file), src: file, idx: null }]);
     if (choose) select(tracks.length - 1);
   }
   function select(i) {
