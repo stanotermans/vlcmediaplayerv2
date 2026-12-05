@@ -2,7 +2,7 @@
 # packaged app play each for a few seconds with its own libVLC, and checks what it reports (the picture size,
 # decoded frames, the length). Used by the GitHub Actions workflow after packaging.
 #   python qt/packaging/smoke.py <path to the program> [more env, e.g. QT_QPA_PLATFORM=offscreen]
-import math, os, struct, subprocess, sys, tempfile
+import re, math, os, struct, subprocess, sys, tempfile
 
 exe = os.path.abspath(sys.argv[1])
 extra = dict(a.split('=', 1) for a in sys.argv[2:])
@@ -37,6 +37,7 @@ t = run(v, 'video')
 if 'size=320x240' not in t or 'decoded 0.0 fps' in t or 'decoded' not in t: print('FAIL: the video did not play'); ok = False
 a = os.path.join(tmp, 'test.wav'); sound(a)
 t = run(a, 'audio')
-if 'player test.wav' not in t or ' t=0.0 ' in t: print('FAIL: the sound did not play'); ok = False
+# (the title: "test" since 3.2.35 cleans up titles, "test.wav" with that off)
+if not re.search(r'player test(\.wav)? t=', t) or ' t=0.0 ' in t: print('FAIL: the sound did not play'); ok = False
 print('smoke test', 'passed' if ok else 'FAILED')
 sys.exit(0 if ok else 1)
