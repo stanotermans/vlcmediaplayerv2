@@ -311,7 +311,7 @@ C.ApplicationWindow {
     if (Date.now() - stateTime < 500) return;
     // #148: from full screen, first back to the normal window and then maximised: maximising straight from full screen
     // made the full screen the window's "normal" size, so Restore went back to full screen
-    if (win.fullscreen) { fsWanted = false; wasMaximized = false; showNormal(); timerAt(80, maximizeWin); return; }
+    if (win.fullscreen) { fsNormalRect = null; fsWanted = false; wasMaximized = false; showNormal(); timerAt(80, maximizeWin); return; }
     win.maximized ? win.normalWin() : win.maximizeWin();
   }
   function normalWin() { if (Qt.platform.os === "windows") System.restoreNormal(win); else win.showNormal(); }   // #134
@@ -406,8 +406,9 @@ C.ApplicationWindow {
   readonly property bool focusVideo: !!Settings.values.autoHideSide && inPlayer && !!current && !sideOverride
   // #73: after fullscreen back to how the window was (maximised or not), and maximised again after a restart
   property bool wasMaximized: false
-  function enterFs() { wasMaximized = maximized; fsWanted = true; showFullScreen(); }
-  function leaveFs() { fsWanted = false; if (wasMaximized) { if (Qt.platform.os === "windows") { showNormal(); timerAt(50, maximizeWin); } else showMaximized(); } else showNormal(); }
+  property var fsNormalRect: null   // #148: the normal window before full screen
+  function enterFs() { wasMaximized = maximized; fsNormalRect = visibility === Window.Windowed ? { x: x, y: y, w: width, h: height } : null; fsWanted = true; showFullScreen(); }
+  function leaveFs() { fsNormalRect = null; fsWanted = false; if (wasMaximized) { if (Qt.platform.os === "windows") { showNormal(); timerAt(50, maximizeWin); } else showMaximized(); } else showNormal(); }
   property bool stateKept: false   // set a moment after the start: the first states are the app's own
   // #148: the normal window's size and place, kept for the next start (Settings → Interface → Window at start)
   Timer { id: rectSave; interval: 700; onTriggered: if (win.stateKept && !shotPath && win.visibility === Window.Windowed && !Theme.mobile) Settings.set("winRect", { x: win.x, y: win.y, w: win.width, h: win.height }) }
@@ -421,6 +422,14 @@ C.ApplicationWindow {
   property string visTrail: ""   // testing (#129): the window states one after another
   onVisibilityChanged: {
     stateTime = Date.now();
+    // #148: Windows maximised the full-screen window itself (Windows 11 handles a click on the maximise button, for its
+    // snap layouts): the full screen became the window's "normal" size, and Restore came back to a window as large as
+    // the screen (which counts as full screen). Then the window it was before full screen comes back.
+    if (visibility === Window.FullScreen && !fsWanted && fsNormalRect && !Theme.mobile) {
+      const r = fsNormalRect; fsNormalRect = null; showNormal();
+      timerAt(60, () => { win.x = r.x; win.y = r.y; win.width = r.w; win.height = r.h; });
+      return;
+    }
     visTrail += visibility + (maximized ? "m" : "") + " ";
     if (visibility === Window.Minimized) minFromMax = lastMaximized;
     else if (visibility === Window.Windowed && lastVisibility === Window.Minimized && minFromMax && !Theme.mobile) { minFromMax = false; lastVisibility = visibility; maximizeWin(); return; }
@@ -544,6 +553,7 @@ C.ApplicationWindow {
 
   Library {
     id: library
+    cleanNames: Settings.values.cleanTitles !== false   // #153 (Settings → Interface)
     thumbs: Settings.values.thumbs !== false
     remember: Settings.values.rememberRecent !== false
     onMessage: t => win.osd(t)
@@ -564,6 +574,7 @@ C.ApplicationWindow {
     logFile: Settings.values.logOn ? (Settings.values.logFile || library.logFile()) : ""
     // (#143: while picture-in-picture is open the main window gets no frames: one picture drawn, not two)
     videoSink: win.pipOpen ? null : playerView.video.videoSink
+    hdr: Settings.values.hdrToSdr !== false && pb.info && pb.info.hdr ? pb.info.hdr : ""   // #154 (Settings → Video)
     // the mini player and picture-in-picture get the same frames
     extraSink: win.pipOpen ? pip.video.videoSink : mini.visible ? mini.video.videoSink : null
   }
@@ -663,6 +674,8 @@ C.ApplicationWindow {
         timerAt(150, () => { if (!win.maximized && !win.fullscreen) win.showMaximized(); });
       }
     }
+    // (#155: 3.2.34's "Skip N s" becomes Skip with N seconds)
+    if (!Settings.values.skipMode) { const n = Number(Settings.values.skipButtons) || 0; Settings.set("skipMode", n > 0 ? "skip" : "files"); if (n > 0) Settings.set("skipSecs", n); }
     I18n.setLanguage(Settings.values.language || "");
     subs.loadFonts(Settings.values.customFonts || []);
     const opened = System.startPaths();
@@ -744,7 +757,7 @@ C.ApplicationWindow {
     else if (k === "look") playerView.look360(+v.split(",")[0], +v.split(",")[1]);
     else if (k === "zoom") playerView.zoom360(+v);
     else if (k === "size") { win.normalWin(); win.width = +v.split("x")[0]; win.height = +v.split("x")[1]; }
-    else if (k === "play") { const i = vis.find(x => x.name === v) || vis[+v || 0]; playItem(i, vis); }
+    else if (k === "play") { const i = vis.find(x => x.name === v || String(x.src).split(/[\/]/).pop() === v) || vis[+v || 0]; playItem(i, vis); }
     else if (k === "seek") pb.seekTo(+v);
     else if (k === "pause") player.pause();
     else if (k === "key") keys.handler(v, false, 0);
@@ -850,7 +863,7 @@ C.ApplicationWindow {
           color: hot ? (modelData === "closeBtn" ? "#c42b1c" : Theme.panel2) : "transparent"
           Component.onCompleted: if (modelData === "maxBtn") maxBtn = wbtn
           Icon { anchors.centerIn: parent; color: parent.hot ? (modelData === "closeBtn" ? "#fff" : Theme.text) : Theme.muted
-                 html: (modelData === "maxBtn" && win.maximized) || modelData === "pipBtn" ? "" : modelData
+                 html: (modelData === "maxBtn" && win.maximized) || modelData === "pipBtn" ? "" : modelData === "fsBtn2" && win.fullscreen ? "fsExit" : modelData   // (#148: inward arrows to leave full screen)
                  name: modelData === "maxBtn" && win.maximized ? "restore" : modelData === "pipBtn" ? "pip" : "" }
           MouseArea { id: a; anchors.fill: parent; hoverEnabled: true
             onClicked: modelData === "pipBtn" ? win.togglePip() : modelData === "minBtn" ? win.minimizeWin() : modelData === "maxBtn" ? win.toggleMax()

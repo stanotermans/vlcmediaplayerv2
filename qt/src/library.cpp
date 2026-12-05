@@ -1,6 +1,8 @@
 #include <QImage>
 #include <QColor>
 #include "library.h"
+#include <QPointer>
+#include <QGuiApplication>
 #include "system.h"
 #include <QCollator>
 #include <QCoreApplication>
@@ -52,13 +54,59 @@ static QString baseName(const QString &s) {
 }
 
 // "My DVD" for …/My DVD/VIDEO_TS/VIDEO_TS.IFO, the file name for everything else
+// #153: a title instead of a release file name. The extension, website names, [group] and (1080p) tags go; dots and
+// underscores become spaces; an episode becomes "S01E02 Title" (the show is in its folder); anything else ends before
+// the first release tag (1080p, WEB-DL, x265 …), the year kept as "(2023)". When nothing is left, the file name stays.
+static std::atomic<bool> g_cleanNames{ true };
+bool Library::cleanNames() const { return g_cleanNames; }
+QString Library::cleanTitle(const QString &fileName) {
+  QString t = QFileInfo(fileName).completeBaseName();
+  if (t.isEmpty()) return fileName;
+  static const QRegularExpression brackets(R"(\[[^\]]*\]|\{[^}]*\}|\((?:[^)]*(?:\d{3,4}p|x26[45]|hevc|web|blu|hdr|aac|10bit)[^)]*)\))", QRegularExpression::CaseInsensitiveOption);
+  static const QRegularExpression site(R"((?:www\.)?[a-z0-9-]{2,}\.(?:com|net|org|tv|tw|ag|in|io|me|cc|to|ws|xyz|site|online|lol|vip|club|info|biz|co|ru|uk|nl|cx|mx|pw|top|win)(?![a-z]))", QRegularExpression::CaseInsensitiveOption);
+  t.remove(brackets); t.remove(site);
+  t.replace(QRegularExpression(R"([._]+)"), " ");
+  static const QRegularExpression tag(R"(\b(?:\d{3,4}p|4k|uhd|web[- ]?dl|webrip|web|bluray|blu[- ]?ray|brrip|bdrip|hdrip|dvdrip|hdtv|remux|x26[45]|h ?26[45]|hevc|avc|aac\d?|ac3|eac3|ddp?\d?|dts(?:-hd)?|atmos|truehd|10 ?bit|8 ?bit|hdr10\+?|hdr|dv|sdr|proper|repack|extended|unrated|imax|nf|amzn|dsnp|hmax|atvp|multi|dual|subbed|dubbed|esub)\b)", QRegularExpression::CaseInsensitiveOption);
+  static const QRegularExpression ep(R"(\b[Ss](\d{1,2})[ ]?[Ee](\d{1,3})\b|\b(\d{1,2})x(\d{2,3})\b)");
+  const auto e = ep.match(t);
+  if (e.hasMatch()) {
+    const QString code = e.captured(1).isEmpty() ? QString("S%1E%2").arg(e.captured(3).toInt(), 2, 10, QChar('0')).arg(e.captured(4).toInt(), 2, 10, QChar('0'))
+                                                 : QString("S%1E%2").arg(e.captured(1).toInt(), 2, 10, QChar('0')).arg(e.captured(2).toInt(), 2, 10, QChar('0'));
+    QString rest = t.mid(e.capturedEnd());
+    const auto r = tag.match(rest); if (r.hasMatch()) rest = rest.left(r.capturedStart());
+    rest = rest.simplified(); while (rest.startsWith('-') || rest.startsWith(' ')) rest = rest.mid(1).trimmed();
+    while (rest.endsWith('-')) rest.chop(1);
+    return (code + " " + rest.trimmed()).trimmed();
+  }
+  const auto r = tag.match(t); if (r.hasMatch() && r.capturedStart() > 0) t = t.left(r.capturedStart());
+  t = t.simplified();
+  static const QRegularExpression year(R"(^(.+?)[ (\[]*((?:19|20)\d{2})[ )\]]*$)");
+  const auto y = year.match(t);
+  if (y.hasMatch() && !y.captured(1).trimmed().isEmpty()) t = y.captured(1).trimmed() + " (" + y.captured(2) + ")";
+  while (t.endsWith('-') || t.endsWith(' ')) t.chop(1);
+  while (t.startsWith('-') || t.startsWith(' ')) t = t.mid(1);
+  return t.trimmed().isEmpty() ? QFileInfo(fileName).completeBaseName() : t.trimmed();
+}
 QString Library::itemName(const QString &src) {
   static const QRegularExpression ifo(R"([\\/]VIDEO_TS[\\/]VIDEO_TS\.IFO$)", QRegularExpression::CaseInsensitiveOption);
   if (ifo.match(src).hasMatch()) { const QStringList p = src.split(QRegularExpression("[\\\\/]")); return p.size() >= 3 ? p[p.size() - 3] : QStringLiteral("DVD"); }
-  return baseName(src);
+  return g_cleanNames && !isRemote(src) && !src.startsWith("dvd", Qt::CaseInsensitive) ? cleanTitle(baseName(src)) : baseName(src);
+}
+void Library::setCleanNames(bool on) {
+  if (on == g_cleanNames) return;
+  g_cleanNames = on;
+  for (int i = 0; i < m_items.size(); ++i) { QVariantMap it = m_items[i].toMap(); const QString src = it["src"].toString(); it["name"] = m_names.value(src, itemName(src)); m_items[i] = it; }
+  emit optionsChanged(); changed();
 }
 
 // ---------- reading a file: `ffmpeg -i` (main.js probe) and a 320px JPEG (main.js thumbnail) ----------
+// #154: HDR from FFmpeg's description of the video stream ("yuv420p10le(tv, bt2020nc/bt2020/smpte2084)"): "pq" (HDR10,
+// Dolby Vision's base layer), "hlg", or "" (not HDR)
+static QString hdrOf(const QString &videoDesc) {
+  if (videoDesc.contains("smpte2084")) return QStringLiteral("pq");
+  if (videoDesc.contains("arib-std-b67")) return QStringLiteral("hlg");
+  return {};
+}
 static std::atomic<bool> g_quitting{ false };   // the app closes: running FFmpeg reads stop at once
 
 class ProbeJob : public QRunnable {
@@ -127,6 +175,7 @@ public:
     static const QRegularExpression size(R"((\d{2,5})x(\d{2,5}))");
     const auto sz = size.match(video.value("rest").toString());
     info["width"] = sz.hasMatch() ? sz.captured(1).toInt() : 0; info["height"] = sz.hasMatch() ? sz.captured(2).toInt() : 0;
+    info["hdr"] = hdrOf(video.value("rest").toString());   // #154
     info["audio"] = audio; info["subs"] = subs; info["cover"] = cover;
     info["album"] = tags.value("album"); info["artist"] = tags.contains("artist") ? tags["artist"] : tags.value("album_artist");
     if (chapters.size() > 1) { QVariantList l; for (const QVariantMap &c : chapters) l << c; info["chapters"] = l; }
@@ -503,6 +552,24 @@ void Library::probed(const QString &src, const QVariantMap &info, ProbeJob *job)
   it["ready"] = true;
   m_items[i] = it;
   changed();
+}
+
+// #154: files read before 3.2.35 don't know HDR yet: when one plays, only its video stream is looked at again
+void Library::checkHdr(const QString &src) {
+  if (m_hdrAsked.contains(src)) return;
+  m_hdrAsked.insert(src);
+  QPointer<Library> self(this);
+  QThreadPool::globalInstance()->start([self, src]() {
+    QByteArray err; ProbeJob::run({ "-hide_banner", "-i", src }, 15000, &err);
+    QString desc; for (const QString &l : QString::fromUtf8(err).split(QLatin1Char(10))) if (l.contains("Stream #") && l.contains("Video:") && !l.contains("attached pic")) { desc = l; break; }
+    const QString hdr = hdrOf(desc);
+    QMetaObject::invokeMethod(qApp, [self, src, hdr]() {
+      if (!self) return;
+      const int i = self->indexOf(src);
+      if (i >= 0) { QVariantMap it = self->m_items[i].toMap(); it["hdr"] = hdr; self->m_items[i] = it; self->changed(); }
+      if (self->m_probeCache.contains(src)) { QVariantMap c = self->m_probeCache[src]; QVariantMap info = c["info"].toMap(); info["hdr"] = hdr; c["info"] = info; self->m_probeCache[src] = c; self->m_saveTimer.start(); }
+    }, Qt::QueuedConnection);
+  });
 }
 
 // ---------- watched, positions, recent ----------

@@ -1,3 +1,10 @@
+## 3.2.35
+- ✨ **HDR videos look right on an ordinary screen:** HDR10 and HLG videos are mapped to the screen's normal range (tone mapping on the graphics card), instead of looking flat and pale. On by default; Settings → Video → HDR to SDR, and in the quick settings while an HDR video plays (#154).
+- ✨ **Clean titles:** the library and the title bar show `Movie Name (2023)` or `S01E02 Episode Title` instead of file names with dots, website names and tags like 1080p or WEB-DL. Names you set yourself stay; Settings → Interface → Clean up titles (#153).
+- 🐛 **The skip buttons show their icons** (circular arrows), and Skip takes any number of seconds (Settings → Interface → Player controls) (#155).
+- 🐛 **Restore after maximising from full screen, also with Windows' own maximise button** (Windows 11 handles that click itself), and the full-screen button shows inward arrows while in full screen (#148).
+- ✨ **Picture-in-picture resizes smoothly from every edge and corner,** in the video's shape and within the screen, and its buttons have round hover backgrounds that match (#143).
+
 ## 3.2.34
 - 🐛 **The volume OSD says what you hear:** with the volume boost below 100 %, the volume bar could reach 100 % while the sound stayed at the maximum you set, and the OSD said 100 %. It now shows the real level, with "(maximum)" when the limit is reached (#151).
 - 🐛 **Restore after maximising from full screen** goes back to the normal window, not to full screen again (#148).

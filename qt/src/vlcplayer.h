@@ -20,6 +20,9 @@ class VlcPlayer : public QObject {
   QML_ELEMENT
   Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink NOTIFY videoSinkChanged)
   Q_PROPERTY(QVideoSink *extraSink READ extraSink WRITE setExtraSink NOTIFY videoSinkChanged)
+  // #154: the video is HDR ("pq", "hlg"; "" = not, or shown as it is): the frames say BT.2020 with that transfer, and
+  // Qt's video output maps them to the screen's normal range instead of showing them flat and pale
+  Q_PROPERTY(QString hdr READ hdr WRITE setHdr NOTIFY hdrChanged)
   Q_PROPERTY(qint64 time READ time NOTIFY timeChanged)
   Q_PROPERTY(qint64 length READ length NOTIFY lengthChanged)
   Q_PROPERTY(bool playing READ playing NOTIFY stateChanged)
@@ -56,6 +59,8 @@ public:
   void setExtraSink(QVideoSink *s) { if (m_extra != s) { m_extra = s; if (s && m_last.isValid()) s->setVideoFrame(m_last); emit videoSinkChanged(); } }
   qint64 time() const { return m_time; }
   qint64 length() const { return m_length; }
+  QString hdr() const { return m_hdr; }
+  void setHdr(const QString &h);
   // through FFmpeg (#66) the length comes from the library; when its look at the file finishes after the file opened,
   // it is given here (else the length, and with it the seek bar, stayed unknown)
   Q_INVOKABLE void setKnownLength(double seconds);
@@ -132,6 +137,7 @@ signals:
   void videoSinkChanged();
   void timeChanged();
   void lengthChanged();
+  void hdrChanged();
   void stateChanged();
   void volumeChanged();
   void rateChanged();
@@ -189,6 +195,7 @@ private:
   QElapsedTimer m_tcClock;
   QString m_src;
   QStringList m_opts;
+  QString m_hdr;
   // #114: libVLC 3's Ogg reader lands seconds away from where you seek (more, the further in). An Ogg file is copied
   // once into Matroska (no re-encoding, kept in the cache); the copy is played, and seeking in it is exact.
   bool m_ogg = false;                     // the open file is Ogg, played from the file itself (its copy is not ready yet)

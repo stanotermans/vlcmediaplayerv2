@@ -90,22 +90,25 @@ Rectangle {
         y: -stage.crop.t * box.height / stage.ch
         readonly property bool filtered: Store.pro && (stage.vf.brightness !== 100 || stage.vf.contrast !== 100 || stage.vf.saturate !== 100 || !!stage.vf.hue || !!stage.vf.sepia
                                          || !!stage.vf.gray || !!stage.vf.negate || !!stage.vf.posterize || (stage.vf.gamma ?? 1) !== 1 || !!stage.vf.sharpen || !!stage.vf.grain)
-        layer.enabled: filtered
+        // #154: an HDR video is mapped to an ordinary screen in the same shader (not a Pro feature: the filters stay off then)
+        readonly property real hdrMode: root.ctl.player.hdr === "pq" ? 1 : root.ctl.player.hdr === "hlg" ? 2 : 0
+        layer.enabled: filtered || hdrMode > 0
         layer.effect: ShaderEffect {
-          readonly property real brightness: (stage.vf.brightness ?? 100) / 100
-          readonly property real contrast: (stage.vf.contrast ?? 100) / 100
-          readonly property real saturate: (stage.vf.saturate ?? 100) / 100
-          readonly property real hue: (stage.vf.hue || 0) * Math.PI / 180
-          readonly property real sepia: (stage.vf.sepia || 0) / 100
-          readonly property real gray: stage.vf.gray ? 1 : 0
-          readonly property real negate: stage.vf.negate ? 1 : 0
-          readonly property real posterize: stage.vf.posterize ? 1 : 0
-          readonly property real gamma: stage.vf.gamma ?? 1
-          readonly property real sharpen: stage.vf.sharpen || 0
-          readonly property real grain: stage.vf.grain || 0
+          readonly property real brightness: video.filtered ? ((stage.vf.brightness ?? 100) / 100) : 1
+          readonly property real contrast: video.filtered ? ((stage.vf.contrast ?? 100) / 100) : 1
+          readonly property real saturate: video.filtered ? ((stage.vf.saturate ?? 100) / 100) : 1
+          readonly property real hue: video.filtered ? ((stage.vf.hue || 0) * Math.PI / 180) : 0
+          readonly property real sepia: video.filtered ? ((stage.vf.sepia || 0) / 100) : 0
+          readonly property real gray: video.filtered ? (stage.vf.gray ? 1 : 0) : 0
+          readonly property real negate: video.filtered ? (stage.vf.negate ? 1 : 0) : 0
+          readonly property real posterize: video.filtered ? (stage.vf.posterize ? 1 : 0) : 0
+          readonly property real gamma: video.filtered ? (stage.vf.gamma ?? 1) : 1
+          readonly property real sharpen: video.filtered ? (stage.vf.sharpen || 0) : 0
+          readonly property real grain: video.filtered ? (stage.vf.grain || 0) : 0
           property real time: 0
           readonly property size texel: Qt.size(1 / Math.max(1, width), 1 / Math.max(1, height))
           NumberAnimation on time { running: (stage.vf.grain || 0) > 0 && root.ctl.player.playing; from: 0; to: 100; duration: 100000; loops: Animation.Infinite }
+          readonly property real hdr: video.hdrMode   // #154
           fragmentShader: "qrc:/shaders/videofx.frag.qsb"
         }
         // DVD menus: the mouse moves the highlight, a click presses the button under it

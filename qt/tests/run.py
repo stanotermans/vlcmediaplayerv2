@@ -49,7 +49,7 @@ def run(name, steps, extra_env=None, profile=None, _again=0):
     if os.path.exists(log): os.remove(log)
     ms = 1500 + sum(int(s[5:]) if s.startswith('wait:') else 60 if s.startswith('set:') else 500 for s in steps)
     env = dict(os.environ, VLCR_USER_DATA=prof, VLCR_FOLDER=MEDIA, VLCR_NO_IMPORT='1', VLCR_LOG=log,
-               VLCR_OPEN=';'.join(['set:language="en"', 'set:volume=0'] + steps),   # (volume 0: the test tones are no fun to hear)
+               VLCR_OPEN=';'.join(['set:language="en"', 'set:volume=0', 'set:cleanTitles=false'] + steps),   # (cleanTitles: the tests know files by their names)   # (volume 0: the test tones are no fun to hear)
                VLCR_SHOT=os.path.join(OUT, name, 'shot.png'), VLCR_SHOT_MS=str(ms))
     for k, v in (('VLCR_VLC', A.vlc), ('VLCR_FFMPEG', A.ffmpeg), ('VLCR_SOUNDFONT', A.soundfont)):
         if v: env[k] = os.path.abspath(v)
@@ -526,10 +526,13 @@ def pip_alone(c):   # #143: I opens picture-in-picture, which stays on screen wh
                     'log:"corner=" + (pip.x + pip.width > pip.screen.virtualX + pip.screen.width * 0.7) + " " + (pip.y + pip.height > pip.screen.virtualY + pip.screen.height * 0.6)',
                     'log:(win.raiseMain(), "back")', 'wait:800', 'log:(System.testKey(pip, Qt.Key_I, "i"), "k")', 'wait:600', 'log:"closed=" + pipOpen + " " + (player.videoSink !== null)',
                     'log:"btn=" + (win.inPlayer && Settings.values.titlePip !== false)',
-                    'key:i', 'wait:800', 'log:(pip.width = 700, "wide")', 'wait:900', 'log:"shape=" + (pip.width / pip.height).toFixed(2) + " " + pip.aspect.toFixed(2)', 'key:i', 'wait:400'])
+                    'key:i', 'wait:800', 'log:(pip.width = 700, "wide")', 'wait:900', 'log:"shape=" + (pip.width / pip.height).toFixed(2) + " " + pip.aspect.toFixed(2)',
+                    'log:(pip.dragResize(Qt.RightEdge, Qt.rect(pip.x, pip.y, pip.width, pip.height), 5000, 0), "drag")', 'wait:300',
+                    'log:"edge=" + (pip.width / pip.height).toFixed(2) + " " + pip.aspect.toFixed(2) + " " + (pip.x + pip.width <= pip.screen.virtualX + pip.screen.width) + " " + (pip.y + pip.height <= pip.screen.virtualY + pip.screen.height)', 'key:i', 'wait:400'])
     c.eq('open', 'true true'); c.eq('min', 'false true'); c.eq('closed', 'false true')
     c.eq('sinks', 'true true')   # (only picture-in-picture gets frames, the main window none)
     c.eq('corner', 'true true')   # (it opens in the bottom-right corner of the screen)
+    ed = (c.get('edge') or '0 1 x x').split(); c.ok(abs(float(ed[0]) - float(ed[1])) < 0.03 and ed[2:] == ['true', 'true'], f'dragging a side edge far: its shape, on the screen: {c.get("edge")}')
     sh = (c.get('shape') or '0 1').split(); c.ok(abs(float(sh[0]) - float(sh[1])) < 0.03, f'after a resize it keeps the shape of the video: {c.get("shape")}')
 
 @test
@@ -569,10 +572,40 @@ def hide_ui_shape(c):   # #149: hiding the interface in a window leaves no black
 
 @test
 def skip_buttons(c):   # #152: the buttons beside play can skip seconds instead of going to another file
-    c.vals, _ = run(c.name, ['set:skipButtons=10'] + PLAY('video.mp4', 1500) + ['pause', 'seek:5', 'wait:700', 'log:"t0=" + player.time',
+    c.vals, _ = run(c.name, ['set:skipMode="skip"', 'set:skipSecs="10"'] + PLAY('video.mp4', 1500) + ['pause', 'seek:5', 'wait:700', 'log:"t0=" + player.time',
                              'log:(controls.nextButton.clicked(), "f")', 'wait:700', 'log:"t1=" + player.time', 'log:"cur=" + current.name'])
     t0, t1 = int(c.get('t0') or 0), int(c.get('t1') or 0)
     c.ok(9000 < t1 - t0 < 11000 or (t1 > 9000 and t0 < 6000), f'+10 s: {t0} → {t1}'); c.eq('cur', 'video.mp4')
+    c.vals2, _ = run(c.name + '_icons', ['set:skipMode="skip"', 'set:skipSecs="7"'] + PLAY('video.mp4', 1200) + ['log:"icons=" + controls.nextButton.html + " " + controls.nextButton.tip'])
+    c.ok((c.vals2.get('icons') or [''])[-1] == 'forward Forward 7 s', f'the skip button shows the circular arrow (#155): {c.vals2.get("icons")}')
+
+@test
+def fs_native_max(c):   # #148: Windows' own maximise (the title bar's button, which Windows 11 handles itself) from full screen, then restore: the normal window
+    if sys.platform != 'win32': return c.ok(True, 'Windows only')
+    c.vals, _ = run(c.name, ['wait:1800', 'log:"w0=" + win.width', 'log:"sw=" + win.screen.width', 'log:(win.toggleFs(), "fs")', 'wait:1200', 'log:"a=" + win.fullscreen',
+                             'log:(win.visTrail = "", "t")', 'log:(System.maximize(win), "nmax")', 'wait:1500', 'log:"trail=" + win.visTrail', 'log:"b=" + win.fullscreen + " " + win.maximized + " " + System.testZoomed(win)',
+                             'log:(win.toggleMax(), "restore")', 'wait:1500', 'log:"c=" + win.fullscreen + " " + win.maximized + " " + System.testZoomed(win) + " " + win.width'])
+    c.eq('a', 'true'); c.eq('b', 'false true true')
+    cc = (c.get('c') or '').split(); w0 = int(c.get('w0') or 0); sw = int(c.get('sw') or 0)
+    c.ok(cc[:3] == ['false', 'false', 'false'], f'back to the normal window: {c.get("c")}')
+    if w0 < sw * 0.85: c.ok(abs(int(cc[3]) - w0) < 40, f'with its own width ({w0}): {c.get("c")}')
+
+@test
+def hdr_tone(c):   # #154: an HDR video (PQ) is recognised and mapped to SDR in the video shader; the switch turns it off
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = os.path.join(OUT, c.name); os.makedirs(d, exist_ok=True); f = os.path.join(d, 'pq.mkv')
+    subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=25', '-t', '6', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p',
+                    '-color_primaries', 'bt2020', '-color_trc', 'smpte2084', '-colorspace', 'bt2020nc', f], check=True)
+    st = 'log:"s=" + (pb.info || {}).hdr + " " + player.hdr + " " + playerView.video.layer.enabled'
+    c.vals, _ = run(c.name, [f'playfile:{f}', 'wait:2500', st, 'set:hdrToSdr=false', 'wait:300', st])
+    c.eq('s', 'pq pq true', 0); c.eq('s', 'pq  false', 1)
+
+@test
+def clean_titles(c):   # #153: titles without dots, sites and release tags; episodes as S01E02 Title
+    cases = [('Show.Name.S01E01.Episode.Title.1080p.WEB-DL.mkv', 'S01E01 Episode Title'), ('The.Movie.2023.1080p.BluRay.x264-GRP.mkv', 'The Movie (2023)'), ('vegamovies.com - Some Film 2021 720p HEVC.mp4', 'Some Film (2021)'), ('[SubsPlease] Anime Show - 05 (1080p) [ABCD1234].mkv', 'Anime Show - 05'), ('show_name_s2e10_the_finale.avi', 'S02E10 the finale'), ('holiday video.mp4', 'holiday video'), ('1080p.mkv', '1080p')]
+    c.vals, _ = run(c.name, ['nowait', 'wait:800', 'log:"t=" + ' + repr("|".join(x for x, _ in cases)) + '.split("|").map(f => library.cleanTitle(f)).join("|")'])
+    got = (c.get('t') or '').split('|')
+    for (f, want), g in zip(cases, got): c.ok(g == want, f'{f} → {g!r}, want {want!r}')
 
 @test
 def net_buffer(c):   # #141: the network buffer reaches every file as network-caching, and from 30 s also VLC's own buffer for HLS / DASH

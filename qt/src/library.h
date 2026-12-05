@@ -30,6 +30,7 @@ class Library : public QObject {
   Q_PROPERTY(bool thumbs MEMBER m_thumbs NOTIFY optionsChanged)
   Q_PROPERTY(bool remember MEMBER m_remember NOTIFY optionsChanged)
   Q_PROPERTY(QString playing MEMBER m_playing NOTIFY optionsChanged)          // never dropped by a folder scan
+  Q_PROPERTY(bool cleanNames READ cleanNames WRITE setCleanNames NOTIFY optionsChanged)   // #153: titles without dots, tags, sites
 public:
   explicit Library(QObject *parent = nullptr);
   ~Library() override;
@@ -56,6 +57,7 @@ public:
   Q_INVOKABLE void remove(const QStringList &srcs);
   Q_INVOKABLE void hurry(const QString &src);
   Q_INVOKABLE int indexOf(const QString &src) const { return m_index.value(src, -1); }
+  Q_INVOKABLE void checkHdr(const QString &src);   // #154: look at a file read before HDR was noted (→ its item's "hdr")
   Q_INVOKABLE QVariantMap item(const QString &src) const { const int i = indexOf(src); return i < 0 ? QVariantMap() : m_items[i].toMap(); }
 
   Q_INVOKABLE void setWatched(const QStringList &srcs, bool on);
@@ -94,6 +96,9 @@ public:
   Q_INVOKABLE QStringList expandMedia(const QStringList &paths) const { QStringList l; for (const QString &p : paths) l << toLocal(p); return expand(l); }
 
   static QString itemName(const QString &src);
+  Q_INVOKABLE static QString cleanTitle(const QString &fileName);   // #153: "Show.S01E02.Title.1080p.WEB-DL.mkv" → "S01E02 Title"
+  bool cleanNames() const;
+  void setCleanNames(bool on);
 signals:
   void itemsChanged();
   void playlistsChanged();
@@ -133,6 +138,7 @@ private:
   // what FFmpeg found per file (#59): with the same size and time the next start shows it at once, without reading
   // the file again; probe-cache.json next to library.json
   QHash<QString, QVariantMap> m_probeCache;   // src → { key, info }
+  QSet<QString> m_hdrAsked;   // #154
   static QString cacheKey(const QString &src);
   QTimer m_notify, m_saveTimer;
 };

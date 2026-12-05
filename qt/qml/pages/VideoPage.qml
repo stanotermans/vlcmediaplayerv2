@@ -9,6 +9,8 @@ Column {
   Section {
     title: "Playback mode"
     SettingRow { label: "Default aspect ratio"; Select { path: "aspect"; options: [["", "Default"], ["fill", "Fill (crop)"], ["stretch", "Stretch"]] } }
+    SettingRow { label: "HDR to SDR"; info: "HDR videos (HDR10, HLG) are mapped to your screen's normal range, so their colours and brightness look right instead of flat and pale. Off: the picture as it is in the file."   // #154
+                 Toggle { path: "hdrToSdr" } }
     SettingRow { label: "Remove black bars automatically"; info: "Black bars inside the video (letterbox or pillarbox) are cut off. Vela finds them in the first seconds and after a seek. Your own crop (Video → Crop) goes first."   // #137
                  Toggle { path: "autoCrop" } }
     // #126

@@ -68,6 +68,7 @@ var html = {
  "minBtn": "<path d=\"M6 12h12\"/>",
  "maxBtn": "<rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"1\"/>",
  "fsBtn2": "<path d=\"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5\"/>",
+ "fsExit": "<path d=\"M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5\"/>",
  "closeBtn": "<path d=\"M6 6l12 12M18 6L6 18\"/>",
  "view_home": "<path d=\"M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z\"/>",
  "view_videos": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M10 9l5 3-5 3z\" fill=\"currentColor\"/>",

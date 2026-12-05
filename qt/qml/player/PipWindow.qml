@@ -55,16 +55,35 @@ Window {
     Plate { anchors.centerIn: b2; width: b2.width + 4; height: width }
     Plate { anchors.centerIn: b3; width: b3.width + 4; height: width }
     Plate { anchors.centerIn: b1; width: b1.width + 6; height: width }
-    IconButton { id: b2; anchors { left: parent.left; top: parent.top; margins: 12 } width: 34; height: 34; iconSize: 19; name: "pip"; tip: qsTr("Back to the app")
+    IconButton { id: b2; radius: width / 2; color: hovered ? "#40ffffff" : "transparent"; anchors { left: parent.left; top: parent.top; margins: 12 } width: 34; height: 34; iconSize: 19; name: "pip"; tip: qsTr("Back to the app")
                  onClicked: { pip.close(); pip.ctl.raiseMain(); } }
-    IconButton { id: b3; anchors { right: parent.right; top: parent.top; margins: 12 } width: 34; height: 34; iconSize: 19; name: "x"; tip: qsTr("Close"); onClicked: pip.close() }
-    IconButton { id: b1; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 } width: 40; height: 40; iconSize: 22
+    IconButton { id: b3; radius: width / 2; color: hovered ? "#40ffffff" : "transparent"; anchors { right: parent.right; top: parent.top; margins: 12 } width: 34; height: 34; iconSize: 19; name: "x"; tip: qsTr("Close"); onClicked: pip.close() }
+    IconButton { id: b1; radius: width / 2; color: hovered ? "#40ffffff" : "transparent"; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 } width: 40; height: 40; iconSize: 22
                  name: pip.ctl.player.playing ? "pause" : "play"; onClicked: pip.ctl.pb.togglePlay() }
   }
   // resizing at every edge and corner (#143)
+  // (#143: resized by Vela itself, not the system's resize: the window scales with the video's shape while you drag,
+  // from any edge or corner, the opposite side staying put, and stays on the screen)
   component Grip: MouseArea {
     property int edges: 0
-    onPressed: pip.startSystemResize(edges)
+    property point start
+    property rect geo
+    onPressed: m => { const p = mapToGlobal(m.x, m.y); start = Qt.point(p.x, p.y); geo = Qt.rect(pip.x, pip.y, pip.width, pip.height); pip.fitting = true; }
+    onPositionChanged: m => { if (!pressed) return; const p = mapToGlobal(m.x, m.y); pip.dragResize(edges, geo, p.x - start.x, p.y - start.y); }
+    onReleased: { pip.fitted = Qt.size(pip.width, pip.height); pip.fitting = false; }
+  }
+  function dragResize(e, g, dx, dy) {
+    let grow = 0, n = 0;   // how much wider, from each dragged side
+    if (e & Qt.RightEdge) { grow += dx; n++; } if (e & Qt.LeftEdge) { grow -= dx; n++; }
+    if (e & Qt.BottomEdge) { grow += dy * aspect; n++; } if (e & Qt.TopEdge) { grow -= dy * aspect; n++; }
+    if (n) grow /= n;
+    const sc = screen, sx = sc.virtualX, sy = sc.virtualY;
+    let w = Math.max(minimumWidth, Math.min(g.width + grow, sc.width - 16, (sc.height - 16) * aspect));
+    const h = Math.round(w / aspect); w = Math.round(w);
+    let nx = e & Qt.LeftEdge ? g.x + g.width - w : e & Qt.RightEdge ? g.x : g.x + (g.width - w) / 2;
+    let ny = e & Qt.TopEdge ? g.y + g.height - h : e & Qt.BottomEdge ? g.y : g.y + (g.height - h) / 2;
+    nx = Math.max(sx, Math.min(nx, sx + sc.width - w)); ny = Math.max(sy, Math.min(ny, sy + sc.height - h));
+    x = Math.round(nx); y = Math.round(ny); width = w; height = h;
   }
   readonly property int g: 7
   Grip { anchors { left: parent.left; right: parent.right; top: parent.top } anchors.leftMargin: 14; anchors.rightMargin: 14; height: pip.g; edges: Qt.TopEdge; cursorShape: Qt.SizeVerCursor }

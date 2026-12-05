@@ -10,6 +10,8 @@ Column {
     SettingRow { label: "Sidebar with labels"; Toggle { path: "navExpanded" } }
     SettingRow { label: "Show the file name in the title bar"; info: "Off: the title bar and the taskbar only say Vela Player."; Toggle { path: "titleName" } }
     SettingRow { label: "Show the folder in the title bar"; Toggle { path: "titleFolder" } }
+    SettingRow { label: "Clean up titles"; info: "Shows \"Movie Name (2023)\" or \"S01E02 Episode Title\" instead of the file name with dots, website names and tags like 1080p or WEB-DL. Names you set yourself stay."   // #153
+                 Toggle { path: "cleanTitles" } }
     SettingRow { label: "Window at start"; info: "As last time: the size, place and maximised or not, as you left it."   // #148
                  Select { path: "startWindow"; options: [["last", "As last time"], ["maximized", "Maximized"], ["normal", "Normal size"]] } }
     SettingRow { label: "Picture-in-picture button in the title bar"; info: "Next to the window buttons while a video plays."; Toggle { path: "titlePip" } }   // #143
@@ -37,7 +39,9 @@ Column {
     title: "Player controls"
     SettingRow { label: "Previous / next"; Toggle { path: "ctl.prevnext" } }
     SettingRow { label: "The buttons beside play"; info: "Go to the previous or next file, or skip back and forward in what plays. P and N still go to the previous and next file."   // #152
-                 Select { path: "skipButtons"; options: [[0, "Previous / next file"], [5, "Skip 5 s"], [10, "Skip 10 s"], [20, "Skip 20 s"], [30, "Skip 30 s"], [85, "Skip 85 s (an intro)"]] } }
+                 Select { path: "skipMode"; options: [["files", "Previous / next file"], ["skip", "Skip"]] } }
+    SettingRow { label: "Skip seconds"; shown: Settings.values.skipMode === "skip"; info: "How far the buttons beside play skip back and forward."   // #155
+                 TextField { width: 90; path: "skipSecs"; placeholder: "10" } }
     SettingRow { label: "Play / pause"; Toggle { path: "ctl.play" } }
     SettingRow { label: "Time"; Toggle { path: "ctl.time" } }
     SettingRow { label: "Video quality"; info: "The quality of the picture next to the length, such as 480p SD or 1080p Full HD. For streams it changes when the stream changes quality."; Toggle { path: "ctl.quality" } }

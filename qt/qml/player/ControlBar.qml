@@ -20,8 +20,10 @@ Rectangle {
     anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
     spacing: 6
     // #152: the buttons beside play skip seconds instead of files (Settings → Interface → Player controls)
-    readonly property int skip: Number(Settings.values.skipButtons) || 0
-    IconButton { html: parent.skip ? "" : "prevBtn"; name: parent.skip ? "replay" : ""; visible: root.c.prevnext !== false
+    // (#155: "Skip" with any number of seconds)
+    readonly property int skip: Settings.values.skipMode === "skip" ? Math.max(1, Math.min(3600, Math.round(Number(Settings.values.skipSecs) || 10))) : 0
+    IconButton { html: parent.skip ? "replay" : "prevBtn";   // (#155: the circular arrows are in the html icons)
+                 visible: root.c.prevnext !== false
                  tip: parent.skip ? qsTr("Back %1 s").arg(parent.skip) : qsTr("Previous (P)")
                  onClicked: parent.skip ? root.pb.jumpBy(-parent.skip, "−" + parent.skip + " s") : root.pb.prev() }
     Rectangle {   // #playBtn: 46×26, accent, rounded 5
@@ -32,7 +34,8 @@ Rectangle {
       Icon { anchors.centerIn: parent; width: 14; height: 14; name: root.player.playing ? "pause_fill" : "play_fill"; filled: true; color: Theme.accentText }
       MouseArea { id: pa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.pb.togglePlay() }
     }
-    IconButton { id: nextB; html: parent.skip ? "" : "nextBtn"; name: parent.skip ? "forward" : ""; visible: root.c.prevnext !== false
+    IconButton { id: nextB; html: parent.skip ? "forward" : "nextBtn";
+                 visible: root.c.prevnext !== false
                  tip: parent.skip ? qsTr("Forward %1 s").arg(parent.skip) : qsTr("Next (N)")
                  onClicked: parent.skip ? root.pb.jumpBy(parent.skip, "+" + parent.skip + " s") : root.pb.step(1) }
     T { visible: root.c.time !== false && !root.compact; width: 70; horizontalAlignment: Text.AlignHCenter; anchors.verticalCenter: parent.verticalCenter

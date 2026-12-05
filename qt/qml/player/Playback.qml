@@ -76,6 +76,7 @@ QtObject {
     if (info && it && info.duration && !frames.src && it.type !== "audio" && !it.remote && Settings.values.seekPreview)
       frames.storyboard(it.src, info.duration, info.width * info.height > 2560 * 1440);
     if (info && info.ready) ctl.sb.refreshTracks(info);
+    if (info && info.ready && it && it.type === "video" && !it.remote && info.hdr === undefined) library.checkHdr(it.src);   // (#154: read before HDR was noted)
     if (info && info.duration > 0 && player.length <= 0) player.setKnownLength(info.duration);   // (the FFmpeg route, #66: a length that came after opening)
   }
 

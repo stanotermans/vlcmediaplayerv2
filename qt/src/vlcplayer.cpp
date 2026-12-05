@@ -447,6 +447,22 @@ void VlcPlayer::reopen(const QStringList &options) {
   open(m_src, m_state == 6 ? 0 : time(), options);
   m_pauseWhenPlaying = paused;
 }
+// #154: an HDR video's frames use the BT.2020 matrix; the PQ / HLG curve and the tone mapping are done in Vela's
+// video shader (videofx.frag), which Qt does not do for 8-bit frames
+static void applyHdr(QVideoFrameFormat &f, const QString &hdr) {
+  if (hdr == "pq" || hdr == "hlg") {
+    f.setColorSpace(QVideoFrameFormat::ColorSpace_BT2020);
+    f.setColorTransfer(QVideoFrameFormat::ColorTransfer_Unknown);   // (Qt does not map 8-bit frames: Vela's shader does, videofx.frag)
+  } else {
+    f.setColorSpace(f.frameHeight() > 576 ? QVideoFrameFormat::ColorSpace_BT709 : QVideoFrameFormat::ColorSpace_BT601);
+    f.setColorTransfer(QVideoFrameFormat::ColorTransfer_Unknown);
+  }
+}
+void VlcPlayer::setHdr(const QString &h) {
+  if (h == m_hdr) return;
+  { std::lock_guard<std::mutex> g(m_lock); m_hdr = h; if (m_format.isValid()) applyHdr(m_format, h); }
+  emit hdrChanged();
+}
 void VlcPlayer::setKnownLength(double seconds) {
   if (!m_tc || m_tcLength > 0 || seconds <= 0) return;
   m_tcLength = qint64(seconds * 1000);
@@ -855,6 +871,7 @@ unsigned VlcPlayer::onFormat(void **opaque, char *chroma, unsigned *w, unsigned 
   QVideoFrameFormat f(QSize(int(W), int(H)), QVideoFrameFormat::Format_YUV420P);
   f.setColorSpace(H > 576 ? QVideoFrameFormat::ColorSpace_BT709 : QVideoFrameFormat::ColorSpace_BT601);
   f.setColorRange(QVideoFrameFormat::ColorRange_Video);
+  { std::lock_guard<std::mutex> g(self->m_lock); applyHdr(f, self->m_hdr); }   // #154
   QVideoFrame probe(f);                                   // Qt decides the line sizes: libVLC writes with the same
   if (!probe.map(QVideoFrame::WriteOnly)) return 0;
   for (int i = 0; i < 3; i++) pitches[i] = unsigned(probe.bytesPerLine(i));
