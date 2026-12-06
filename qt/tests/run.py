@@ -607,6 +607,34 @@ def clean_titles(c):   # #153: titles without dots, sites and release tags; epis
     got = (c.get('t') or '').split('|')
     for (f, want), g in zip(cases, got): c.ok(g == want, f'{f} → {g!r}, want {want!r}')
 
+def ffinfo(path):   # (what FFmpeg says about a file: its duration in s, video height, audio codec)
+    err = subprocess.run([A.ffmpeg, '-hide_banner', '-i', path], capture_output=True, text=True, errors='replace').stderr
+    d = re.search(r'Duration: (\d+):(\d+):([\d.]+)', err); h = re.search(r'Video: .*?, (\d{2,5})x(\d{2,5})', err); au = re.search(r'Audio: (\w+)', err)
+    return (int(d.group(1)) * 3600 + int(d.group(2)) * 60 + float(d.group(3)) if d else 0), (int(h.group(2)) if h else 0), (au.group(1) if au else '')
+
+@test
+def convert(c):   # #150: Compress (a lower resolution, under a target size) and Convert (only the sound) with Vela's own FFmpeg
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = os.path.join(OUT, c.name); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    src = os.path.join(d, 'clip.mkv')
+    subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000',
+                    '-t', '12', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '12', '-c:a', 'aac', '-b:a', '192k', src], check=True)
+    dur, h, _ = ffinfo(src)
+    job = lambda **k: 'log:"o=" + converter.start(' + json.dumps(dict(dict(src=src.replace(os.sep, '/'), duration=dur, srcHeight=h), **k)) + ')'
+    fm = 'log:"fm=" + JSON.stringify(converter.formats())'
+    c.vals, _ = run(c.name, ['nowait', 'wait:800', fm, job(mode='resolution', height=360, format='mp4'), 'wait:12000', 'log:"e1=" + converter.error',
+                             job(mode='size', sizeMB=0.5, format='mp4'), 'wait:20000', 'log:"e2=" + converter.error'])
+    fmts = json.loads(c.get('fm') or '{}'); outs = c.vals.get('o', [])
+    c.ok(len(outs) == 2 and all(outs), f'two jobs started: {outs}')
+    if len(outs) == 2:
+        _, h1, a1 = ffinfo(outs[0]); c.ok(os.path.exists(outs[0]) and h1 == 360 and a1 == 'aac', f'smaller: {outs[0]} {h1}p {a1} ({c.get("e1")})')
+        sz = os.path.getsize(outs[1]) if os.path.exists(outs[1]) else 0
+        c.ok(0 < sz <= 0.5 * 1024 * 1024, f'under 0.5 MB: {sz} bytes ({c.get("e2")})')
+    af = 'mp3' if fmts.get('mp3') else 'm4a'
+    v2, _ = run(c.name + '_audio', ['nowait', 'wait:800', job(mode='audio', format=af), 'wait:6000', 'log:"e=" + converter.error'])
+    o = (v2.get('o') or [''])[-1]; ad, ah, ac = ffinfo(o) if o and os.path.exists(o) else (0, 0, '')
+    c.ok(o.endswith('.' + af) and ah == 0 and ac in ('mp3', 'aac') and abs(ad - dur) < 1, f'only the sound as {af}: {o} {ac} {ad:.1f} s ({(v2.get("e") or [""])[-1]})')
+
 @test
 def net_buffer(c):   # #141: the network buffer reaches every file as network-caching, and from 30 s also VLC's own buffer for HLS / DASH
     c.vals, _ = run(c.name, ['set:netBuffer=5'] + PLAY('video.mp4', 1800) + ['log:"o5=" + en.options(current.src).join(" ")',

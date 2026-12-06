@@ -1,3 +1,12 @@
+## 3.2.36
+- ✨ **Compress or convert** (right-click a file, or the menu while it plays → *Compress or convert…*), with Vela's own FFmpeg (#150):
+  - **Smaller:** a lower resolution (720p down to 144p), a much smaller file that still looks good on a phone;
+  - **Target size:** under a size in MB for upload limits (Discord, WhatsApp, e-mail), in two passes; the quality and resolution follow from the size and the length;
+  - **Video format:** MP4, MKV or MOV (H.264), optionally at another frame rate;
+  - **Audio only:** the sound as MP3, M4A, FLAC or WAV.
+
+  The new file goes next to the original, which stays as it is. A progress bar shows how far it is, and it keeps going when you close the dialog.
+
 ## 3.2.35
 - ✨ **HDR videos look right on an ordinary screen:** HDR10 and HLG videos are mapped to the screen's normal range (tone mapping on the graphics card), instead of looking flat and pale. On by default; Settings → Video → HDR to SDR, and in the quick settings while an HDR video plays (#154).
 - ✨ **Clean titles:** the library and the title bar show `Movie Name (2023)` or `S01E02 Episode Title` instead of file names with dots, website names and tags like 1080p or WEB-DL. Names you set yourself stay; Settings → Interface → Clean up titles (#153).

@@ -16,6 +16,7 @@ X264_HASH=e067ab0b530395f90b578f6d05ab0a225e2efdf9         # same commit as VLC 
 DVDREAD_VERSION=6.1.3                                      # DVD ISOs and VIDEO_TS folders (ffmpeg's dvdvideo demuxer),
 DVDNAV_VERSION=6.1.1                                       # same versions as VLC 3.0.24; without libdvdcss (no decryption)
 DAV1D_VERSION=1.5.1                                        # AV1 (#94): ffmpeg's own av1 decoder only works with hardware decoding
+LAME_VERSION=3.100                                         # MP3 for Convert (#150); Debian's copy of the release (SourceForge redirects)
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=${WORK:-$HERE/work/$TARGET}
@@ -36,7 +37,9 @@ fi
 fetch "https://download.videolan.org/pub/videolan/libdvdread/$DVDREAD_VERSION/libdvdread-$DVDREAD_VERSION.tar.bz2" dvdread.tar.bz2
 fetch "https://download.videolan.org/pub/videolan/libdvdnav/$DVDNAV_VERSION/libdvdnav-$DVDNAV_VERSION.tar.bz2" dvdnav.tar.bz2
 fetch "https://download.videolan.org/pub/videolan/dav1d/$DAV1D_VERSION/dav1d-$DAV1D_VERSION.tar.xz" dav1d.tar.xz
-rm -rf ffmpeg-src x264-src dvdread-src dvdnav-src dav1d-src && mkdir ffmpeg-src x264-src dvdread-src dvdnav-src dav1d-src
+fetch "https://deb.debian.org/debian/pool/main/l/lame/lame_$LAME_VERSION.orig.tar.gz" lame.tar.gz
+rm -rf ffmpeg-src x264-src dvdread-src dvdnav-src dav1d-src lame-src && mkdir ffmpeg-src x264-src dvdread-src dvdnav-src dav1d-src lame-src
+tar -xzf lame.tar.gz -C lame-src --strip-components=1
 tar -xJf dav1d.tar.xz -C dav1d-src --strip-components=1
 tar -xjf dvdread.tar.bz2 -C dvdread-src --strip-components=1
 tar -xjf dvdnav.tar.bz2 -C dvdnav-src --strip-components=1
@@ -122,6 +125,13 @@ esac
   PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" ./configure --prefix="$PREFIX" ${AC_HOST[@]+"${AC_HOST[@]}"} --enable-static --disable-shared --with-pic
   make -j"$JOBS" && make install )
 
+# ---- LAME (static, the encoder only), MP3 for Convert (#150) ----
+( cd lame-src
+  sed -i.bak '/lame_init_old/d' include/libmp3lame.sym   # (3.100 lists a function it doesn't have)
+  ./configure --prefix="$PREFIX" ${AC_HOST[@]+"${AC_HOST[@]}"} --enable-static --disable-shared --with-pic \
+    --disable-frontend --disable-decoder --disable-gtktest --enable-nasm=no
+  make -j"$JOBS" && make install )
+
 # ---- ffmpeg ----
 ( cd ffmpeg-src
   PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" ./configure \
@@ -131,10 +141,10 @@ esac
     --disable-autodetect --disable-debug --disable-doc --disable-ffplay --disable-ffprobe \
     --disable-everything --disable-avdevice \
     --enable-decoders --enable-demuxers --enable-parsers --enable-bsfs --enable-protocols \
-    --enable-libx264 --enable-libdav1d --enable-zlib --enable-libdvdread --enable-libdvdnav ${FF_TLS[@]+"${FF_TLS[@]}"} \
-    --enable-encoder=libx264,aac,flac,mjpeg,webvtt,wrapped_avframe,pcm_s16le \
-    --enable-muxer=mp4,null,image2pipe,webvtt,pcm_s16le,matroska \
-    --enable-filter=scale,aresample,format,aformat,null,anull,copy,acopy,showinfo,trim,atrim,setpts,asetpts,crop,transpose,hflip,vflip,setsar
+    --enable-libx264 --enable-libdav1d --enable-zlib --enable-libdvdread --enable-libdvdnav --enable-libmp3lame ${FF_TLS[@]+"${FF_TLS[@]}"} \
+    --enable-encoder=libx264,aac,flac,mjpeg,webvtt,wrapped_avframe,pcm_s16le,libmp3lame \
+    --enable-muxer=mp4,mov,ipod,null,image2pipe,webvtt,pcm_s16le,matroska,mp3,wav,flac \
+    --enable-filter=scale,fps,aresample,format,aformat,null,anull,copy,acopy,showinfo,trim,atrim,setpts,asetpts,crop,transpose,hflip,vflip,setsar
   make -j"$JOBS" && make install )
 
 cp "$PREFIX/bin/ffmpeg$EXT" "$OUT/ffmpeg$EXT"

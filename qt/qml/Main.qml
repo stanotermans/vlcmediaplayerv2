@@ -199,6 +199,7 @@ C.ApplicationWindow {
         { label: library.watched[it.src] ? qsTr("Mark as unwatched") : qsTr("Mark as watched"), icon: "eye", action: () => library.setWatched([it.src], !library.watched[it.src]) },
         !it.remote ? { label: qsTr("Show in folder"), icon: "folder", action: () => library.reveal(it.src) } : null,
         { label: qsTr("Media information"), icon: "info", action: () => dialog("dialogs/MediaInfo.qml", { it: library.item(it.src) }) },
+        !it.remote ? { label: qsTr("Compress or convert…"), icon: "download", action: () => convertDialog(it) } : null,   // #150
         en.ext(it.src) && !pb.dvdRe.test(it.src) && !en.midiRe.test(it.src) ? { label: qsTr("Always play .%1 files with FFmpeg").arg(en.ext(it.src)), checked: en.byFfmpeg(it.src),
                                                      action: () => en.setByFfmpeg(en.ext(it.src), !en.byFfmpeg(it.src)) } : null,
         isCard ? { label: sel[it.src] ? qsTr("Deselect") : qsTr("Select"), icon: "check", kbd: "Ctrl + click", action: () => selectClick(it, false) } : null
@@ -579,6 +580,10 @@ C.ApplicationWindow {
     extraSink: win.pipOpen ? pip.video.videoSink : mini.visible ? mini.video.videoSink : null
   }
   property alias player: player
+  // #150: Compress or convert (dialogs/Convert.qml); here so a job carries on when its dialog closes
+  Converter { id: converter; onFinished: (ok, out, err) => { if (ok) osd(qsTr("Saved: %1").arg(String(out).split(/[\/]/).pop())); else if (err !== qsTr("Cancelled")) osd(qsTr("Could not make it: %1").arg(err)); } }
+  property alias converter: converter
+  function convertDialog(it) { if (it && !it.remote) dialog("dialogs/Convert.qml", { ctl: win, it: library.item(it.src) }); }
   Frames { id: frames }
   property alias frames: frames
   Playback { id: pb; ctl: win; player: player; library: library; frames: frames }
@@ -1092,6 +1097,7 @@ C.ApplicationWindow {
       { label: player.recording ? qsTr("Stop recording") : qsTr("Record"), icon: "record", kbd: "R", action: () => en.toggleRecord(), disabled: !current },
       { label: qsTr("Picture-in-picture"), icon: "pip", action: togglePip, disabled: !current },
       { label: qsTr("Media information"), icon: "info", kbd: "Ctrl + I", action: mediaInfo, disabled: !current },
+      { label: qsTr("Compress or convert…"), icon: "download", action: () => convertDialog(current), disabled: !current || current.remote },   // #150
       { sep: true },
       { label: qsTr("Settings…"), icon: "settings", kbd: "Ctrl + P", action: () => openSettings() },
       { label: qsTr("Keyboard shortcuts"), icon: "keyboard", kbd: "F1", action: shortcuts },
