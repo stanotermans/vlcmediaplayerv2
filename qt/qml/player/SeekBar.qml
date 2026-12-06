@@ -79,6 +79,15 @@ Item {
     onReleased: m => { if (!root.dragging) return; root.dragging = false; root.pb.seekTo(hf * root.dur); }
     onExited: if (!root.dragging) preview.leave()
     onContainsMouseChanged: if (containsMouse) preview.move(hf)
+    // #157: the mouse wheel over the bar seeks, like VLC: a notch is the skip interval (Settings → Playback), up is forward
+    property real wheelAcc: 0
+    onWheel: w => {
+      if (!root.dur) return;
+      wheelAcc += w.angleDelta.y !== 0 ? w.angleDelta.y : -w.angleDelta.x;
+      const step = Number(Settings.values.jump) || 10;
+      while (Math.abs(wheelAcc) >= 120) { const s = wheelAcc > 0 ? 1 : -1; root.pb.jumpBy(s * step, (s > 0 ? "+" : "−") + step + " s"); wheelAcc -= s * 120; }
+      w.accepted = true;
+    }
   }
 
   // the small time tooltip (#seekTip), when there is no preview card

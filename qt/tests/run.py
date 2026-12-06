@@ -636,6 +636,15 @@ def convert(c):   # #150: Compress (a lower resolution, under a target size) and
     c.ok(o.endswith('.' + af) and ah == 0 and ac in ('mp3', 'aac') and abs(ad - dur) < 1, f'only the sound as {af}: {o} {ac} {ad:.1f} s ({(v2.get("e") or [""])[-1]})')
 
 @test
+def seek_wheel(c):   # #157: the mouse wheel over the seek bar seeks by the skip interval (up: forward)
+    pt = 'controls.seekBar.mapToItem(null, controls.seekBar.width / 2, controls.seekBar.height / 2)'   # (no ; in a step: steps are split at ;)
+    c.vals, _ = run(c.name, ['set:jump=5'] + PLAY('video.mp4', 1500) + ['pause', 'seek:1', 'wait:700', 'log:"t0=" + player.time',
+                             f'log:(System.testWheel(win, {pt}.x, {pt}.y, 2), "w")', 'wait:900', 'log:"t1=" + player.time',
+                             f'log:(System.testWheel(win, {pt}.x, {pt}.y, -1), "w")', 'wait:900', 'log:"t2=" + player.time'])
+    t0, t1, t2 = (int(c.get(k) or 0) for k in ('t0', 't1', 't2'))
+    c.ok(9000 <= t1 - t0 <= 11000, f'two notches up: +10 s ({t0} → {t1})'); c.ok(4000 <= t1 - t2 <= 6000, f'one notch down: −5 s ({t1} → {t2})')
+
+@test
 def net_buffer(c):   # #141: the network buffer reaches every file as network-caching, and from 30 s also VLC's own buffer for HLS / DASH
     c.vals, _ = run(c.name, ['set:netBuffer=5'] + PLAY('video.mp4', 1800) + ['log:"o5=" + en.options(current.src).join(" ")',
                              'set:netBuffer=30', 'log:"o30=" + en.options(current.src).join(" ")',

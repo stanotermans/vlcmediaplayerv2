@@ -635,6 +635,8 @@ void System::writeStartup() {
 }
 
 // testing (#129): what a click on the taskbar button does to a minimised window
+void System::setGeometry(QWindow *w, int x, int y, int width, int height) { if (w) w->setGeometry(x, y, width, height); }
+QPointF System::cursorPos() const { return QCursor::pos(); }
 void System::testKey(QWindow *w, int key, const QString &text) {
   if (!w) return;
   QKeyEvent down(QEvent::KeyPress, key, Qt::NoModifier, text), up(QEvent::KeyRelease, key, Qt::NoModifier, text);

@@ -68,8 +68,9 @@ Window {
     property int edges: 0
     property point start
     property rect geo
-    onPressed: m => { const p = mapToGlobal(m.x, m.y); start = Qt.point(p.x, p.y); geo = Qt.rect(pip.x, pip.y, pip.width, pip.height); pip.fitting = true; }
-    onPositionChanged: m => { if (!pressed) return; const p = mapToGlobal(m.x, m.y); pip.dragResize(edges, geo, p.x - start.x, p.y - start.y); }
+    // (the cursor's place on the screen: converting the mouse through the window wobbles when the window itself moves along)
+    onPressed: m => { start = System.cursorPos(); geo = Qt.rect(pip.x, pip.y, pip.width, pip.height); pip.fitting = true; }
+    onPositionChanged: m => { if (!pressed) return; const p = System.cursorPos(); pip.dragResize(edges, geo, p.x - start.x, p.y - start.y); }
     onReleased: { pip.fitted = Qt.size(pip.width, pip.height); pip.fitting = false; }
   }
   function dragResize(e, g, dx, dy) {
@@ -83,7 +84,7 @@ Window {
     let nx = e & Qt.LeftEdge ? g.x + g.width - w : e & Qt.RightEdge ? g.x : g.x + (g.width - w) / 2;
     let ny = e & Qt.TopEdge ? g.y + g.height - h : e & Qt.BottomEdge ? g.y : g.y + (g.height - h) / 2;
     nx = Math.max(sx, Math.min(nx, sx + sc.width - w)); ny = Math.max(sy, Math.min(ny, sy + sc.height - h));
-    x = Math.round(nx); y = Math.round(ny); width = w; height = h;
+    System.setGeometry(pip, Math.round(nx), Math.round(ny), w, h);   // (in one step)
   }
   readonly property int g: 7
   Grip { anchors { left: parent.left; right: parent.right; top: parent.top } anchors.leftMargin: 14; anchors.rightMargin: 14; height: pip.g; edges: Qt.TopEdge; cursorShape: Qt.SizeVerCursor }

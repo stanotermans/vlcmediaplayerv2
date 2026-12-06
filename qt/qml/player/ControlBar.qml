@@ -8,6 +8,7 @@ import VLCR
 Rectangle {
   id: root
   property alias nextButton: nextB   // (testing)
+  property alias seekBar: seek       // (testing)
   property var ctl: null
   readonly property var pb: ctl.pb
   readonly property var player: ctl.player

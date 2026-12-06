@@ -6,6 +6,7 @@
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QVariantMap>
+#include <QPointF>
 #include <QtQml/qqmlregistration.h>
 
 class QWindow;
@@ -66,6 +67,9 @@ public:
   Q_INVOKABLE void maximize(QWindow *w);   // #134: Windows' own maximise (Qt only gives this frameless window the size of the screen)
   Q_INVOKABLE void restoreNormal(QWindow *w);   // #134: back from Windows' own maximise (Qt's showNormal left it maximised)
   Q_INVOKABLE void minimize(QWindow *w);   // #129: Windows' own minimise (Qt's kept its own state and could fight the restore)
+  // #143: a window's place and size in one step (four separate ones made a resized window tremble), and the cursor on the screen
+  Q_INVOKABLE void setGeometry(QWindow *w, int x, int y, int width, int height);
+  Q_INVOKABLE QPointF cursorPos() const;
   Q_INVOKABLE void testKey(QWindow *w, int key, const QString &text);   // testing (#143): a key pressed in this window
   Q_INVOKABLE bool testShown(QWindow *w) const;   // testing (#143): whether the system itself shows the window (visible, not minimised)
   Q_INVOKABLE bool testZoomed(QWindow *w) const;   // testing: whether Windows itself has the window maximised (elsewhere: Qt's state)
