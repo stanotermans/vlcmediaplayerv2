@@ -1,3 +1,19 @@
+## 3.2.37
+- 🐛 **Subtitles with accents show every line:** `.srt` files saved in an older character set (Windows-1252, common for Spanish, French or Portuguese subtitles) lost every line with á, é, ñ and the like. They are now read in the right character set, and Settings → Subtitles → *Character set of subtitle files* picks another one (Cyrillic, Greek, Turkish, Arabic …) when needed (#158).
+- 🚀 **Hardware decoding:** videos are decoded on the graphics card by default on Windows (Direct3D 11), much less work for 4K and HEVC: a 4K HEVC video went from 70 % to 20 % of a processor core, so laptops stay cooler. Settings → Performance → *Hardware decoding* (Automatic, Direct3D 11, DXVA2 or Off), and *Graphics card* chooses between power saving and high performance on computers with two (#159).
+- ✨ **Shuffle play:** a shuffle button at the top of every library page plays everything on it in a random order, and *Shuffle play* is in the right-click menu of playlists and folders (#160).
+- ✨ **Compress or convert, improved** (#150):
+  - **Compress or convert with Vela Player** in the Windows Explorer's right-click menu opens only the dialog, in a small window of its own, also for files on a USB drive or outside the library;
+  - (i) buttons explain the resolution, format and frame rate;
+  - the original's size is shown, and the new file's size when it is done ("Done — compressed to 8.4 MB (under 10 MB)"), with what it is doing while it works;
+  - the choices are locked while it works; *Run in background* and *Minimize* keep it going, and × asks whether to stop;
+  - another file gets its own dialog, so two can be made at once;
+  - audio files can be compressed to a target size too (MP3, M4A).
+- ✨ **Media information shows the file size** (KB, MB or GB) (#150).
+- ✨ **The subtitle menu in two parts:** subtitles from a file, and live subtitles (Whisper) with the spoken language and *Translate into English* right in the menu (#161).
+- ✨ **The mouse wheel over the seek bar seeks** by the skip interval (Settings → Playback) (#157).
+- 🐛 **Picture-in-picture resizes without trembling** (#143).
+
 ## 3.2.36
 - ✨ **Compress or convert** (right-click a file, or the menu while it plays → *Compress or convert…*), with Vela's own FFmpeg (#150):
   - **Smaller:** a lower resolution (720p down to 144p), a much smaller file that still looks good on a phone;
