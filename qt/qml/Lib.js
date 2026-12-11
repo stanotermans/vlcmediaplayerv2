@@ -8,6 +8,11 @@ function sepOf(p) { return p.indexOf('\\') >= 0 ? '\\' : '/'; }
 function under(p, dir) { var a = p.toLowerCase(), b = norm(dir).toLowerCase(); return a.indexOf(b + '\\') === 0 || a.indexOf(b + '/') === 0; }
 function baseName(s) { try { return decodeURIComponent(s.split(SEP).pop().split('?')[0]) || s; } catch (e) { return s; } }
 function sameDir(a, b) { return norm(a).toLowerCase() === norm(b).toLowerCase(); }
+// #132: the languages live subtitles (Whisper) can be told (Settings → Subtitles, and the subtitle menu, #161)
+var LIVE_LANGS = [["auto", "Detect automatically"], ["en", "English"], ["nl", "Nederlands"], ["de", "Deutsch"], ["fr", "Français"],
+  ["es", "Español"], ["it", "Italiano"], ["pt", "Português"], ["pl", "Polski"], ["tr", "Türkçe"], ["ru", "Русский"], ["uk", "Українська"],
+  ["ar", "العربية"], ["hi", "हिन्दी"], ["ja", "日本語"], ["ko", "한국어"], ["zh", "中文"], ["vi", "Tiếng Việt"], ["id", "Bahasa Indonesia"]];
+
 // #150: a file size: KB under 1 MB, MB under 1 GB, else GB
 function sizeFmt(b) {
   if (!(b > 0)) return '—';

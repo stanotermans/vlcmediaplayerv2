@@ -675,6 +675,15 @@ def hw_decode(c):   # #159: hardware decoding asked for by name (Windows: D3D11V
     if win: c.ok((c.get('g0'), c.get('set'), c.get('g2'), c.get('del'), c.get('g3')) == ('0', 'true', '2', 'true', '0'), f'graphics card preference: {c.get("g0")} {c.get("set")} {c.get("g2")} {c.get("del")} {c.get("g3")}')
 
 @test
+def sub_menu(c):   # #161: the subtitle menu in two parts: from a file, and live (Whisper) with its language and translation
+    c.vals, _ = run(c.name, PLAY('tracks.mkv', 2500) + ['log:"m=" + JSON.stringify(subtitleMenu().filter(x => x).map(x => x.header ? "#" + x.header : x.label || "-"))',
+                    'log:"langs=" + subtitleMenu().filter(x => x && x.label === "Spoken language")[0].sub().length',
+                    'log:(subtitleMenu().filter(x => x && x.label === "Spoken language")[0].sub().filter(x => x.label === "Español")[0].action(), "lang=" + Settings.values.liveLang)'])
+    m = json.loads(c.get('m') or '[]')
+    c.ok('#From a file' in m and '#Live (Whisper)' in m and m.index('#From a file') < m.index('Add file…') < m.index('#Live (Whisper)') < m.index('Start live subtitles'), f'two parts: {m}')
+    c.ok(int(c.get('langs') or 0) >= 19 and c.get('lang') == 'es', f'the spoken language from the menu: {c.get("langs")} {c.get("lang")}')
+
+@test
 def seek_wheel(c):   # #157: the mouse wheel over the seek bar seeks by the skip interval (up: forward)
     pt = 'controls.seekBar.mapToItem(null, controls.seekBar.width / 2, controls.seekBar.height / 2)'   # (no ; in a step: steps are split at ;)
     c.vals, _ = run(c.name, ['set:jump=5'] + PLAY('video.mp4', 1500) + ['pause', 'seek:1', 'wait:700', 'log:"t0=" + player.time',

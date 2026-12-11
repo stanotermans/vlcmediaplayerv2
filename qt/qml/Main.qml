@@ -647,15 +647,23 @@ C.ApplicationWindow {
   // Vela Player Pro (#53): the Pro screen, with the part that led there first
   function pro(what) { dialog("dialogs/ProDialog.qml", { ctl: win, what: what || "" }); }
   function searchSubtitles() { if (!Store.pro) return pro("extras"); if (!current) return osd(qsTr("Play something first")); dialog("dialogs/SearchSubs.qml", { ctl: win, subs: subs, it: current }); }
+  // #161: two clear parts: subtitles from a file (in the video, next to it, added or downloaded) and live subtitles (Whisper)
   function subtitleMenu() {
+    const lang = Settings.values.liveLang || "auto";
+    const files = sb.tracks.map((t, i) => t.live ? null : { label: t.label, checked: sb.active === i, action: () => sb.select(i) }).filter(x => x);
     return [
-      { label: qsTr("Off"), checked: sb.active < 0, action: () => sb.select(-1) }
-    ].concat(sb.tracks.map((t, i) => ({ label: t.label, checked: sb.active === i, action: () => sb.select(i) })), [
-      { sep: true },
+      { label: qsTr("Off"), checked: sb.active < 0, action: () => sb.select(-1) },
+      { header: qsTr("From a file") }
+    ].concat(files.length ? files : [{ label: qsTr("None in this video"), disabled: true }], [
       { label: qsTr("Add file…"), icon: "file", action: addSubtitleFile, disabled: !current },
       { label: qsTr("Search online…"), icon: "search", action: searchSubtitles, disabled: !current },
-      { label: qsTr("Live subtitles (Whisper)"), checked: sb.liveOn, kbd: "Shift+V", action: () => sb.toggleLive(), disabled: !current },   // #132
+      { header: qsTr("Live (Whisper)") },
+      { label: sb.liveOn ? qsTr("Live subtitles on") : qsTr("Start live subtitles"), icon: "subtitle", checked: sb.liveOn, kbd: "Shift+V", action: () => sb.toggleLive(), disabled: !current },   // #132
+      { label: qsTr("Spoken language"), sub: () => Lib.LIVE_LANGS.map(l => ({ label: l[0] === "auto" ? qsTr(l[1]) : l[1], checked: lang === l[0], action: () => Settings.set("liveLang", l[0]) })) },
+      { label: qsTr("Translate into English"), checked: !!Settings.values.liveTranslate, action: () => Settings.set("liveTranslate", !Settings.values.liveTranslate) },
       sb.liveIndex >= 0 && (sb.tracks[sb.liveIndex].cues || []).length ? { label: qsTr("Save live subtitles as .srt…"), icon: "download", action: saveLiveSrt } : null,
+      { label: qsTr("Live subtitle settings…"), icon: "settings", action: () => openSettings("subtitles") },
+      { header: qsTr("Timing") },
       sb.lyrics ? { label: qsTr("Show lyrics"), checked: !sb.lyricsHidden, kbd: "Y", action: () => sb.toggleLyrics() } : null,
       { label: qsTr("Delay −0.1 s"), kbd: "G", action: () => sb.nudge(-0.1) },
       { label: qsTr("Delay +0.1 s"), kbd: "H", action: () => sb.nudge(0.1) }

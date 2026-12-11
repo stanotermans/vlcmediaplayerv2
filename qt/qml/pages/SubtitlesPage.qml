@@ -3,6 +3,7 @@
 import QtQuick
 import QtQuick.Dialogs
 import VLCR
+import "../Lib.js" as Lib
 
 Column {
   id: page
@@ -66,9 +67,7 @@ Column {
       }
     }
     SettingRow { label: "Language"; info: "The language that is spoken. Detecting it takes a moment at the start."
-                 Select { path: "liveLang"; options: [["auto", "Detect automatically"], ["en", "English"], ["nl", "Nederlands"], ["de", "Deutsch"], ["fr", "Français"],
-                   ["es", "Español"], ["it", "Italiano"], ["pt", "Português"], ["pl", "Polski"], ["tr", "Türkçe"], ["ru", "Русский"], ["uk", "Українська"],
-                   ["ar", "العربية"], ["hi", "हिन्दी"], ["ja", "日本語"], ["ko", "한국어"], ["zh", "中文"], ["vi", "Tiếng Việt"], ["id", "Bahasa Indonesia"]] } }
+                 Select { path: "liveLang"; options: Lib.LIVE_LANGS } }
     SettingRow { label: "Translate into English"; info: "Whisper writes the subtitles in English, whatever language is spoken."; Toggle { path: "liveTranslate" } }
   }
   Section {   // #138
