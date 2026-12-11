@@ -6,6 +6,16 @@ import VLCR
 Column {
   property var ctl: null
   width: parent ? parent.width : 600
+  Section {   // #159
+    title: "Video decoding"
+    SettingRow { label: "Hardware decoding"; info: "Decodes video on the graphics card instead of the processor: much less work for 4K and HEVC films, so a laptop stays cooler and quieter. Automatic uses Direct3D 11 (DXVA2 on older systems). Off: only the processor, for a graphics driver that shows a wrong picture. Applies at once."
+                 Select { width: 220; path: "hwDecode"
+                          options: Qt.platform.os === "windows" ? [["auto", "Automatic"], ["d3d11va", "Direct3D 11"], ["dxva2", "DXVA2"], ["off", "Off"]] : [["auto", "Automatic"], ["off", "Off"]] } }
+    SettingRow { shown: Qt.platform.os === "windows"; label: "Graphics card"
+                 info: "On a computer with two graphics cards (a laptop with built-in and gaming graphics): which one Vela uses. Power saving keeps the battery going longer, High performance handles the heaviest videos. This is Windows' own setting for Vela (Settings → System → Display → Graphics) and applies after Vela is restarted."
+                 Select { width: 220; options: [[0, "Let Windows decide"], [1, "Power saving"], [2, "High performance"]]; value: System.gpuPreference()
+                          onPicked: v => { if (System.setGpuPreference(v)) { value = v; ctl && ctl.osd && ctl.osd(qsTr("Applies after a restart of Vela")); } } } }
+  }
   Section {
     title: "Library"
     last: true

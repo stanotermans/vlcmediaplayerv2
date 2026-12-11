@@ -194,6 +194,31 @@ QString System::trackLabel(const QString &label, const QString &lang) const {
   if (t.contains(name, Qt::CaseInsensitive)) return t;   // ("English (SDH)" already says it)
   return name + QStringLiteral(" — ") + t;
 }
+#ifdef Q_OS_WIN
+static const wchar_t *const GPU_KEY = L"Software\\Microsoft\\DirectX\\UserGpuPreferences";
+static std::wstring gpuExe(const QString &exe) { return QDir::toNativeSeparators(exe.isEmpty() ? QCoreApplication::applicationFilePath() : exe).toStdWString(); }
+#endif
+bool System::setGpuPreference(int pref, const QString &exe) const {
+#ifdef Q_OS_WIN
+  const std::wstring name = gpuExe(exe);
+  if (pref <= 0) { const LSTATUS r = RegDeleteKeyValueW(HKEY_CURRENT_USER, GPU_KEY, name.c_str()); return r == ERROR_SUCCESS || r == ERROR_FILE_NOT_FOUND; }
+  const std::wstring data = L"GpuPreference=" + std::to_wstring(qMin(pref, 2)) + L";";
+  return RegSetKeyValueW(HKEY_CURRENT_USER, GPU_KEY, name.c_str(), REG_SZ, data.c_str(), DWORD((data.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
+#else
+  Q_UNUSED(pref); Q_UNUSED(exe); return false;
+#endif
+}
+int System::gpuPreference(const QString &exe) const {
+#ifdef Q_OS_WIN
+  wchar_t buf[128] = {}; DWORD size = sizeof buf;
+  if (RegGetValueW(HKEY_CURRENT_USER, GPU_KEY, gpuExe(exe).c_str(), RRF_RT_REG_SZ, nullptr, buf, &size) != ERROR_SUCCESS) return 0;
+  const QString v = QString::fromWCharArray(buf);
+  const auto m = QRegularExpression("GpuPreference=(\\d)").match(v);
+  return m.hasMatch() ? m.captured(1).toInt() : 0;
+#else
+  Q_UNUSED(exe); return 0;
+#endif
+}
 void System::testLog(const QString &line) {
   QFile f(qEnvironmentVariable("VLCR_LOG")); if (f.fileName().isEmpty() || !f.open(QIODevice::Append | QIODevice::Text)) return;
   f.write((line + QLatin1Char(10)).toUtf8());

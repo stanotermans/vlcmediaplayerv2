@@ -661,6 +661,20 @@ def convert_window(c):   # #150: vela --convert <file> (the Explorer's menu): on
         c.ok(540 <= (v.get('w') or 0) <= 600 and 260 <= (v.get('h') or 0) < 900 and v.get('bytes') == os.path.getsize(os.path.join(MEDIA, f)), f'{f}: a small window of its own: {v.get("w")}x{v.get("h")}, {v.get("bytes")} bytes')
 
 @test
+def hw_decode(c):   # #159: hardware decoding asked for by name (Windows: D3D11VA, or DXVA2), Off: the processor; the graphics card preference
+    win = sys.platform == 'win32'
+    fake = os.path.join(OUT, c.name, 'not-vela.exe').replace(os.sep, '/')
+    c.vals, _ = run(c.name, PLAY('video.mp4', 1500) + ['log:"auto=" + en.options(current.src).filter(o => /avcodec-hw/.test(o)).join(",")',
+                    'set:hwDecode="dxva2"', 'log:"dxva2=" + en.options(current.src).filter(o => /avcodec-hw/.test(o)).join(",")',
+                    'set:hwDecode="off"', 'wait:1200', 'log:"off=" + en.options(current.src).filter(o => /avcodec-hw/.test(o)).join(",")', 'log:"playing=" + player.playing',
+                    f'log:"g0=" + System.gpuPreference({json.dumps(fake)})', f'log:"set=" + System.setGpuPreference(2, {json.dumps(fake)})', f'log:"g2=" + System.gpuPreference({json.dumps(fake)})',
+                    f'log:"del=" + System.setGpuPreference(0, {json.dumps(fake)})', f'log:"g3=" + System.gpuPreference({json.dumps(fake)})'])
+    c.ok(c.get('auto') == (':avcodec-hw=d3d11va' if win else ''), f'Automatic: {c.get("auto")!r}')
+    c.ok(c.get('dxva2') == (':avcodec-hw=dxva2' if win else ''), f'DXVA2: {c.get("dxva2")!r}')
+    c.ok(c.get('off') == ':avcodec-hw=none' and c.get('playing') == 'true', f'Off: {c.get("off")!r}, playing again: {c.get("playing")}')
+    if win: c.ok((c.get('g0'), c.get('set'), c.get('g2'), c.get('del'), c.get('g3')) == ('0', 'true', '2', 'true', '0'), f'graphics card preference: {c.get("g0")} {c.get("set")} {c.get("g2")} {c.get("del")} {c.get("g3")}')
+
+@test
 def seek_wheel(c):   # #157: the mouse wheel over the seek bar seeks by the skip interval (up: forward)
     pt = 'controls.seekBar.mapToItem(null, controls.seekBar.width / 2, controls.seekBar.height / 2)'   # (no ; in a step: steps are split at ;)
     c.vals, _ = run(c.name, ['set:jump=5'] + PLAY('video.mp4', 1500) + ['pause', 'seek:1', 'wait:700', 'log:"t0=" + player.time',

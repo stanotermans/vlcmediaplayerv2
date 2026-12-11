@@ -72,7 +72,7 @@ QtObject {
   // #126: a change of these settings applies to what is playing at once (opened again from where it is)
   property Connections settingsWatch: Connections {
     target: Settings
-    function onChanged(p) { if (["deinterlace", "audioOnly", "powerSave"].indexOf(p) >= 0 && ctl.current) ctl.player.reopen(options(ctl.current.src)); }
+    function onChanged(p) { if (["deinterlace", "audioOnly", "powerSave", "hwDecode"].indexOf(p) >= 0 && ctl.current) ctl.player.reopen(options(ctl.current.src)); }
   }
   function options(src) {
     const o = midiRe.test(src) ? [":soundfont=" + (Settings.values.soundfont || ctl.library.builtinSoundfont())] : [];
@@ -87,6 +87,11 @@ QtObject {
     if (di === "off") o.push(":deinterlace=0"); else if (di === "on") o.push(":deinterlace=1");
     if (Settings.values.audioOnly) o.push(":no-video");
     if (Settings.values.powerSave) o.push(":avcodec-skiploopfilter=4", ":avcodec-fast", ":postproc-q=0");
+    // #159: decoding on the graphics card. libVLC's own choice ("any") stayed on the processor on Windows with Vela's video
+    // output (a 4K HEVC film: 70 % of a core against 20 % with D3D11VA); now asked for by name, with DXVA2 and Off to choose
+    const hw = Settings.values.hwDecode || "auto";
+    if (hw === "off") o.push(":avcodec-hw=none");
+    else if (Qt.platform.os === "windows") o.push(":avcodec-hw=" + (hw === "dxva2" ? "dxva2" : "d3d11va"));
     // #144: the preferred audio language (Settings → Audio), like the subtitles' one: libVLC picks the first audio track in
     // one of these languages ("en, nl", or names: "English", "Nederlands"); a file without it plays its own default
     const al = ctl.subs ? ctl.subs.langCodes(Settings.values.audioLang || "").map(c => c.slice(0, 2)) : [];
