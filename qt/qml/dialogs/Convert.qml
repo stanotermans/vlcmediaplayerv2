@@ -1,79 +1,132 @@
 // #150: Compress or convert a file with Vela's own FFmpeg: smaller (a lower resolution), under a target size in MB,
 // to another video format, or its sound to an audio file. The new file goes next to the original; the original stays.
-// The job runs in the main window's converter, so closing this dialog doesn't stop it.
+// Each dialog has its own job, so another file can be converted at the same time. While it works, × asks whether to stop
+// or keep it going in the background (the dialog hides; Compress or convert on the same file shows it again).
 import QtQuick
+import QtQuick.Controls.Basic as C
 import VLCR
+import "../Lib.js" as Lib
 
 DialogBox {
   id: dlg
   property var ctl: null
   property var it: null                        // the library item
-  readonly property var conv: ctl.converter
-  readonly property var fmts: conv.formats()
+  readonly property alias conv: job
+  readonly property var fmts: job.formats()
   readonly property bool audioOnly: !!it && it.type === "audio"
   readonly property int srcHeight: (it && it.height) || 0
+  readonly property real srcBytes: it ? System.fileSize(it.src) : 0
   property string mode: audioOnly ? "audio" : "resolution"
   property string made: ""                     // the file that was made
   property string failed: ""
+  property string summary: ""                  // "Done — compressed to 8.4 MB (under 10 MB)"
+  property bool inBackground: false              // hidden while the job runs on
   title: "Compress or convert"
-  maxWidth: 520
+  maxWidth: 540
   buttons: []
+  closePolicy: job.busy ? C.Popup.NoAutoClose : C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutside
+  beforeClose: () => { if (!job.busy) return true; askStop(); return false; }
+  Converter { id: job; onFinished: (ok, out, err) => dlg.jobDone(ok, out, err) }
+
   readonly property var videoFormats: [["mp4", "MP4 (H.264)"], ["mkv", "MKV (H.264)"], ["mov", "MOV (H.264)"]].filter(f => fmts[f[0]])
   readonly property var audioFormats: [["mp3", "MP3"], ["m4a", "M4A (AAC)"], ["flac", "FLAC (lossless)"], ["wav", "WAV (uncompressed)"]].filter(f => fmts[f[0]])
+  readonly property var sizeAudioFormats: audioFormats.filter(f => f[0] === "mp3" || f[0] === "m4a")   // (a lossless file has no size to aim at)
   readonly property var heights: [1080, 720, 480, 360, 240, 144].filter(h => !srcHeight || h < srcHeight).map(h => [h, h + "p"])
   property string vFormat: videoFormats.length ? videoFormats[0][0] : ""
   property string aFormat: audioFormats.length ? audioFormats[0][0] : ""
+  property string sFormat: sizeAudioFormats.length ? sizeAudioFormats[0][0] : ""
   property int toHeight: heights.length ? heights[0][0] : 0
   property int fps: 0
+  readonly property string format: mode === "audio" ? aFormat : mode === "size" && audioOnly ? sFormat : vFormat
+  readonly property string fileName: it ? it.name || String(it.src).split(/[\\/]/).pop() : ""
+
+  function label(f) { return ({ mp4: "MP4", mkv: "MKV", mov: "MOV", mp3: "MP3", m4a: "M4A", flac: "FLAC", wav: "WAV" })[f] || f.toUpperCase(); }
+  // what it is doing, in words
+  readonly property string doing: mode === "resolution" ? qsTr("Compressing %1 to %2p").arg(fileName).arg(toHeight)
+                                : mode === "size" ? qsTr("Compressing %1 to under %2 MB").arg(fileName).arg(Number(sizeField.text) || 0)
+                                : mode === "video" ? qsTr("Converting %1 to %2").arg(fileName).arg(label(vFormat))
+                                : qsTr("Saving the sound of %1 as %2").arg(fileName).arg(label(aFormat))
   function start() {
-    made = ""; failed = "";
-    const job = { src: it.src, mode: mode, duration: it.duration || 0, srcHeight: srcHeight, fps: mode === "audio" ? 0 : fps,
-                  format: mode === "audio" ? aFormat : vFormat, height: mode === "resolution" ? toHeight : 0, sizeMB: Number(sizeField.text) || 0 };
-    if (mode === "size" && !(job.sizeMB > 0)) { failed = qsTr("Type a size in MB"); return; }
-    if (!conv.start(job)) failed = conv.error;
+    made = ""; failed = ""; summary = "";
+    const j = { src: it.src, mode: mode, duration: it.duration || 0, srcHeight: srcHeight, fps: mode === "audio" || audioOnly ? 0 : fps,
+                format: format, height: mode === "resolution" ? toHeight : 0, sizeMB: Number(sizeField.text) || 0 };
+    if (mode === "size" && !(j.sizeMB > 0)) { failed = qsTr("Type a size in MB"); return; }
+    if (mode === "size" && srcBytes > 0 && j.sizeMB * 1048576 >= srcBytes) { failed = qsTr("The file is already smaller than that (%1)").arg(Lib.sizeFmt(srcBytes)); return; }
+    if (!job.start(j)) failed = job.error;
   }
-  Connections { target: dlg.conv; function onFinished(ok, out, err) { if (ok) dlg.made = out; else if (err !== qsTr("Cancelled")) dlg.failed = err; } }
+  function jobDone(ok, out, err) {
+    if (ok) {
+      made = out;
+      const sz = Lib.sizeFmt(System.fileSize(out));
+      summary = mode === "resolution" ? qsTr("Done — compressed to %1p (%2)").arg(toHeight).arg(sz)
+              : mode === "size" ? qsTr("Done — compressed to %1 (under %2 MB)").arg(sz).arg(Number(sizeField.text) || 0)
+              : qsTr("Done — converted to %1 (%2)").arg(label(format)).arg(sz);
+    } else if (err !== qsTr("Cancelled")) failed = err;
+    if (inBackground && ctl) ctl.convertEnded(dlg, ok ? summary + " · " + out.split(/[\\/]/).pop() : qsTr("Could not make it: %1").arg(err));
+  }
+  function askStop() {
+    ctl.dialog("dialogs/Ask.qml", { title: "Stop converting?", text: qsTr("%1 is still being made.").arg(fileName), okLabel: "Stop", cancelLabel: "Keep going in the background" },
+               v => { if (v) job.cancel(); else hideToBackground(); });
+  }
+  function hideToBackground() { inBackground = true; close(); ctl.osd(qsTr("Still working in the background: %1").arg(fileName)); }
 
   Column {
     width: parent.width; spacing: 12
-    T { width: parent.width; text: dlg.it ? dlg.it.name : ""; elide: Text.ElideMiddle; color: Theme.text; font.weight: Font.DemiBold }
-    Segmented {
-      visible: !dlg.audioOnly
-      options: [["resolution", qsTr("Smaller")], ["size", qsTr("Target size")], ["video", qsTr("Video format")], ["audio", qsTr("Audio only")]]
-      value: dlg.mode; onPicked: v => dlg.mode = v
+    T { width: parent.width; text: dlg.fileName; elide: Text.ElideMiddle; color: Theme.text; font.weight: Font.DemiBold }
+    T { width: parent.width; px: 12; color: Theme.muted; visible: dlg.srcBytes > 0
+        text: qsTr("Original: %1").arg(Lib.sizeFmt(dlg.srcBytes)) + (dlg.srcHeight ? " · " + dlg.srcHeight + "p" : "") + (dlg.it && dlg.it.duration ? " · " + Lib.shortFmt(dlg.it.duration) : "") }
+    Column {   // the choices: locked while it works
+      width: parent.width; spacing: 12
+      enabled: !job.busy; opacity: enabled ? 1 : 0.45
+      Segmented {
+        options: dlg.audioOnly ? [["audio", qsTr("Convert")], ["size", qsTr("Target size")]]
+                               : [["resolution", qsTr("Smaller")], ["size", qsTr("Target size")], ["video", qsTr("Video format")], ["audio", qsTr("Audio only")]]
+        value: dlg.mode; onPicked: v => dlg.mode = v
+      }
+      T { width: parent.width; px: 12; color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone
+          text: dlg.mode === "resolution" ? qsTr("A lower resolution: a much smaller file that still looks good on a phone or in a chat.")
+              : dlg.mode === "size" ? (dlg.audioOnly ? qsTr("Under this size, for upload limits (Discord, WhatsApp, e-mail). The sound quality follows from the size and the length.")
+                                                     : qsTr("Under this size, for upload limits (Discord, WhatsApp, e-mail). The quality and resolution follow from the size and the length."))
+              : dlg.mode === "video" ? qsTr("The same picture in another video format.")
+              : dlg.audioOnly ? qsTr("The same sound in another audio format.") : qsTr("Only the sound, as an audio file.") }
+      SettingRow { label: "Resolution"; shown: dlg.mode === "resolution"
+                   info: "How many lines high the new video is. 1080p and 720p look sharp on a laptop or TV; 480p and 360p are fine on a phone and in chats; 240p and 144p are only for the smallest files (the picture gets blurry)."
+                   Select { options: dlg.heights; value: dlg.toHeight; onPicked: v => dlg.toHeight = v } }
+      SettingRow { label: "Size (MB)"; shown: dlg.mode === "size"
+                   info: "The new file stays just under this size. The smaller the size and the longer the video, the lower the quality: a few minutes fit well in 10 MB, a whole film needs a few hundred."
+                   TextField { id: sizeField; width: 90; text: "10"; placeholder: "10" } }
+      SettingRow { label: "Format"; shown: dlg.mode === "resolution" || dlg.mode === "video" || (dlg.mode === "size" && !dlg.audioOnly)
+                   info: "MP4 plays everywhere (phones, browsers, chats, TVs): the safe choice. MKV keeps more inside (several audio and subtitle tracks) and suits players on a computer. MOV is Apple's own: for iPhone, iMovie and Final Cut."
+                   Select { options: dlg.videoFormats; value: dlg.vFormat; onPicked: v => dlg.vFormat = v } }
+      SettingRow { label: "Frame rate"; shown: !dlg.audioOnly && (dlg.mode === "video" || dlg.mode === "resolution")
+                   info: "Pictures per second. As it is keeps the original (best). 24 and 25 suit films and series, 30 most phone videos, 60 games and sport (smooth, but a bigger file). A lower rate than the original makes the file a little smaller."
+                   Select { options: [[0, qsTr("As it is")], [24, "24"], [25, "25"], [30, "30"], [60, "60"]]; value: dlg.fps; onPicked: v => dlg.fps = v } }
+      SettingRow { label: "Format"; shown: dlg.mode === "audio"
+                   info: "MP3 plays everywhere. M4A (AAC) sounds a little better at the same size (Apple devices). FLAC keeps every detail but is several times bigger. WAV is uncompressed: the biggest, for editing."
+                   Select { options: dlg.audioFormats; value: dlg.aFormat; onPicked: v => dlg.aFormat = v } }
+      SettingRow { label: "Format"; shown: dlg.mode === "size" && dlg.audioOnly
+                   info: "MP3 plays everywhere. M4A (AAC) sounds a little better at the same size."
+                   Select { options: dlg.sizeAudioFormats; value: dlg.sFormat; onPicked: v => dlg.sFormat = v } }
     }
-    T { width: parent.width; px: 12; color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone
-        text: dlg.mode === "resolution" ? qsTr("A lower resolution: a much smaller file that still looks good on a phone or in a chat.")
-            : dlg.mode === "size" ? qsTr("Under this size, for upload limits (Discord, WhatsApp, e-mail). The quality and resolution follow from the size and the length.")
-            : dlg.mode === "video" ? qsTr("The same picture in another video format.")
-            : qsTr("Only the sound, as an audio file.") }
-    SettingRow { label: "Resolution"; shown: dlg.mode === "resolution"
-                 Select { options: dlg.heights; value: dlg.toHeight; onPicked: v => dlg.toHeight = v } }
-    SettingRow { label: "Size (MB)"; shown: dlg.mode === "size"
-                 TextField { id: sizeField; width: 90; text: "10"; placeholder: "10" } }
-    SettingRow { label: "Format"; shown: dlg.mode !== "audio"
-                 Select { options: dlg.videoFormats; value: dlg.vFormat; onPicked: v => dlg.vFormat = v } }
-    SettingRow { label: "Frame rate"; shown: dlg.mode === "video" || dlg.mode === "resolution"
-                 Select { options: [[0, qsTr("As it is")], [24, "24"], [25, "25"], [30, "30"], [60, "60"]]; value: dlg.fps; onPicked: v => dlg.fps = v } }
-    SettingRow { label: "Format"; shown: dlg.mode === "audio"
-                 Select { options: dlg.audioFormats; value: dlg.aFormat; onPicked: v => dlg.aFormat = v } }
     // progress
     Rectangle {
-      visible: dlg.conv.busy || dlg.made !== ""
+      visible: job.busy || dlg.made !== ""
       width: parent.width; height: 6; radius: 3; color: Theme.track
-      Rectangle { width: parent.width * (dlg.made !== "" ? 1 : dlg.conv.progress); height: parent.height; radius: 3; color: Theme.accent }
+      Rectangle { width: parent.width * (dlg.made !== "" ? 1 : job.progress); height: parent.height; radius: 3; color: Theme.accent }
     }
     T { width: parent.width; px: 12; wrapMode: Text.Wrap; elide: Text.ElideNone
-        visible: text !== ""; color: dlg.failed ? Theme.danger : Theme.muted
+        visible: text !== ""; color: dlg.failed ? Theme.danger : dlg.made ? Theme.text : Theme.muted
         text: dlg.failed ? dlg.failed
-            : dlg.made ? qsTr("Saved: %1").arg(dlg.made.split(/[\\/]/).pop())
-            : dlg.conv.busy ? qsTr("Working… %1%").arg(Math.round(dlg.conv.progress * 100)) + (dlg.mode === "size" ? " " + qsTr("(two passes)") : "")
+            : dlg.made ? dlg.summary + "\n" + dlg.made.split(/[\\/]/).pop()
+            : job.busy ? dlg.doing + "… " + Math.round(job.progress * 100) + "%" + (dlg.mode === "size" && !dlg.audioOnly ? " " + qsTr("(two passes)") : "")
             : "" }
     Row {
       anchors.right: parent.right; spacing: 8
       Button { visible: dlg.made !== ""; text: qsTr("Show in folder"); kind: "ghost"; onClicked: dlg.ctl.library.reveal(dlg.made) }
-      Button { text: dlg.conv.busy ? qsTr("Stop") : qsTr("Close"); kind: "ghost"; onClicked: dlg.conv.busy ? dlg.conv.cancel() : dlg.done(null) }
-      Button { visible: !dlg.conv.busy; text: dlg.made ? qsTr("Again") : qsTr("Start"); kind: "primary"; enabled: (dlg.mode === "audio" ? dlg.aFormat : dlg.vFormat) !== ""; onClicked: dlg.start() }
+      Button { visible: job.busy; text: qsTr("Minimize"); kind: "ghost"; onClicked: dlg.ctl.minimizeWin() }
+      Button { visible: job.busy; text: qsTr("Run in background"); kind: "ghost"; onClicked: dlg.hideToBackground() }
+      Button { text: job.busy ? qsTr("Stop") : qsTr("Close"); kind: "ghost"; onClicked: job.busy ? job.cancel() : dlg.done(null) }
+      Button { visible: !job.busy; text: dlg.made ? qsTr("Again") : qsTr("Start"); kind: "primary"; enabled: dlg.format !== ""; onClicked: dlg.start() }
     }
   }
 }

@@ -10,8 +10,9 @@ DialogBox {
   property string value: ""
   property var options: []            // choose: labels
   property string okLabel: "OK"
+  property string cancelLabel: "Cancel"
   property bool danger: false
-  buttons: [{ label: "Cancel", value: null },
+  buttons: [{ label: cancelLabel, value: null },
             { label: okLabel, primary: true, value: () => mode === "prompt" ? field.text : mode === "choose" ? +pick.value : true }]
   Column {
     width: parent.width; spacing: 12

@@ -600,7 +600,23 @@ C.ApplicationWindow {
   // #150: Compress or convert (dialogs/Convert.qml); here so a job carries on when its dialog closes
   Converter { id: converter; onFinished: (ok, out, err) => { if (ok) osd(qsTr("Saved: %1").arg(String(out).split(/[\/]/).pop())); else if (err !== qsTr("Cancelled")) osd(qsTr("Could not make it: %1").arg(err)); } }
   property alias converter: converter
-  function convertDialog(it) { if (it && !it.remote) dialog("dialogs/Convert.qml", { ctl: win, it: library.item(it.src) }); }
+  // #150: a dialog per file, each with its own job; one that runs on in the background shows again for the same file
+  property var convertJobs: []
+  function convertDialog(it) {
+    if (!it || it.remote) return null;
+    const had = convertJobs.filter(d => d.it && d.it.src === it.src)[0];
+    if (had) { had.inBackground = false; had.open(); return had; }
+    const d = Qt.createComponent("dialogs/Convert.qml").createObject(C.Overlay.overlay, { ctl: win, it: library.item(it.src).src ? library.item(it.src) : it });
+    if (!d) { console.warn("Convert.qml", Qt.createComponent("dialogs/Convert.qml").errorString()); return null; }
+    d.aboutToShow.connect(() => dialogs++);
+    d.closed.connect(() => { dialogs--; if (d.conv.busy) { if (convertJobs.indexOf(d) < 0) convertJobs = convertJobs.concat([d]); } else { convertJobs = convertJobs.filter(x => x !== d); d.destroy(); } });
+    d.open();
+    return d;
+  }
+  function convertEnded(d, text) {   // a job that ran in the background has finished
+    osd(text); convertJobs = convertJobs.filter(x => x !== d);
+    if (!d.visible) d.destroy();
+  }
   Frames { id: frames }
   property alias frames: frames
   Playback { id: pb; ctl: win; player: player; library: library; frames: frames }

@@ -14,6 +14,7 @@ C.Popup {
   default property alias body: bodyHolder.data
   property real bodyPadding: 18
   property bool fullScreen: false   // a phone: the whole screen, square
+  property var beforeClose: null    // () => false keeps it open when × is clicked (#150: a job still running)
   signal finished(var value)
   function done(v) { finished(v); close(); }
   parent: C.Overlay.overlay
@@ -34,7 +35,7 @@ C.Popup {
       width: parent.width; height: 50; color: Theme.bg2; radius: 10
       Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 10; color: Theme.bg2 }
       T { x: 18; anchors.verticalCenter: parent.verticalCenter; text: qsTr(dlg.title); color: Theme.text2 }
-      IconButton { anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } name: "x"; tip: qsTr("Close"); onClicked: dlg.close() }
+      IconButton { anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } name: "x"; tip: qsTr("Close"); onClicked: if (!dlg.beforeClose || dlg.beforeClose()) dlg.close() }
     }
     Item {   // .dlg-body
       width: parent.width; height: bodyHolder.childrenRect.height + 2 * dlg.bodyPadding

@@ -45,10 +45,14 @@ QList<QStringList> Converter::passes(const QVariantMap &job, const QString &out)
   int height = job["height"].toInt();
   const int srcHeight = job["srcHeight"].toInt();
   const QStringList head = { "-hide_banner", "-nostats", "-y", "-i", src, "-progress", "pipe:1" };
-  if (mode == "audio") {
+  const bool audioFmt = fmt == "mp3" || fmt == "m4a" || fmt == "flac" || fmt == "wav";
+  if (mode == "audio" || (mode == "size" && audioFmt)) {
     QStringList a = head + QStringList{ "-vn", "-sn", "-map", "0:a:0" };
-    if (fmt == "mp3") a += { "-c:a", "libmp3lame", "-q:a", "2", "-f", "mp3" };
-    else if (fmt == "m4a") a += { "-c:a", "aac", "-b:a", "192k", "-f", "ipod" };
+    // #150: a target size for sound: the bit rate that fits it (a little under), within what MP3/AAC can do
+    int akbps = 0;
+    if (mode == "size" && dur > 0) akbps = qBound(32, int(job["sizeMB"].toDouble() * 8.0 * 1024 * 1024 * 0.96 / dur / 1000.0), 320);
+    if (fmt == "mp3") a += akbps ? QStringList{ "-c:a", "libmp3lame", "-b:a", QString("%1k").arg(akbps), "-f", "mp3" } : QStringList{ "-c:a", "libmp3lame", "-q:a", "2", "-f", "mp3" };
+    else if (fmt == "m4a") a += { "-c:a", "aac", "-b:a", QString("%1k").arg(akbps ? qMin(akbps, 256) : 192), "-f", "ipod" };
     else if (fmt == "flac") a += { "-c:a", "flac", "-f", "flac" };
     else a += { "-c:a", "pcm_s16le", "-f", "wav" };
     return { a << out };
@@ -73,7 +77,7 @@ QList<QStringList> Converter::passes(const QVariantMap &job, const QString &out)
   QStringList tail = { "-f", muxer };
   if (muxer != "matroska") tail = QStringList{ "-movflags", "+faststart" } + tail;
   if (mode == "size" && kbps > 0) {
-    const QString log = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath("vela-2pass");
+    const QString log = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(QString("vela-2pass-%1").arg(quintptr(this)));   // (a log per job: two can run at once)
     const QStringList rate = { "-b:v", QString("%1k").arg(kbps), "-maxrate", QString("%1k").arg(int(kbps * 1.5)), "-bufsize", QString("%1k").arg(kbps * 2), "-passlogfile", log };
 #ifdef Q_OS_WIN
     const QString nul = "NUL";

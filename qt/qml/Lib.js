@@ -8,6 +8,13 @@ function sepOf(p) { return p.indexOf('\\') >= 0 ? '\\' : '/'; }
 function under(p, dir) { var a = p.toLowerCase(), b = norm(dir).toLowerCase(); return a.indexOf(b + '\\') === 0 || a.indexOf(b + '/') === 0; }
 function baseName(s) { try { return decodeURIComponent(s.split(SEP).pop().split('?')[0]) || s; } catch (e) { return s; } }
 function sameDir(a, b) { return norm(a).toLowerCase() === norm(b).toLowerCase(); }
+// #150: a file size: KB under 1 MB, MB under 1 GB, else GB
+function sizeFmt(b) {
+  if (!(b > 0)) return '—';
+  if (b < 1048576) return Math.max(1, Math.round(b / 1024)) + ' KB';
+  if (b < 1073741824) return (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' MB';
+  return (b / 1073741824).toFixed(2) + ' GB';
+}
 function shortFmt(s) {
   if (!isFinite(s) || !s) return '';
   s = Math.floor(s); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;

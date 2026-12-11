@@ -631,9 +631,24 @@ def convert(c):   # #150: Compress (a lower resolution, under a target size) and
         sz = os.path.getsize(outs[1]) if os.path.exists(outs[1]) else 0
         c.ok(0 < sz <= 0.5 * 1024 * 1024, f'under 0.5 MB: {sz} bytes ({c.get("e2")})')
     af = 'mp3' if fmts.get('mp3') else 'm4a'
-    v2, _ = run(c.name + '_audio', ['nowait', 'wait:800', job(mode='audio', format=af), 'wait:6000', 'log:"e=" + converter.error'])
-    o = (v2.get('o') or [''])[-1]; ad, ah, ac = ffinfo(o) if o and os.path.exists(o) else (0, 0, '')
-    c.ok(o.endswith('.' + af) and ah == 0 and ac in ('mp3', 'aac') and abs(ad - dur) < 1, f'only the sound as {af}: {o} {ac} {ad:.1f} s ({(v2.get("e") or [""])[-1]})')
+    v2, _ = run(c.name + '_audio', ['nowait', 'wait:800', job(mode='audio', format=af), 'wait:6000', 'log:"e=" + converter.error',
+                                    job(mode='size', sizeMB=0.1, format=af), 'wait:6000', 'log:"e=" + converter.error'])
+    o = (v2.get('o') or [''])[0]; ad, ah, ac = ffinfo(o) if o and os.path.exists(o) else (0, 0, '')
+    c.ok(o.endswith('.' + af) and ah == 0 and ac in ('mp3', 'aac') and abs(ad - dur) < 1, f'only the sound as {af}: {o} {ac} {ad:.1f} s ({(v2.get("e") or [""])[0]})')
+    o2 = (v2.get('o') or ['', ''])[-1]; sz2 = os.path.getsize(o2) if o2 and os.path.exists(o2) else 0
+    c.ok('(compressed)' in o2 and 0 < sz2 <= 0.1 * 1024 * 1024, f'sound under 0.1 MB (#150): {o2} {sz2} bytes ({(v2.get("e") or [""])[-1]})')
+
+@test
+def convert_dialog(c):   # #150: a dialog per file (another file gets its own), the original's size in it and in Media information
+    c.vals, _ = run(c.name, ['view:videos', 'wait:800', 'log:"vs=" + JSON.stringify(library.items.filter(i => i.type === "video").slice(0, 2).map(i => i.src))',
+                             'log:"err=" + Qt.createComponent("dialogs/Convert.qml").errorString().replace(/\\n/g, " ")', 'log:"b1=" + convertDialog(library.items.filter(i => i.type === "video")[0]).srcBytes',
+                             'log:"two=" + (convertDialog(library.items.filter(i => i.type === "video")[0]) !== convertDialog(library.items.filter(i => i.type === "video")[1]))',
+                             'log:"fmt=" + Lib.sizeFmt(500) + "|" + Lib.sizeFmt(5 * 1048576) + "|" + Lib.sizeFmt(3 * 1073741824)',
+                             'log:"sz=" + System.fileSize(library.items.filter(i => i.type === "video")[0].src)'])
+    vs = json.loads(c.get('vs') or '[]')
+    c.ok(len(vs) == 2 and int(float(c.get('b1') or 0)) == os.path.getsize(vs[0]), f'the original\'s size: {c.get("b1")}')
+    c.ok(c.get('two') == 'true', 'another file: its own dialog')
+    c.ok(c.get('fmt') == '1 KB|5.0 MB|3.00 GB', f'sizes: {c.get("fmt")}')
 
 @test
 def seek_wheel(c):   # #157: the mouse wheel over the seek bar seeks by the skip interval (up: forward)
