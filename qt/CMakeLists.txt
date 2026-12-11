@@ -32,7 +32,7 @@ qt_add_qml_module(vlcr
   URI VLCR
   VERSION 1.0
   QML_FILES
-    qml/Main.qml qml/Theme.qml qml/SettingsSearch.qml qml/Icons.js qml/Lib.js
+    qml/Main.qml qml/ConvertApp.qml qml/Theme.qml qml/SettingsSearch.qml qml/Icons.js qml/Lib.js
     qml/library/Rail.qml qml/library/SidePanel.qml qml/library/Browser.qml qml/library/Card.qml qml/library/ListRow.qml
     qml/player/Playback.qml qml/player/PlayerView.qml qml/player/ControlBar.qml qml/player/SeekBar.qml
     qml/player/MiniPlayer.qml qml/player/PhoneMiniBar.qml qml/player/PhoneControls.qml qml/player/PipWindow.qml qml/player/PixelCat.qml

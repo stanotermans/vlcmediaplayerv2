@@ -27,6 +27,8 @@ public:
   // "mp3", "m4a", "flac", "wav"), fps (0 = as it is), duration (seconds), srcHeight }. Returns the output file, or "" (error).
   Q_INVOKABLE QString start(const QVariantMap &job);
   Q_INVOKABLE void cancel();
+  // #150: what a file is, for a file outside the library (the Explorer's menu): { src, name, type: video | audio, duration, height }
+  Q_INVOKABLE QVariantMap probe(const QString &file) const;
   // (testing, #150) the FFmpeg arguments a job gives, for each pass
   Q_INVOKABLE QVariantList testArgs(const QVariantMap &job, const QString &out) const;
 signals:

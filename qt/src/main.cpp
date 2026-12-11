@@ -115,9 +115,13 @@ int main(int argc, char *argv[]) {
   const QStringList paths = System::pathsFromArgs(app.arguments());
   const QVariantMap argOpts = System::optionsFromArgs(app.arguments());   // #128
   const bool testing = qEnvironmentVariableIsSet("VLCR_SHOT") && !qEnvironmentVariableIsSet("VLCR_SERVER");   // (#131: the tests of the hand-over set VLCR_SERVER)
-  if (!testing && System::forwardToRunning(paths, argOpts)) return 0;
-  if (!testing) sys.listen();
+  // #150: --convert <file> (the Explorer's "Compress or convert with Vela Player"): only that dialog, in a window of its own
+  const int convertAt = app.arguments().indexOf("--convert");
+  const QString convertFile = convertAt > 0 && convertAt + 1 < app.arguments().size() ? QDir::toNativeSeparators(QFileInfo(app.arguments()[convertAt + 1]).absoluteFilePath()) : QString();
+  if (!testing && convertFile.isEmpty() && System::forwardToRunning(paths, argOpts)) return 0;
+  if (!testing && convertFile.isEmpty()) sys.listen();
 #ifdef Q_OS_WIN
+  if (convertFile.isEmpty())   // (the convert window needs neither)
   // #142: libVLC's DLLs (and the plugins nearly every film needs) are read from disk while Qt builds the window, instead
   // of after it. Right after a boot that reading took 1–3 seconds (nothing in memory yet, a virus scanner checking each
   // file), and it came on top of the window's own start. The player loads the same DLLs later and finds them loaded.
@@ -199,7 +203,8 @@ int main(int argc, char *argv[]) {
   ctx->setContextProperty("testScreen", qEnvironmentVariable("VLCR_SCREEN"));
   ctx->setContextProperty("ttsEngine", qEnvironmentVariable("VLCR_TTS_ENGINE"));   // testing (#138): "mock" speaks without sound
   QObject::connect(engine, &QQmlApplicationEngine::objectCreationFailed, &app, []() { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-  engine->loadFromModule("VLCR", "Main");
+  ctx->setContextProperty("convertFile", convertFile);
+  engine->loadFromModule("VLCR", convertFile.isEmpty() ? "Main" : "ConvertApp");
   System::mark("interface loaded");
   // #131: the first picture of the window, and the start written down a few seconds later (libVLC and the library come in between)
   if (!engine->rootObjects().isEmpty())

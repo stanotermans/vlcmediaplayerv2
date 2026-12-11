@@ -62,13 +62,14 @@ DialogBox {
               : mode === "size" ? qsTr("Done — compressed to %1 (under %2 MB)").arg(sz).arg(Number(sizeField.text) || 0)
               : qsTr("Done — converted to %1 (%2)").arg(label(format)).arg(sz);
     } else if (err !== qsTr("Cancelled")) failed = err;
+    if (ctl && ctl.standalone && ok) ctl.alert(0);   // (its own window: the taskbar button flashes)
     if (inBackground && ctl) ctl.convertEnded(dlg, ok ? summary + " · " + out.split(/[\\/]/).pop() : qsTr("Could not make it: %1").arg(err));
   }
   function askStop() {
     ctl.dialog("dialogs/Ask.qml", { title: "Stop converting?", text: qsTr("%1 is still being made.").arg(fileName), okLabel: "Stop", cancelLabel: "Keep going in the background" },
                v => { if (v) job.cancel(); else hideToBackground(); });
   }
-  function hideToBackground() { inBackground = true; close(); ctl.osd(qsTr("Still working in the background: %1").arg(fileName)); }
+  function hideToBackground() { if (ctl.standalone) return ctl.minimizeWin(); inBackground = true; close(); ctl.osd(qsTr("Still working in the background: %1").arg(fileName)); }
 
   Column {
     width: parent.width; spacing: 12

@@ -651,6 +651,16 @@ def convert_dialog(c):   # #150: a dialog per file (another file gets its own), 
     c.ok(c.get('fmt') == '1 KB|5.0 MB|3.00 GB', f'sizes: {c.get("fmt")}')
 
 @test
+def convert_window(c):   # #150: vela --convert <file> (the Explorer's menu): only the Compress or convert dialog, for a file outside the library
+    for f, kind, h in (('video.mp4', 'video', 360), ('song.flac', 'audio', 0)):
+        run(c.name, [], extra_env={'ARGS': '--convert ' + os.path.join(MEDIA, f), 'VLCR_SHOT_MS': '3000'})
+        lf = os.path.join(OUT, c.name, 'log.txt'); out = open(lf, encoding='utf-8').read() if os.path.exists(lf) else ''
+        m = re.search(r'convert-window (\{.*\})', out); v = json.loads(m.group(1)) if m else {}
+        it = v.get('it') or {}
+        c.ok(it.get('name') == f and it.get('type') == kind and it.get('height') == h and abs((it.get('duration') or 0) - 10.5) < 2.5, f'{f}: what it is: {it}')
+        c.ok(540 <= (v.get('w') or 0) <= 600 and 260 <= (v.get('h') or 0) < 900 and v.get('bytes') == os.path.getsize(os.path.join(MEDIA, f)), f'{f}: a small window of its own: {v.get("w")}x{v.get("h")}, {v.get("bytes")} bytes')
+
+@test
 def seek_wheel(c):   # #157: the mouse wheel over the seek bar seeks by the skip interval (up: forward)
     pt = 'controls.seekBar.mapToItem(null, controls.seekBar.width / 2, controls.seekBar.height / 2)'   # (no ; in a step: steps are split at ;)
     c.vals, _ = run(c.name, ['set:jump=5'] + PLAY('video.mp4', 1500) + ['pause', 'seek:1', 'wait:700', 'log:"t0=" + player.time',

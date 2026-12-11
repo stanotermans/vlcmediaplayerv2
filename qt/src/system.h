@@ -37,6 +37,7 @@ public:
   // #146: a track's name with its language first ("Hindi — 1.targamovies.tw"), from its title and language code (hin, en …)
   Q_INVOKABLE QString languageName(const QString &code) const;
   Q_INVOKABLE QString trackLabel(const QString &label, const QString &lang) const;
+  Q_INVOKABLE static void testLog(const QString &line);   // testing: a line in VLCR_LOG
   Q_INVOKABLE double fileSize(const QString &path) const;   // bytes (0: none) (#150)
   Q_INVOKABLE QString fileTrackLabel(const QString &path) const;   // a subtitle file: the language its name gives (film.en.srt, film.English.forced.srt)
   Q_INVOKABLE QString vlcTrackLabel(const QString &name) const;   // libVLC's "Title - [Language]" the same way

@@ -194,6 +194,10 @@ QString System::trackLabel(const QString &label, const QString &lang) const {
   if (t.contains(name, Qt::CaseInsensitive)) return t;   // ("English (SDH)" already says it)
   return name + QStringLiteral(" — ") + t;
 }
+void System::testLog(const QString &line) {
+  QFile f(qEnvironmentVariable("VLCR_LOG")); if (f.fileName().isEmpty() || !f.open(QIODevice::Append | QIODevice::Text)) return;
+  f.write((line + QLatin1Char(10)).toUtf8());
+}
 double System::fileSize(const QString &path) const { const QFileInfo f(path); return f.isFile() ? double(f.size()) : 0; }
 QString System::fileTrackLabel(const QString &path) const {
   const QString file = QFileInfo(path).fileName();

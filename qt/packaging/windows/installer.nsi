@@ -69,10 +69,21 @@ FunctionEnd
   WriteRegStr SHCTX "Software\Classes\${PROGID}\shell\open\command" "" '"$INSTDIR\${EXE}" "%1"'
   WriteRegStr SHCTX "Software\Classes\${EXT}\OpenWithProgids" "${PROGID}" ""
   WriteRegStr SHCTX "${CAPS}\FileAssociations" "${EXT}" "${PROGID}"
+  ; #150: "Compress or convert with Vela Player" in the Explorer's right-click menu (whichever player opens the type);
+  ; not for playlists, MIDI and disc images (nothing to convert)
+  !searchparse /noerrors " .iso .mid .midi .kar .rmi .m3u .m3u8 .xspf .pls " " ${EXT} " NOCONVERT
+  !ifndef NOCONVERT
+  WriteRegStr SHCTX "Software\Classes\SystemFileAssociations\${EXT}\shell\VelaConvert" "MUIVerb" "Compress or convert with Vela Player"
+  WriteRegStr SHCTX "Software\Classes\SystemFileAssociations\${EXT}\shell\VelaConvert" "Icon" "$INSTDIR\${EXE},0"
+  WriteRegStr SHCTX "Software\Classes\SystemFileAssociations\${EXT}\shell\VelaConvert\command" "" '"$INSTDIR\${EXE}" --convert "%1"'
+  !else
+  !undef NOCONVERT
+  !endif
 !macroend
 !macro Untype EXT PROGID DESC
   DeleteRegKey SHCTX "Software\Classes\${PROGID}"
   DeleteRegValue SHCTX "Software\Classes\${EXT}\OpenWithProgids" "${PROGID}"
+  DeleteRegKey SHCTX "Software\Classes\SystemFileAssociations\${EXT}\shell\VelaConvert"
 !macroend
 !macro Types T
   !insertmacro ${T} ".mp4" "VelaPlayer.mp4" "MP4 video"

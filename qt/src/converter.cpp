@@ -95,6 +95,26 @@ QVariantList Converter::testArgs(const QVariantMap &job, const QString &out) con
   QVariantList l; for (const QStringList &p : passes(job, out)) l << p; return l;
 }
 
+QVariantMap Converter::probe(const QString &file) const {
+  const QFileInfo fi(file);
+  QVariantMap m{ { "src", QDir::toNativeSeparators(fi.absoluteFilePath()) }, { "name", fi.fileName() }, { "type", "video" }, { "duration", 0 }, { "height", 0 } };
+  QProcess p; p.start(ffmpeg(), { "-hide_banner", "-nostdin", "-i", fi.absoluteFilePath() });
+  if (!p.waitForFinished(15000)) { p.kill(); return m; }
+  const QString info = QString::fromUtf8(p.readAllStandardError());
+  const auto d = QRegularExpression("Duration: (\\d+):(\\d+):(\\d+(?:\\.\\d+)?)").match(info);
+  if (d.hasMatch()) m["duration"] = d.captured(1).toInt() * 3600 + d.captured(2).toInt() * 60 + d.captured(3).toDouble();
+  // the first real picture (a cover in a song is an "attached pic", not a video)
+  bool video = false;
+  for (const QString &line : info.split('\n')) {
+    if (!line.contains("Video:") || line.contains("attached pic")) continue;
+    const auto s = QRegularExpression(", (\\d{2,5})x(\\d{2,5})").match(line);
+    if (s.hasMatch()) m["height"] = s.captured(2).toInt();
+    video = true; break;
+  }
+  if (!video && info.contains("Audio:")) m["type"] = "audio";
+  return m;
+}
+
 QString Converter::start(const QVariantMap &job) {
   if (m_proc) return {};
   const QString src = job["src"].toString(), fmt = job["format"].toString(), mode = job["mode"].toString();
