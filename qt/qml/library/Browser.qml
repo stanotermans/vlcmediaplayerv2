@@ -52,6 +52,7 @@ Item {
       anchors { right: parent.right; rightMargin: root.ctl.compact ? 0 : 18; verticalCenter: parent.verticalCenter }
       spacing: 6
       T { visible: !root.ctl.compact; text: root.pg.count ? root.ctl.itemsLabel(root.pg.count) : ""; color: Theme.muted; px: 12; anchors.verticalCenter: parent.verticalCenter; leftPadding: 6; rightPadding: 6 }
+      IconButton { name: "shuffle"; tip: qsTr("Shuffle play"); visible: root.ctl.canShuffle && root.pg.count > 0 && !(root.ctl.phone && search.visible); onClicked: root.ctl.shufflePlay(root.ctl.pageItems()) }   // #160
       IconButton { html: "sortBtn2"; tip: qsTr("Sort"); visible: !(root.ctl.phone && search.visible); onClicked: root.ctl.toggleSort() }
       IconButton { name: "search"; tip: qsTr("Search"); visible: root.ctl.phone && !search.visible; onClicked: { root.phoneSearch = true; search.input.forceActiveFocus(); } }
       IconButton { name: "refresh"; visible: !root.ctl.compact; tip: qsTr("Rescan"); onClicked: root.ctl.rescan() }   // #113

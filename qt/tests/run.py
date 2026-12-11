@@ -645,6 +645,25 @@ def seek_wheel(c):   # #157: the mouse wheel over the seek bar seeks by the skip
     c.ok(9000 <= t1 - t0 <= 11000, f'two notches up: +10 s ({t0} → {t1})'); c.ok(4000 <= t1 - t2 <= 6000, f'one notch down: −5 s ({t1} → {t2})')
 
 @test
+def shuffle_play(c):   # #160: Shuffle play on a page plays all of it in a random order, Next follows that order
+    c.vals, _ = run(c.name, ['view:videos', 'wait:800', 'log:"n=" + pageItems().length', 'log:(shufflePlay(pageItems()), "q=" + pb.queue().length)', 'wait:1500',
+                             'log:"first=" + (current ? current.src : "")', 'log:"order=" + pb.queue().map(x => x.src).join("|")'])
+    n = int(c.get('n') or 0); q = int(c.get('q') or 0)
+    c.ok(n >= 2 and q == n, f'the whole page in the queue: {q} of {n}')
+    order = (c.get('order') or '').split('|'); c.ok(len(set(order)) == len(order) == n, 'each once')
+    c.ok((c.get('first') or '') == order[0], f'starts at the shuffled list\'s first: {c.get("first")}')
+
+@test
+def sub_charset(c):   # #158: an .srt saved in Windows-1252 (accents, ñ) shows every line, with the right letters
+    d = os.path.join(OUT, c.name); os.makedirs(d, exist_ok=True); f = os.path.join(d, 'es.srt')
+    open(f, 'wb').write('1\n00:00:00,500 --> 00:00:04,000\nAquí está el niño\n\n2\n00:00:04,500 --> 00:00:08,000\nSin acentos\n'.encode('cp1252'))
+    u = os.path.join(d, 'utf.srt'); open(u, 'wb').write('1\n00:00:00,500 --> 00:00:04,000\nAquí está el niño\n'.encode('utf-8'))
+    c.vals, _ = run(c.name, ['set:subEncoding="1252"', 'nowait', 'wait:800', f'log:"d=" + JSON.stringify(subs.testDecode({json.dumps(f.replace(os.sep, "/"))}))', f'log:"u=" + JSON.stringify(subs.testDecode({json.dumps(u.replace(os.sep, "/"))}))']
+                    + PLAY('video.mp4', 1000) + [f'log:(sb.addFile({json.dumps(f.replace(os.sep, "/"))}, true), "add")', 'wait:2500', 'log:"cues=" + JSON.stringify((sb.tracks[sb.active] || {}).cues ? sb.tracks[sb.active].cues.map(x => x.h) : null)'])
+    c.ok('Aquí está el niño' in (c.get('d') or ''), f'Windows-1252 read right: {c.get("d")!r}'); c.ok('Aquí está el niño' in (c.get('u') or ''), f'UTF-8 stays UTF-8: {c.get("u")!r}')
+    c.ok('Aquí está el niño' in (c.get('cues') or '') and 'Sin acentos' in (c.get('cues') or ''), f'both lines as subtitles: {c.get("cues")}')
+
+@test
 def net_buffer(c):   # #141: the network buffer reaches every file as network-caching, and from 30 s also VLC's own buffer for HLS / DASH
     c.vals, _ = run(c.name, ['set:netBuffer=5'] + PLAY('video.mp4', 1800) + ['log:"o5=" + en.options(current.src).join(" ")',
                              'set:netBuffer=30', 'log:"o30=" + en.options(current.src).join(" ")',

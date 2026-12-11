@@ -13,6 +13,8 @@ class Subs : public QObject {
   Q_OBJECT
   QML_ELEMENT
   Q_PROPERTY(bool online READ online CONSTANT)                    // an OpenSubtitles API key is built in
+  // #158: a subtitle file that isn't UTF-8 ("auto": the system's own code page, e.g. Windows-1252; or "1250" … "1258", "latin1")
+  Q_PROPERTY(QString encoding MEMBER m_encoding NOTIFY encodingChanged)
   Q_PROPERTY(QString user READ user NOTIFY userChanged)           // logged in to OpenSubtitles as …
   Q_PROPERTY(bool expired READ expired NOTIFY userChanged)        // #121: the saved login ran out or was refused (log in again)
 public:
@@ -21,6 +23,8 @@ public:
   Q_INVOKABLE QStringList siblings(const QString &src) const;     // subtitle and .lrc files next to a video, same name
   Q_INVOKABLE QString readLyrics(const QString &file) const;      // a .lrc file (at most 1 MB) as text
   Q_INVOKABLE void load(int req, const QString &src, int stream); // → loaded(req, webvtt); stream -1: src is a subtitle file
+  Q_INVOKABLE static QString decodeText(const QByteArray &bytes, const QString &encoding);   // #158: UTF-8 when it is, else that code page
+  Q_INVOKABLE QString testDecode(const QString &file) const;   // (testing)
   Q_INVOKABLE QStringList langCodes(const QString &text) const;   // "English, Nederlands, ger" → ["en", "nl", "de"]
   Q_INVOKABLE QString query(const QString &name) const;           // a search title from a file name
   // subtitle fonts: your own font files (copied into the app's data folder) and the fonts of the system
@@ -37,6 +41,7 @@ public:
   Q_INVOKABLE void login(const QString &username, const QString &password);                  // → loggedIn(result)
   Q_INVOKABLE void logout();
 signals:
+  void encodingChanged();
   void loaded(int req, const QString &text);
   void searched(const QVariantMap &result);      // { results: [{ fileId, name, file, lang, downloads, hi, match, title, year }] } or { error }
   void downloaded(const QVariantMap &result);    // { file, remaining } or { error }
@@ -49,6 +54,7 @@ private:
   void saveSession() const;
   void dropSession(const QString &why);
   bool m_expired = false;
+  QString m_encoding = "auto";
   QString m_key, m_token, m_user, m_base = "https://api.opensubtitles.com/api/v1";
   QNetworkAccessManager m_net;
   QThreadPool m_pool;

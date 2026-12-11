@@ -11,6 +11,8 @@ Column {
   Section {
     title: "Tracks and languages"
     SettingRow { label: "Load subtitles automatically"; info: "Loads .srt/.ass files with the same name as the video."; Toggle { path: "subAuto" } }
+    SettingRow { label: "Character set of subtitle files"; info: "For subtitle files that aren't saved as UTF-8 (often older Spanish, French, Russian or Arabic subtitles): Automatic uses UTF-8 when the file is, else your system's own. Choose another when letters come out wrong."   // #158
+                 Select { width: 220; path: "subEncoding"; options: [["auto", "Automatic"], ["1252", "Western (Windows-1252)"], ["1250", "Central European (1250)"], ["1251", "Cyrillic (1251)"], ["1253", "Greek (1253)"], ["1254", "Turkish (1254)"], ["1255", "Hebrew (1255)"], ["1256", "Arabic (1256)"], ["1257", "Baltic (1257)"], ["1258", "Vietnamese (1258)"], ["utf8", "UTF-8"]] } }
     SettingRow { label: "Preferred language"; info: "Embedded subtitles in this language are selected automatically."; TextField { path: "subLang"; placeholder: "e.g. en, nl" } }
   }
   Section {

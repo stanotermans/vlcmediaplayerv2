@@ -85,6 +85,21 @@ C.ApplicationWindow {
 
   // ---------- playing (Playback.qml) ----------
   function playItem(it, list) { pb.playItem(it, list); }
+  // #160: play a list in a random order (shuffled once; Next and Previous walk that order, Shuffle in the queue keeps working as before)
+  function shufflePlay(list) {
+    const seen = {}, l = (list || []).filter(i => i && i.src && !seen[i.src] && (seen[i.src] = true));
+    if (!l.length) return osd(qsTr("Nothing to shuffle"));
+    for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = l[i]; l[i] = l[j]; l[j] = t; }
+    pb.playItem(l[0], l, true); osd(qsTr("Shuffle: %1").arg(itemsLabel(l.length)));
+  }
+  // what this page holds: its files and everything in its folders (Home: the whole library)
+  function pageItems() {
+    if (nav.view === "home" && !nav.query) return library.items;
+    let l = pg.list.slice();
+    pg.cards.forEach(c => { if (c.kind === "folder") l = l.concat(library.items.filter(i => Lib.under(i.src, c.path) && i.type === Lib.typeOf(nav.view))); });
+    return l;
+  }
+  readonly property bool canShuffle: !(nav.view === "playlists" && nav.pl === null && !nav.query) && nav.view !== "network"
 
   // ---------- clicks ----------
   function entryClicked(e, mods) {
@@ -215,6 +230,7 @@ C.ApplicationWindow {
       const srcs = () => all ? Lib.sortItems(library.items, nav.sort, nav.sortDesc).map(i => i.src) : library.playlists[k].srcs;
       return menu([
         { label: qsTr("Play"), icon: "play", accent: true, action: () => { const l = srcs().map(s => library.item(s)).filter(i => i.src); if (l.length) playItem(l[0], l); else osd(qsTr("Playlist is empty")); } },
+        { label: qsTr("Shuffle play"), icon: "shuffle", action: () => shufflePlay(srcs().map(s => library.item(s))) },   // #160
         { label: qsTr("Export playlist…"), icon: "download", action: () => exportPlaylist(k) }
       ].concat(all ? [] : [
         { label: qsTr("Rename…"), icon: "general", action: () => dialog("dialogs/Ask.qml", { title: "Rename", mode: "prompt", value: library.playlists[k].name }, v => { if (v && v.trim()) library.renamePlaylist(k, v.trim()); }) },
@@ -229,6 +245,7 @@ C.ApplicationWindow {
       return menu([
         { label: qsTr("Open"), icon: "folder", action: () => openDir(path) },
         { label: qsTr("Play all"), icon: "play", accent: true, action: () => { const l = Lib.sortItems(library.items.filter(i => Lib.under(i.src, path) && i.type === Lib.typeOf(nav.view)), nav.sort, nav.sortDesc); if (l.length) playItem(l[0], l); } },
+        { label: qsTr("Shuffle play"), icon: "shuffle", action: () => shufflePlay(library.items.filter(i => Lib.under(i.src, path) && i.type === Lib.typeOf(nav.view))) },   // #160
         { label: qsTr("Show in folder"), icon: "open", action: () => library.openPath(path) }
       ], x, y);
     }
@@ -587,7 +604,7 @@ C.ApplicationWindow {
   Frames { id: frames }
   property alias frames: frames
   Playback { id: pb; ctl: win; player: player; library: library; frames: frames }
-  Subs { id: subs }
+  Subs { id: subs; encoding: Settings.values.subEncoding || "auto" }   // (#158)
   Subtitles { id: sb; ctl: win; subs: subs }
   // #138: subtitles read aloud (loaded only while on: a system without Qt's speech module only misses this)
   Loader { id: readAloudLoader; active: !!Settings.values.readAloud; source: "player/ReadAloud.qml"

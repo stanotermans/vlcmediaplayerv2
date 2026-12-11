@@ -157,6 +157,7 @@
   "audioLang": "",
   "subAuto": true,
   "subLang": "",
+  "subEncoding": "auto",
   "lrcAuto": true,
   "lyricsView": true,
   "lyricsSize": 100,

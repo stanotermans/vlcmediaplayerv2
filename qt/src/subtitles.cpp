@@ -12,6 +12,7 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QStringDecoder>
 #include <QUrlQuery>
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -90,26 +91,76 @@ QStringList Subs::siblings(const QString &src) const {
     if (SUB_EXT.match(f.fileName()).hasMatch() && f.fileName().toLower().startsWith(base)) out << QDir::toNativeSeparators(f.absoluteFilePath());
   return out;
 }
+// #158: subtitles are often saved in an old code page (Spanish, French …: Windows-1252), not UTF-8. FFmpeg reads them as
+// UTF-8 and drops every line with an accent (á, ñ). A file that isn't valid UTF-8 is decoded here instead (the system's code
+// page, or the one chosen in Settings → Subtitles) and handed on as UTF-8.
+static QString cp1252(const QByteArray &b) {
+  static const char16_t hi[32] = { 0x20AC, 0x81, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x8D, 0x017D, 0x8F,
+                                   0x90, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x9D, 0x017E, 0x0178 };
+  QString s; s.reserve(b.size());
+  for (char c : b) { const uchar u = uchar(c); s += u >= 0x80 && u < 0xA0 ? QChar(hi[u - 0x80]) : QChar(u); }
+  return s;
+}
+QString Subs::decodeText(const QByteArray &bytes, const QString &encoding) {
+  QByteArray b = bytes;
+  if (b.startsWith("\xEF\xBB\xBF")) b.remove(0, 3);
+  {   // valid UTF-8 always wins (a code-page file is almost never valid UTF-8 by chance)
+    QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
+    const QString s = utf8.decode(b);
+    if (!utf8.hasError()) return s;
+  }
+  if (encoding == "utf8") return QString::fromUtf8(b);
+  if (encoding == "latin1") return QString::fromLatin1(b);
+#ifdef Q_OS_WIN
+  const UINT cp = encoding.isEmpty() || encoding == "auto" ? GetACP() : encoding.toUInt();
+  if (cp && cp != CP_UTF8) {
+    const int n = MultiByteToWideChar(cp, 0, b.constData(), int(b.size()), nullptr, 0);
+    if (n > 0) { QString s(n, Qt::Uninitialized); MultiByteToWideChar(cp, 0, b.constData(), int(b.size()), reinterpret_cast<wchar_t *>(s.data()), n); return s; }
+  }
+#else
+  if (!encoding.isEmpty() && encoding != "auto" && encoding != "1252") {
+    QStringDecoder d(QByteArray("windows-" + encoding.toLatin1()).constData());
+    if (d.isValid()) return d.decode(b);
+  }
+#endif
+  return cp1252(b);
+}
+QString Subs::testDecode(const QString &file) const { QFile f(file); return f.open(QIODevice::ReadOnly) ? decodeText(f.readAll(), m_encoding) : QString(); }
+
 QString Subs::readLyrics(const QString &file) const {
   QFile f(file);
   if (!file.endsWith(".lrc", Qt::CaseInsensitive) || f.size() > (1 << 20) || !f.open(QIODevice::ReadOnly)) return {};
-  QString t = QString::fromUtf8(f.readAll()); if (t.startsWith(QChar(0xFEFF))) t.remove(0, 1);
-  return t;
+  return decodeText(f.readAll(), m_encoding);   // #158
 }
 // Any text subtitle (srt/ass/vtt or a track inside the video) → WebVTT
 void Subs::load(int req, const QString &src, int stream) {
+  const QString enc = m_encoding;
   m_pool.start([=]() {
     QString text;
-    if (stream < 0 && src.endsWith(".vtt", Qt::CaseInsensitive)) { QFile f(src); if (f.open(QIODevice::ReadOnly)) text = QString::fromUtf8(f.readAll()); }
+    // #158: a local subtitle file that isn't UTF-8 goes to FFmpeg as a UTF-8 copy
+    QString input = src; QString tmp;
+    if (stream < 0 && !src.startsWith("http", Qt::CaseInsensitive)) {
+      QFile f(src);
+      if (f.size() < (32 << 20) && f.open(QIODevice::ReadOnly)) {
+        const QByteArray raw = f.readAll(); const QString t = decodeText(raw, enc);
+        if (src.endsWith(".vtt", Qt::CaseInsensitive)) text = t;
+        else if (t.toUtf8() != (raw.startsWith("\xEF\xBB\xBF") ? raw.mid(3) : raw)) {
+          tmp = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(QString("vela-sub-%1.%2").arg(req).arg(QFileInfo(src).suffix()));
+          QFile o(tmp); if (o.open(QIODevice::WriteOnly)) { o.write(t.toUtf8()); input = tmp; }
+        }
+      }
+    }
+    if (stream < 0 && src.endsWith(".vtt", Qt::CaseInsensitive)) {}
     else {
       QStringList args{ "-hide_banner", "-loglevel", "error", "-nostdin" };
       if (src.startsWith("http", Qt::CaseInsensitive)) args << "-reconnect" << "1";
-      args << "-i" << src;
+      args << "-i" << input;
       if (stream >= 0) args << "-map" << QString("0:s:%1").arg(stream);
       args << "-f" << "webvtt" << "pipe:1";
       QProcess p; p.start(ffmpeg(), args);
       if (p.waitForStarted(5000)) { if (!p.waitForFinished(60000)) p.kill(); text = QString::fromUtf8(p.readAllStandardOutput()); }
     }
+    if (!tmp.isEmpty()) QFile::remove(tmp);
     QMetaObject::invokeMethod(this, [=]() { emit loaded(req, text); }, Qt::QueuedConnection);
   });
 }
