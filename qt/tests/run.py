@@ -684,6 +684,52 @@ def sub_menu(c):   # #161: the subtitle menu in two parts: from a file, and live
     c.ok(int(c.get('langs') or 0) >= 19 and c.get('lang') == 'es', f'the spoken language from the menu: {c.get("langs")} {c.get("lang")}')
 
 @test
+def extensions(c):   # #163: Vela's own extensions: install (a file, the catalog), themes, stations, fonts, on/off, update, remove; bad packages refused
+    import zipfile, hashlib
+    d = os.path.join(OUT, c.name, 'pk'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    repo = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'extensions'))
+    def pack(name, files):
+        f = os.path.join(d, name)
+        with zipfile.ZipFile(f, 'w') as z:
+            for k, v in files.items(): z.writestr(k, v if isinstance(v, bytes) else json.dumps(v))
+        return f.replace(os.sep, '/')
+    themes = pack('themes.velaext', {'extension.json': json.load(open(os.path.join(repo, 'src', 'vela-themes', 'extension.json'), encoding='utf-8'))})
+    radio = json.load(open(os.path.join(repo, 'src', 'somafm', 'extension.json'), encoding='utf-8'))
+    evil = pack('evil.velaext', {'extension.json': {'id': 'evil', 'name': 'Evil', 'contributes': {'stations': [{'name': 'x', 'url': 'https://a.b/c'}]}}, '../outside.json': '{}'})
+    empty = pack('empty.velaext', {'extension.json': {'id': 'empty', 'name': 'Nothing', 'contributes': {}}, 'run.exe': b'MZ'})
+    font = 'C:/Windows/Fonts/arial.ttf'
+    fonts = pack('fonts.velaext', {'extension.json': {'id': 'fonts', 'name': 'Fonts', 'contributes': {'fonts': [{'file': 'f/a.ttf'}]}}, 'f/a.ttf': open(font, 'rb').read()}) if os.path.exists(font) else ''
+    # the catalog: a local index.json whose download is the radio package (v1.0.1, an update after 1.0.0)
+    r100 = pack('radio100.velaext', {'extension.json': radio}); r101 = pack('radio101.velaext', {'extension.json': dict(radio, version='1.0.1')})
+    idx = os.path.join(d, 'index.json')
+    json.dump({'extensions': [{'id': 'somafm', 'name': 'SomaFM radio', 'version': '1.0.1', 'types': ['stations'], 'download': 'file:///' + r101.lstrip('/'),
+                               'sha256': hashlib.sha256(open(r101, 'rb').read()).hexdigest()}]}, open(idx, 'w'))
+    J = json.dumps
+    c.vals, _ = run(c.name, ['nowait', 'wait:800',
+        f'log:"t=" + JSON.stringify(Extensions.installFile({J(themes)}))', 'log:"themes=" + Extensions.themes.length',
+        'set:theme="ext:vela-themes/midnight"', 'wait:200', 'log:"bg=" + Theme.bg',
+        'log:(Extensions.setEnabled("vela-themes", false), "off=" + Extensions.themes.length)', 'wait:200', 'log:"bg2=" + Theme.bg',
+        f'log:"r=" + JSON.stringify(Extensions.installFile({J(r100)}))', 'wait:800',
+        'log:"st=" + library.items.filter(i => i.remote && /somafm/.test(i.src)).length', 'log:"name=" + library.item("https://ice1.somafm.com/groovesalad-128-mp3").name',
+        'log:(Extensions.fetchCatalog(), "fetch")', 'wait:300', 'log:"cat=" + Extensions.catalogState + " " + Extensions.catalog.length',
+        'log:(Extensions.done.connect((ok, id, e) => System.testLog("done=" + ok + " " + e)), "c")', 'log:(Extensions.installFromCatalog("somafm"), "inst")', 'wait:800', 'log:"ver=" + Extensions.installed.find(e => e.id === "somafm").version',
+        f'log:"evil=" + JSON.stringify(Extensions.installFile({J(evil)}))', f'log:"empty=" + JSON.stringify(Extensions.installFile({J(empty)}))',
+        f'log:"f=" + JSON.stringify({J(fonts)} ? Extensions.installFile({J(fonts)}) : {{ ok: true }})', 'log:"fonts=" + JSON.stringify(Extensions.fonts.map(x => x.name))',
+        'log:"rm=" + Extensions.remove("somafm")', 'wait:800', 'log:"st2=" + library.items.filter(i => i.remote && /somafm/.test(i.src)).length',
+        'log:"left=" + Extensions.installed.map(e => e.id).join(",")'],
+        extra_env={'VLCR_EXT_CATALOG': idx})
+    t = json.loads(c.get('t') or '{}'); r = json.loads(c.get('r') or '{}')
+    c.ok(t.get('ok') and c.get('themes') == '4', f'themes installed: {t} {c.get("themes")}')
+    c.ok((c.get('bg') or '').lower() == '#0e1424' and (c.get('bg2') or '').lower() == '#141414' and c.get('off') == '0', f'the theme is used, and off again: {c.get("bg")} {c.get("bg2")}')
+    c.ok(r.get('ok') and c.get('st') == '10' and c.get('name') == 'SomaFM: Groove Salad', f'stations in Network: {c.get("st")} {c.get("name")!r}')
+    c.ok(c.get('cat') == 'ok 1' and c.get('ver') == '1.0.1', f'the catalog updates it: {c.get("cat")} {c.get("ver")}')
+    ev = json.loads(c.get('evil') or '{}'); em = json.loads(c.get('empty') or '{}')
+    prof = os.path.join(OUT, c.name, 'profile')   # (a path out of the folder: refused, or kept inside it by Qt's zip reader)
+    c.ok(not em.get('ok') and not os.path.exists(os.path.join(prof, 'outside.json')) and not os.path.exists(os.path.join(prof, 'extensions', 'outside.json')), f'refused or kept inside: {ev} / {em.get("error")}')
+    if fonts: c.ok(json.loads(c.get('f') or '{}').get('ok') and 'Arial' in (c.get('fonts') or ''), f'fonts: {c.get("fonts")}')
+    c.ok(c.get('rm') == 'true' and c.get('st2') == '0' and 'somafm' not in (c.get('left') or ''), f'removed, and its stations too: {c.get("st2")} left {c.get("left")}')
+
+@test
 def seek_wheel(c):   # #157: the mouse wheel over the seek bar seeks by the skip interval (up: forward)
     pt = 'controls.seekBar.mapToItem(null, controls.seekBar.width / 2, controls.seekBar.height / 2)'   # (no ; in a step: steps are split at ;)
     c.vals, _ = run(c.name, ['set:jump=5'] + PLAY('video.mp4', 1500) + ['pause', 'seek:1', 'wait:700', 'log:"t0=" + player.time',

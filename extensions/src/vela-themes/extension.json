@@ -1,0 +1,25 @@
+{
+  "id": "vela-themes",
+  "name": "Vela colour themes",
+  "version": "1.0.0",
+  "author": "Vela Player",
+  "description": "Four colour themes: Midnight (deep blue), Forest (dark green), Plum (dark purple) and Paper (warm light).",
+  "homepage": "https://github.com/stanotermans/vlcmediaplayerv2/tree/main/extensions",
+  "minVela": "3.2.38",
+  "contributes": {
+    "themes": [
+      { "id": "midnight", "name": "Midnight", "base": "dark", "accent": "#5b8cff",
+        "colors": { "bg": "#0e1424", "bg2": "#0a0f1c", "panel": "#151d33", "panel2": "#1c2640", "panel3": "#22304f", "line": "#243152", "track": "#070b15",
+                    "text": "#e3e8f5", "text2": "#c3cbe0", "muted": "#8590ad", "dim": "#56607d", "edge": "#070b15", "stage": "#1a2238", "floor": "#151c30" } },
+      { "id": "forest", "name": "Forest", "base": "dark", "accent": "#5fbf77",
+        "colors": { "bg": "#101713", "bg2": "#0b110e", "panel": "#17211b", "panel2": "#1e2b23", "panel3": "#25342a", "line": "#26352c", "track": "#070b09",
+                    "text": "#e2ece5", "text2": "#c4d3c8", "muted": "#86998b", "dim": "#58685c", "edge": "#070b09", "stage": "#1c2620", "floor": "#17201a" } },
+      { "id": "plum", "name": "Plum", "base": "dark", "accent": "#c77dff",
+        "colors": { "bg": "#17111d", "bg2": "#110c16", "panel": "#201828", "panel2": "#2a1f34", "panel3": "#32263e", "line": "#33273f", "track": "#0b080e",
+                    "text": "#ece4f2", "text2": "#d3c6dd", "muted": "#9a8ba6", "dim": "#695a75", "edge": "#0b080e", "stage": "#251c2d", "floor": "#1f1726" } },
+      { "id": "paper", "name": "Paper", "base": "light", "accent": "#c2571a",
+        "colors": { "bg": "#efe9df", "bg2": "#f6f1e8", "panel": "#fbf8f2", "panel2": "#e8e0d3", "panel3": "#ded5c6", "line": "#d9cfbf", "track": "#ddd3c3",
+                    "text": "#2a2520", "text2": "#3d362f", "muted": "#6e665c", "dim": "#9d9488", "edge": "#d3c9b8", "stage": "#ddd6cb", "floor": "#d2cabe" } }
+    ]
+  }
+}

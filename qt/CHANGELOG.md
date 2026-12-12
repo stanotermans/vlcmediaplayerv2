@@ -1,3 +1,12 @@
+## 3.2.38
+- ✨ **Extensions** (Settings → Extensions) (#163):
+  - extensions add **colour themes**, **SoundFonts** for MIDI, **fonts** for subtitles and **radio or TV stations**;
+  - install one from the built-in list with one click, with *Install from file…*, or by dropping a `.velaext` file on the page;
+  - switch each one on or off, update it when a newer version is in the list, or remove it;
+  - *Find more extensions* opens the list on GitHub, with how to make your own;
+  - extensions hold no program code, only data, and Vela checks every package when it is installed;
+  - to start with: **Vela colour themes** (Midnight, Forest, Plum and Paper) and **SomaFM radio** (ten stations).
+
 ## 3.2.37
 - 🐛 **Subtitles with accents show every line:** `.srt` files saved in an older character set (Windows-1252, common for Spanish, French or Portuguese subtitles) lost every line with á, é, ñ and the like. They are now read in the right character set, and Settings → Subtitles → *Character set of subtitle files* picks another one (Cyrillic, Greek, Turkish, Arabic …) when needed (#158).
 - 🚀 **Hardware decoding:** videos are decoded on the graphics card by default on Windows (Direct3D 11), much less work for 4K and HEVC: a 4K HEVC video went from 70 % to 20 % of a processor core, so laptops stay cooler. Settings → Performance → *Hardware decoding* (Automatic, Direct3D 11, DXVA2 or Off), and *Graphics card* chooses between power saving and high performance on computers with two (#159).

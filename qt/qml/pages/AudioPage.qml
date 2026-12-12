@@ -40,6 +40,9 @@ Column {
     last: true
     SettingRow { label: "SoundFont"; info: "The instrument sounds used to play MIDI files (.sf2 or .sf3)."
                  TextField { width: 260; text: Settings.values.soundfont || qsTr("Built-in (FluidR3 Mono)"); input.readOnly: true; input.color: Theme.muted } }
+    SettingRow { shown: Extensions.soundfonts.length > 0; label: "SoundFont from an extension"   // #163
+                 Select { width: 260; options: [["", qsTr("None")]].concat(Extensions.soundfonts.map(s => [s.file, s.name])); value: Extensions.soundfonts.some(s => s.file === Settings.values.soundfont) ? Settings.values.soundfont : ""
+                          onPicked: v => Settings.set("soundfont", v) } }
     Row { spacing: 8; topPadding: 10; bottomPadding: 10; visible: SettingsSearch.q === ""
       Button { text: qsTr("Choose SoundFont"); kind: "ghost"; onClicked: sf.open() }
       Button { text: qsTr("Use built-in"); kind: "ghost"; onClicked: Settings.set("soundfont", "") } }

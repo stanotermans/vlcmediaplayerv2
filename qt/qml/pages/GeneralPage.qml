@@ -13,6 +13,10 @@ Column {
     ProLock { ctl: page.ctl; what: "theme"; text: qsTr("Other themes and accent colours are part of Vela Player Pro") }
     SettingRow { shown: Store.pro; label: "Theme"; info: "Black is pure black (AMOLED): easier on the eyes in the dark and saves battery on OLED screens."
                  Segmented { path: "theme"; options: [["dark", "Dark"], ["black", "Black"], ["light", "Light"], ["system", "System"]] } }
+    SettingRow { shown: Store.pro && Extensions.themes.length > 0; label: "Theme from an extension"; info: "Colour themes that extensions add (Settings → Extensions). Choosing one of the themes above goes back to Vela's own."   // #163
+                 Select { width: 240; options: [["", qsTr("None")]].concat(Extensions.themes.map(t => ["ext:" + t.key, t.name]))
+                          value: String(Settings.values.theme || "").startsWith("ext:") ? Settings.values.theme : ""
+                          onPicked: v => { const t = Extensions.themes.find(x => "ext:" + x.key === v); Settings.set("theme", v || "dark"); if (t && t.accent) Settings.set("accent", t.accent); } } }
     Slider { label: "Interface size"; min: 75; max: 150; step: 5; path: "uiScale"; fmt: v => v + "%"; ticks: 2 }
     SettingRow { shown: Store.pro; label: "Accent color"; Swatches { path: "accent"; colors: Settings.accents } }
   }

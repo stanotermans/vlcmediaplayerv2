@@ -1,0 +1,32 @@
+{
+  "extensions": [
+    {
+      "id": "somafm",
+      "name": "SomaFM radio",
+      "version": "1.0.0",
+      "author": "Vela Player",
+      "description": "Ten stations of SomaFM, listener-supported internet radio from San Francisco, in Network. somafm.com",
+      "homepage": "https://somafm.com",
+      "types": [
+        "stations"
+      ],
+      "download": "https://raw.githubusercontent.com/stanotermans/vlcmediaplayerv2/main/extensions/packages/somafm-1.0.0.velaext",
+      "sha256": "246801a133ca4945a9c222212aabd89e5d29dc7ee193d375db776c6fce9e4ed9",
+      "size": 563
+    },
+    {
+      "id": "vela-themes",
+      "name": "Vela colour themes",
+      "version": "1.0.0",
+      "author": "Vela Player",
+      "description": "Four colour themes: Midnight (deep blue), Forest (dark green), Plum (dark purple) and Paper (warm light).",
+      "homepage": "https://github.com/stanotermans/vlcmediaplayerv2/tree/main/extensions",
+      "types": [
+        "themes"
+      ],
+      "download": "https://raw.githubusercontent.com/stanotermans/vlcmediaplayerv2/main/extensions/packages/vela-themes-1.0.0.velaext",
+      "sha256": "0ae115ded0bb284e4a7a875d5b49f52c246d65fc449f80f774b1e0f2f7b57050",
+      "size": 861
+    }
+  ]
+}

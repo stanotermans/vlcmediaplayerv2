@@ -6,8 +6,17 @@ import VLCR
 
 QtObject {
   id: theme
+  // #163: a theme from an extension ("ext:<extension>/<theme>"): its base (dark, light, black) and its own colours
+  readonly property var extTheme: {
+    const t = Store.pro ? Settings.values.theme || "" : "";
+    if (!t.startsWith("ext:")) return null;
+    return Extensions.themes.find(x => "ext:" + x.key === t) || null;
+  }
+  function ec(name, own) { return extTheme && extTheme.colors[name] ? extTheme.colors[name] : own; }
   readonly property string mode: {
-    const t = Store.pro ? Settings.values.theme || "dark" : "dark";   // (#53: other themes with Pro)
+    if (extTheme) return extTheme.base || "dark";
+    const t0 = Store.pro ? Settings.values.theme || "dark" : "dark";   // (#53: other themes with Pro)
+    const t = t0.startsWith("ext:") ? "dark" : t0;   // (an extension that was removed)
     if (t !== "system") return t;
     return Qt.styleHints.colorScheme === Qt.ColorScheme.Light ? "light" : "dark";
   }
@@ -45,20 +54,20 @@ QtObject {
   readonly property color vol2: "#c9d93a"
   readonly property color danger: "#ff6b5b"
 
-  readonly property color bg:     light ? "#ebebeb" : black ? "#000000" : "#141414"
-  readonly property color bg2:    light ? "#f4f4f4" : black ? "#000000" : "#0f0f0f"
-  readonly property color panel:  light ? "#fafafa" : black ? "#000000" : "#1e1e1e"
-  readonly property color panel2: light ? "#e7e7e7" : black ? "#111111" : "#262626"
-  readonly property color panel3: light ? "#dedede" : black ? "#181818" : "#2c2c2c"
-  readonly property color line:   light ? "#d8d8d8" : black ? "#1c1c1c" : "#2a2a2a"
-  readonly property color track:  light ? "#d9d9d9" : black ? "#161616" : "#0a0a0a"
-  readonly property color text:   light ? "#1b1b1b" : "#e6e6e6"
-  readonly property color text2:  light ? "#333333" : "#cfcfcf"
-  readonly property color muted:  light ? "#666666" : "#8a8a8a"
-  readonly property color dim:    light ? "#999999" : "#5d5d5d"
-  readonly property color edge:   light ? "#d0d0d0" : black ? "#141414" : "#0a0a0a"
-  readonly property color stage:  light ? "#d9d8d6" : black ? "#000000" : "#2a2928"
-  readonly property color floor:  light ? "#cfcecc" : black ? "#070707" : "#252423"
+  readonly property color bg:     ec("bg", light ? "#ebebeb" : black ? "#000000" : "#141414")
+  readonly property color bg2:    ec("bg2", light ? "#f4f4f4" : black ? "#000000" : "#0f0f0f")
+  readonly property color panel:  ec("panel", light ? "#fafafa" : black ? "#000000" : "#1e1e1e")
+  readonly property color panel2: ec("panel2", light ? "#e7e7e7" : black ? "#111111" : "#262626")
+  readonly property color panel3: ec("panel3", light ? "#dedede" : black ? "#181818" : "#2c2c2c")
+  readonly property color line:   ec("line", light ? "#d8d8d8" : black ? "#1c1c1c" : "#2a2a2a")
+  readonly property color track:  ec("track", light ? "#d9d9d9" : black ? "#161616" : "#0a0a0a")
+  readonly property color text:   ec("text", light ? "#1b1b1b" : "#e6e6e6")
+  readonly property color text2:  ec("text2", light ? "#333333" : "#cfcfcf")
+  readonly property color muted:  ec("muted", light ? "#666666" : "#8a8a8a")
+  readonly property color dim:    ec("dim", light ? "#999999" : "#5d5d5d")
+  readonly property color edge:   ec("edge", light ? "#d0d0d0" : black ? "#141414" : "#0a0a0a")
+  readonly property color stage:  ec("stage", light ? "#d9d8d6" : black ? "#000000" : "#2a2928")
+  readonly property color floor:  ec("floor", light ? "#cfcecc" : black ? "#070707" : "#252423")
   readonly property color shadow: light ? "#33000000" : "#aa000000"
   readonly property color scrim:  "#99000000"            // behind dialogs (#0009)
 

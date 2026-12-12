@@ -159,6 +159,7 @@
   "subLang": "",
   "subEncoding": "auto",
   "hwDecode": "auto",
+  "extStations": {},
   "lrcAuto": true,
   "lyricsView": true,
   "lyricsSize": 100,

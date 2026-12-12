@@ -613,6 +613,21 @@ C.ApplicationWindow {
     d.open();
     return d;
   }
+  // #163: what the extensions add that lives elsewhere: their fonts (for subtitles) and their stations (in Network, in the
+  // library). Stations of an extension that is switched off or removed go again; the ones you added yourself stay.
+  function syncExtensions() {
+    subs.loadFonts(Extensions.fonts);
+    const want = {}, had = Settings.values.extStations || {}, next = {};
+    Extensions.stations.forEach(s => (want[s.ext] = want[s.ext] || []).push(s));
+    Object.keys(had).forEach(id => { const gone = (had[id] || []).filter(u => !(want[id] || []).some(s => s.url === u)); if (gone.length) library.remove(gone); });
+    Object.keys(want).forEach(id => {
+      const fresh = want[id].filter(s => (had[id] || []).indexOf(s.url) < 0);
+      if (fresh.length) { library.addSources(fresh.map(s => s.url), true); fresh.forEach(s => library.rename(s.url, s.name)); }
+      next[id] = want[id].map(s => s.url);
+    });
+    if (JSON.stringify(next) !== JSON.stringify(had)) Settings.set("extStations", next);
+  }
+  Connections { target: Extensions; function onChanged() { win.syncExtensions(); } }
   function convertEnded(d, text) {   // a job that ran in the background has finished
     osd(text); convertJobs = convertJobs.filter(x => x !== d);
     if (!d.visible) d.destroy();
@@ -724,6 +739,7 @@ C.ApplicationWindow {
     if (!Settings.values.skipMode) { const n = Number(Settings.values.skipButtons) || 0; Settings.set("skipMode", n > 0 ? "skip" : "files"); if (n > 0) Settings.set("skipSecs", n); }
     I18n.setLanguage(Settings.values.language || "");
     subs.loadFonts(Settings.values.customFonts || []);
+    subs.loadFonts(Extensions.fonts);   // #163
     const opened = System.startPaths();
     if (!Settings.values.onboarded && !shotPath && !autoPlay) Qt.callLater(showOnboarding);
     // #71: after an update, what changed (once per version; a new install gets the onboarding instead)
@@ -749,6 +765,7 @@ C.ApplicationWindow {
     }
     library.load();
     importFromV2();
+    syncExtensions();   // #163
     if (!booting) library.scanFolders(Settings.values.mediaFolders || []);
     else timerAt(60, () => { library.scanFolders(Settings.values.mediaFolders || []); timerAt(350, () => win.booting = false); });
     if (autoPlay) addSources([autoPlay]);

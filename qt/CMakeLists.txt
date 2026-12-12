@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(velaplayer VERSION 3.2.37 LANGUAGES C CXX)
+project(velaplayer VERSION 3.2.38 LANGUAGES C CXX)
 if(APPLE)
   enable_language(OBJC OBJCXX)   # (here: whisper.cpp's Metal code needs them, and languages must be enabled at the top)
 endif()
@@ -26,6 +26,7 @@ qt_add_executable(vlcr
   src/store.cpp src/store.h
   src/livesubs.cpp src/livesubs.h
   src/converter.cpp src/converter.h
+  src/extensions.cpp src/extensions.h
 )
 set_source_files_properties(qml/Theme.qml qml/SettingsSearch.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(vlcr
@@ -66,7 +67,7 @@ if(NOT DEFINED VLCR_BUILD)
   set(VLCR_BUILD 0)
 endif()
 math(EXPR VLCR_VERSION_CODE "(${PROJECT_VERSION_MAJOR} * 10000 + ${PROJECT_VERSION_MINOR} * 100 + ${PROJECT_VERSION_PATCH}) * 100 + ${VLCR_BUILD}")
-target_link_libraries(vlcr PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia Qt6::Svg Qt6::Network)
+target_link_libraries(vlcr PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia Qt6::Svg Qt6::Network Qt6::CorePrivate)   # (CorePrivate: QZipReader for extensions, #163)
 if(TARGET Qt6::TextToSpeech)
   target_link_libraries(vlcr PRIVATE Qt6::TextToSpeech)   # (so the module and its voices are deployed with the app)
 endif()
