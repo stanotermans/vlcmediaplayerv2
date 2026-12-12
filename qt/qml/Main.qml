@@ -600,13 +600,28 @@ C.ApplicationWindow {
   // #150: Compress or convert (dialogs/Convert.qml); here so a job carries on when its dialog closes
   Converter { id: converter; onFinished: (ok, out, err) => { if (ok) osd(qsTr("Saved: %1").arg(String(out).split(/[\/]/).pop())); else if (err !== qsTr("Cancelled")) osd(qsTr("Could not make it: %1").arg(err)); } }
   property alias converter: converter
-  // #150: a dialog per file, each with its own job; one that runs on in the background shows again for the same file
+  // #150: a dialog per file, each with its own job; one that runs on in the background shows again for the same file.
+  // On a computer each is a window of its own (ConvertWindow.qml): Minimize puts only that one away; on a phone a dialog.
   property var convertJobs: []
+  readonly property var convertRunning: convertJobs.filter(d => d.inBackground && d.conv.busy)
   function convertDialog(it) {
     if (!it || it.remote) return null;
     const had = convertJobs.filter(d => d.it && d.it.src === it.src)[0];
-    if (had) { had.inBackground = false; had.open(); return had; }
-    const d = Qt.createComponent("dialogs/Convert.qml").createObject(C.Overlay.overlay, { ctl: win, it: library.item(it.src).src ? library.item(it.src) : it });
+    if (had) { if (had.ctl.ownWindow) had.ctl.showWin(); else { had.inBackground = false; had.open(); } return had; }
+    const item = library.item(it.src).src ? library.item(it.src) : it;
+    if (!Theme.mobile) {
+      const w = Qt.createComponent("ConvertWindow.qml").createObject(null, { main: win, it: item });
+      if (!w || !w.box) { console.warn("ConvertWindow.qml", Qt.createComponent("ConvertWindow.qml").errorString()); return null; }
+      const b = w.box;
+      b.closed.connect(() => {
+        if (b.conv.busy) w.hide();
+        else { convertJobs = convertJobs.filter(x => x !== b); w.hide(); Qt.callLater(() => w.destroy()); }
+      });
+      convertJobs = convertJobs.concat([b]);   // (the same file again: this window comes forward)
+      b.open(); w.showWin();
+      return b;
+    }
+    const d = Qt.createComponent("dialogs/Convert.qml").createObject(C.Overlay.overlay, { ctl: win, it: item });
     if (!d) { console.warn("Convert.qml", Qt.createComponent("dialogs/Convert.qml").errorString()); return null; }
     d.aboutToShow.connect(() => dialogs++);
     d.closed.connect(() => { dialogs--; if (d.conv.busy) { if (convertJobs.indexOf(d) < 0) convertJobs = convertJobs.concat([d]); } else { convertJobs = convertJobs.filter(x => x !== d); d.destroy(); } });
@@ -630,7 +645,7 @@ C.ApplicationWindow {
   Connections { target: Extensions; function onChanged() { win.syncExtensions(); } }
   function convertEnded(d, text) {   // a job that ran in the background has finished
     osd(text); convertJobs = convertJobs.filter(x => x !== d);
-    if (!d.visible) d.destroy();
+    if (!d.visible) { if (d.ctl.ownWindow) Qt.callLater(() => d.ctl.destroy()); else d.destroy(); }
   }
   Frames { id: frames }
   property alias frames: frames
@@ -911,6 +926,32 @@ C.ApplicationWindow {
       anchors.centerIn: parent; text: win.title; color: Theme.text2
       width: Math.max(0, Math.min(implicitWidth, room)); visible: width > 40; elide: Text.ElideRight
     }
+    Rectangle {   // #150: jobs running in the background (Compress or convert), like a browser's downloads: click to see one
+      id: jobsPill
+      readonly property var jobs: win.convertRunning
+      readonly property real done: jobs.length ? jobs.reduce((a, d) => a + d.conv.progress, 0) / jobs.length : 0
+      visible: jobs.length > 0
+      anchors { right: winButtons.visible ? winButtons.left : parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+      width: jobsRow.implicitWidth + 20; height: 24; radius: 12; clip: true
+      color: jobsArea.containsMouse ? Theme.panel3 : Theme.panel2
+      Accessible.role: Accessible.Button
+      Accessible.name: jobsText.text
+      Rectangle { anchors { left: parent.left; bottom: parent.bottom } height: 2; width: parent.width * jobsPill.done; color: Theme.accent }
+      Row {
+        id: jobsRow; anchors.centerIn: parent; spacing: 6
+        Icon { html: "download"; width: 14; height: 14; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+        T { id: jobsText; px: 12; color: Theme.text; anchors.verticalCenter: parent.verticalCenter
+            text: (jobsPill.jobs.length > 1 ? qsTr("%1 files").arg(jobsPill.jobs.length) : qsTr("Converting")) + " · " + Math.round(jobsPill.done * 100) + "%" }
+      }
+      MouseArea {
+        id: jobsArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+        onClicked: {
+          if (jobsPill.jobs.length === 1) return win.convertDialog(jobsPill.jobs[0].it);
+          const p = jobsPill.mapToItem(null, 0, jobsPill.height + 4);
+          win.menu(jobsPill.jobs.map(d => ({ label: d.fileName + " · " + Math.round(d.conv.progress * 100) + "%", icon: "download", action: () => win.convertDialog(d.it) })), p.x, p.y);
+        }
+      }
+    }
     Row {
       id: winButtons
       visible: !Theme.mobile && !Settings.values.compactTest && !win.mac   // (a Mac: the system's own, top left)
@@ -936,7 +977,19 @@ C.ApplicationWindow {
     }
   }
   property Item maxBtn: null
-  function quit() { pb.savePos(); Qt.quit(); }
+  // #150: files still being made (Compress or convert): ask first; quitting stops them (their windows then close too)
+  property bool quitting: false
+  property var quitAsk: null   // (the question, while it shows)
+  function convertBusy() { return convertJobs.filter(d => d.conv.busy); }
+  function askQuit(then) {
+    const busy = convertBusy();
+    if (!busy.length) return then();
+    quitAsk = dialog("dialogs/Ask.qml", { title: "Quit Vela Player?", okLabel: "Quit",
+                                text: busy.length === 1 ? qsTr("%1 is still being made. Quitting stops it.").arg(busy[0].fileName)
+                                                        : qsTr("%1 files are still being made. Quitting stops them.").arg(busy.length) },
+           v => { quitAsk = null; if (v) { busy.forEach(d => d.conv.cancel()); then(); } });
+  }
+  function quit() { askQuit(() => { quitting = true; pb.savePos(); Qt.quit(); }); }
   function sideToggle() {
     if (focusVideo) { sideOverride = true; return; }   // (#91: only in the player: the library keeps a hidden sidebar hidden)
     if (sideOverride && inPlayer) { sideOverride = false; return; }          // hide it again (#8)
@@ -1313,7 +1366,7 @@ C.ApplicationWindow {
     onReleased: code => pb.keyUp(code)
   }
   onActiveChanged: if (!active) pb.fastEnd()
-  onClosing: pb.savePos()
+  onClosing: close => { if (!quitting && convertBusy().length) { close.accepted = false; return win.quit(); } quitting = true; pb.savePos(); }
 
   // testing: frames drawn while a video plays, then a screenshot (VLCR_SHOT)
   property int swaps: 0

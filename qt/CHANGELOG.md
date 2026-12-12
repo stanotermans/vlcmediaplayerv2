@@ -1,3 +1,11 @@
+## 3.2.39
+- 🎞️ **Compress or convert** (#150):
+  - a small **target size** stays sharp: the picture keeps its resolution while the size allows it, otherwise at most 720p, and for very little room 15 frames a second with mono sound, instead of a much lower resolution. Text in a screen recording stays readable;
+  - **Smaller** shows about how large each resolution makes the file (≈ 21 MB), from a short trial of the video;
+  - it opens in a **window of its own** with its own taskbar button: **Minimize** puts only that window away, and Vela stays open;
+  - jobs **running in the background** show in Vela's title bar with their progress, like a browser's downloads. Click to see one;
+  - quitting Vela while a file is being made asks first, and a stopped file is removed.
+
 ## 3.2.38
 - ✨ **Extensions** (Settings → Extensions) (#163):
   - extensions add **colour themes**, **SoundFonts** for MIDI, **fonts** for subtitles and **radio or TV stations**;

@@ -20,7 +20,50 @@ static QString ffmpeg() {   // (as frames.cpp: VLCR_FFMPEG, or the one next to t
 }
 
 Converter::Converter(QObject *parent) : QObject(parent) {}
-Converter::~Converter() { if (m_proc) { m_proc->kill(); m_proc->waitForFinished(2000); } }
+Converter::~Converter() {
+  if (m_proc) { m_proc->disconnect(this); m_proc->kill(); m_proc->waitForFinished(2000); if (!m_output.isEmpty()) QFile::remove(m_output); }   // (Vela quits: no half-made file)
+  if (m_est) { m_est->kill(); m_est->waitForFinished(2000); }
+  if (!m_estFile.isEmpty()) QFile::remove(m_estFile);
+}
+
+void Converter::estimate(const QVariantMap &job, const QVariantList &heights) {
+  if (m_est) { m_est->disconnect(this); m_est->kill(); m_est->waitForFinished(2000); m_est->deleteLater(); }
+  m_estJob = job; m_estHeights.clear();
+  for (const QVariant &h : heights) m_estHeights << h.toInt();
+  if (m_estFile.isEmpty()) m_estFile = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(QString("vela-estimate-%1.mkv").arg(quintptr(this)));
+  nextEstimate();
+}
+
+void Converter::nextEstimate() {
+  const double dur = m_estJob["duration"].toDouble();
+  if (m_estHeights.isEmpty() || dur <= 0) { QFile::remove(m_estFile); return; }
+  const int h = m_estHeights.takeFirst();
+  const QString src = m_estJob["src"].toString();
+  const int srcHeight = m_estJob["srcHeight"].toInt();
+  const double fps = m_estJob["fps"].toDouble();
+  // the picture as "Smaller" makes it (CRF 23), for two bits of 4 s (the whole file when it is short)
+  const double bit = qMin(4.0, dur);
+  QStringList a = { "-hide_banner", "-nostdin", "-y" }, f;
+  const QList<double> at = dur > 12 ? QList<double>{ dur * 0.3, dur * 0.7 } : QList<double>{ 0 };
+  for (double s : at) a += { "-ss", QString::number(s, 'f', 2), "-t", QString::number(bit, 'f', 2), "-i", src };
+  QString chain;
+  for (int i = 0; i < at.size(); ++i) chain += QString("[%1:v:0]").arg(i);
+  chain += QString("concat=n=%1:v=1:a=0").arg(at.size());
+  if (h > 0 && (srcHeight <= 0 || h < srcHeight)) chain += QString(",scale=-2:%1").arg(h);
+  if (fps > 0) chain += QString(",fps=%1").arg(fps);
+  a += { "-filter_complex", chain + "[v]", "-map", "[v]", "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p", "-crf", "23", "-an", "-f", "matroska", m_estFile };
+  auto *p = new QProcess(this); m_est = p;
+  connect(p, &QProcess::finished, this, [this, p, h, dur, bit, n = at.size()](int code) {
+    p->deleteLater();
+    if (m_est != p) return;
+    m_est = nullptr;
+    const double bytes = QFileInfo(m_estFile).size();
+    // the picture for the whole length, the sound (AAC 160 kb/s) and a little for the container
+    if (code == 0 && bytes > 0) emit estimated(h, bytes / (bit * n) * dur + 160000.0 / 8 * dur + 20000);
+    nextEstimate();
+  });
+  p->start(ffmpeg(), a);
+}
 
 QVariantMap Converter::formats() {
   if (!m_formats.isEmpty()) return m_formats;
@@ -41,7 +84,8 @@ QVariantMap Converter::formats() {
 // the passes' arguments (a target size: two passes, the first only measures)
 QList<QStringList> Converter::passes(const QVariantMap &job, const QString &out) const {
   const QString src = job["src"].toString(), mode = job["mode"].toString(), fmt = job["format"].toString();
-  const double dur = job["duration"].toDouble(), fps = job["fps"].toDouble();
+  const double dur = job["duration"].toDouble();
+  double fps = job["fps"].toDouble();
   int height = job["height"].toInt();
   const int srcHeight = job["srcHeight"].toInt();
   const QStringList head = { "-hide_banner", "-nostats", "-y", "-i", src, "-progress", "pipe:1" };
@@ -60,25 +104,29 @@ QList<QStringList> Converter::passes(const QVariantMap &job, const QString &out)
   // video: H.264 + AAC; the frame rate and height when chosen (never larger than the source)
   QStringList v = { "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p" };
   QStringList filters;
-  int kbps = 0;
-  const int audioKbps = mode == "size" ? 96 : 160;
+  int kbps = 0, audioKbps = 160;
   if (mode == "size" && dur > 0) {
-    // the target in bits (MiB, a little under it so the file stays below), minus the sound: the picture's bit rate
-    const double bits = job["sizeMB"].toDouble() * 8.0 * 1024 * 1024 * 0.94;
-    kbps = qMax(40, int(bits / dur / 1000.0) - audioKbps);
-    // a low bit rate looks better smaller: the height follows it unless one was chosen
-    if (height <= 0) height = kbps < 120 ? 240 : kbps < 250 ? 360 : kbps < 500 ? 480 : kbps < 1100 ? 720 : 0;
+    // the target in bits (MiB, a little under it so the file stays below); the sound takes less when the room is small
+    const double total = job["sizeMB"].toDouble() * 8.0 * 1024 * 1024 * 0.94 / dur / 1000.0;
+    audioKbps = total < 200 ? 32 : total < 450 ? 64 : 96;   // (32: mono)
+    kbps = qMax(50, int(total) - audioKbps);
+    // #150: the picture keeps its resolution while the bit rate allows it, else at most 720p, and with very little room
+    // 15 frames a second instead of fewer lines. Text in a screen recording stays readable that way: the earlier 240p or
+    // 360p for a small size made it a blur (the way NoobNo3's script does it). No peak limit: two passes keep the size.
+    if (height <= 0 && kbps < 800) height = 720;
+    if (fps <= 0 && kbps < 300 && height == 720) fps = 15;
   }
   if (height > 0 && (srcHeight <= 0 || height < srcHeight)) filters << QString("scale=-2:%1").arg(height);
   if (fps > 0) filters << QString("fps=%1").arg(fps);
   if (!filters.isEmpty()) v += { "-vf", filters.join(',') };
   v += { "-c:a", "aac", "-b:a", QString("%1k").arg(audioKbps) };
+  if (audioKbps < 64) v += { "-ac", "1" };
   const QString muxer = fmt == "mkv" ? "matroska" : fmt == "mov" ? "mov" : "mp4";
   QStringList tail = { "-f", muxer };
   if (muxer != "matroska") tail = QStringList{ "-movflags", "+faststart" } + tail;
   if (mode == "size" && kbps > 0) {
     const QString log = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(QString("vela-2pass-%1").arg(quintptr(this)));   // (a log per job: two can run at once)
-    const QStringList rate = { "-b:v", QString("%1k").arg(kbps), "-maxrate", QString("%1k").arg(int(kbps * 1.5)), "-bufsize", QString("%1k").arg(kbps * 2), "-passlogfile", log };
+    const QStringList rate = { "-b:v", QString("%1k").arg(kbps), "-passlogfile", log };
 #ifdef Q_OS_WIN
     const QString nul = "NUL";
 #else

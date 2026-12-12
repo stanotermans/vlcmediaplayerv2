@@ -31,12 +31,21 @@ public:
   Q_INVOKABLE QVariantMap probe(const QString &file) const;
   // (testing, #150) the FFmpeg arguments a job gives, for each pass
   Q_INVOKABLE QVariantList testArgs(const QVariantMap &job, const QString &out) const;
+  // #150: about how large each height of "Smaller" makes the file: a short trial (two bits of 4 s) with the same settings,
+  // one height after another in the background; estimated(height, bytes) for each. A new call stops the one before.
+  Q_INVOKABLE void estimate(const QVariantMap &job, const QVariantList &heights);
 signals:
+  void estimated(int height, double bytes);
   void changed();
   void finished(bool ok, const QString &output, const QString &error);
 private:
   QList<QStringList> passes(const QVariantMap &job, const QString &out) const;
   void runPass();
+  void nextEstimate();
+  QPointer<QProcess> m_est;
+  QVariantMap m_estJob;
+  QList<int> m_estHeights;
+  QString m_estFile;
   QPointer<QProcess> m_proc;
   QList<QStringList> m_passes;
   int m_pass = 0;

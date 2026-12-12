@@ -8,6 +8,7 @@ import VLCR
 Window {
   id: win
   readonly property bool standalone: true
+  readonly property bool ownWindow: true
   property var box: null
   width: 560; height: box ? Math.max(260, box.implicitHeight) : 420
   minimumWidth: 420

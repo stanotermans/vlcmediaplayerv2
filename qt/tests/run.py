@@ -651,6 +651,44 @@ def convert_dialog(c):   # #150: a dialog per file (another file gets its own), 
     c.ok(c.get('fmt') == '1 KB|5.0 MB|3.00 GB', f'sizes: {c.get("fmt")}')
 
 @test
+def convert_more(c):   # #150 (3.2.39): a window of its own (Minimize: only that one), the size each height makes, the job in the title bar while in the background, a small target size that stays sharp
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = os.path.join(OUT, c.name); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    src = os.path.join(d, 'clip.mp4').replace(os.sep, '/')
+    subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000',
+                    '-t', '150', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '14', '-c:a', 'aac', src], check=True)
+    J = json.dumps
+    D = 'convertJobs[0]'
+    I2 = 'library.items.filter(i => /clip\\.mp4$/.test(i.src))[0]'
+    args = lambda **k: 'JSON.stringify(converter.testArgs(' + J(dict(dict(src='a.mp4', mode='size', format='mp4', duration=600, srcHeight=1080), **k)) + ', "o.mp4"))'
+    c.vals, _ = run(c.name, ['nowait', 'wait:800', f'log:(library.addSources([{J(src)}]), "add")', 'wait:1500',
+        f'log:"d=" + !!convertDialog(library.items.filter(i => /clip\\.mp4$/.test(i.src))[0])', f'log:"win=" + ({D}.ctl !== win) + " " + {D}.ctl.ownWindow + " " + {D}.ctl.visible',
+        f'log:"same=" + (convertDialog(library.items.filter(i => /clip\\.mp4$/.test(i.src))[0]) === {D}) + " " + convertJobs.length',
+        'wait:25000', f'log:"est=" + JSON.stringify({D}.estimates)', f'log:"lab=" + JSON.stringify({D}.heights)',
+        f'log:({D}.toHeight = 360, {D}.start(), "go=" + {D}.conv.busy)', 'wait:100', f'log:"busy=" + {D}.conv.busy + " " + {D}.conv.error', f'log:({D}.hideToBackground(), "hid=" + convertJobs.length + " " + {D}.conv.busy + " " + convertRunning.length)', 'wait:500', f'log:"dbg=" + convertJobs.length + " " + {D}.inBackground + " " + {D}.conv.busy + " " + {D}.visible', 'log:"bg=" + convertRunning.length + " " + convertRunning[0].ctl.visible + " " + win.visible',
+        'wait:60000', 'log:"after=" + convertRunning.length + " " + convertJobs.length',
+        f'log:(convertDialog({I2}), convertJobs[0].toHeight = 144, convertJobs[0].start(), win.quit(), "ask=" + !!win.quitAsk + " " + convertJobs[0].conv.busy)', 'log:(win.quitAsk.done(false), "kept=" + convertJobs[0].conv.busy + " " + win.quitting)', 'log:(convertJobs[0].conv.cancel(), "c")', 'wait:1500',
+        'log:"a10=" + ' + args(sizeMB=10), 'log:"a40=" + ' + args(sizeMB=40), 'log:"a100=" + ' + args(sizeMB=100)])
+    c.ok(c.get('d') == 'true' and c.get('win') == 'true true true', f'a window of its own: {c.get("win")}')
+    c.ok(c.get('same') == 'true 1', f'the same file again: the same window: {c.get("same")}')
+    est = json.loads(c.get('est') or '{}'); lab = c.get('lab') or ''
+    c.ok(set(est) == {'480', '360', '240', '144'} and all(v > 0 for v in est.values()) and est['480'] > est['144'] and '≈' in lab, f'a size for each height: {est} {lab}')
+    c.ok(c.get('bg') == '1 false true', f'in the background: in the title bar, its window hidden: {c.get("bg")}')
+    c.ok(c.get('after') == '0 0', f'done: gone from the title bar: {c.get("after")}')
+    c.ok(c.get('ask') == 'true true' and c.get('kept') == 'true false', f'quitting while it works: asked first, No keeps it going: {c.get("ask")} {c.get("kept")}')
+    outs = [f for f in os.listdir(d) if 'compressed' in f]
+    c.ok(len(outs) == 1, f'one file made (the stopped one is gone): {outs}')
+    if outs and est.get('360'):
+        real = os.path.getsize(os.path.join(d, outs[0]))
+        c.ok(0.5 < real / est['360'] < 2, f'the estimate is about right: {est["360"]:.0f} for {real}')
+    else: c.ok(False, f'the 360p file: {outs}')
+    a10, a40, a100 = (json.loads(c.get(k) or '[]') for k in ('a10', 'a40', 'a100'))
+    f10 = ' '.join(a10[-1]) if a10 else ''; f40 = ' '.join(a40[-1]) if a40 else ''; f100 = ' '.join(a100[-1]) if a100 else ''
+    c.ok('scale=-2:720,fps=15' in f10 and '-ac 1' in f10 and '-maxrate' not in f10, f'10 MB for 10 min: 720p at 15 fps, mono: {f10}')
+    c.ok('scale=-2:720' in f40 and 'fps=' not in f40 and '-b:a 96k' in f40, f'40 MB: 720p: {f40}')
+    c.ok('scale=' not in f100 and 'fps=' not in f100, f'100 MB: as it is: {f100}')
+
+@test
 def convert_window(c):   # #150: vela --convert <file> (the Explorer's menu): only the Compress or convert dialog, for a file outside the library
     for f, kind, h in (('video.mp4', 'video', 360), ('song.flac', 'audio', 0)):
         run(c.name, [], extra_env={'ARGS': '--convert ' + os.path.join(MEDIA, f), 'VLCR_SHOT_MS': '3000'})

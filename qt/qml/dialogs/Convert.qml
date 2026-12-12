@@ -14,7 +14,10 @@ DialogBox {
   readonly property alias conv: job
   readonly property var fmts: job.formats()
   readonly property bool audioOnly: !!it && it.type === "audio"
-  readonly property int srcHeight: (it && it.height) || 0
+  // (a file the library has not looked at yet: its length and height from FFmpeg, #150; a target size and the estimates need them)
+  readonly property var probed: it && it.type !== "audio" && !(it.duration > 0 && it.height > 0) ? job.probe(it.src) : null
+  readonly property int srcHeight: (it && it.height) || (probed && probed.height) || 0
+  readonly property real duration: (it && it.duration) || (probed && probed.duration) || 0
   readonly property real srcBytes: it ? System.fileSize(it.src) : 0
   property string mode: audioOnly ? "audio" : "resolution"
   property string made: ""                     // the file that was made
@@ -27,11 +30,23 @@ DialogBox {
   closePolicy: job.busy ? C.Popup.NoAutoClose : C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutside
   beforeClose: () => { if (!job.busy) return true; askStop(); return false; }
   Converter { id: job; onFinished: (ok, out, err) => dlg.jobDone(ok, out, err) }
+  Converter { id: guess; onEstimated: (h, b) => { const e = Object.assign({}, dlg.estimates); e[h] = b; dlg.estimates = e; } }
+  function runEstimate() {
+    estimates = ({});
+    if (!it || audioOnly || mode !== "resolution" || job.busy || !(duration > 0)) { guess.estimate({}, []); return; }
+    guess.estimate({ src: it.src, duration: duration, srcHeight: srcHeight, fps: fps }, heightList);
+  }
+  onModeChanged: Qt.callLater(runEstimate)
+  onItChanged: Qt.callLater(runEstimate)
+  onFpsChanged: Qt.callLater(runEstimate)
 
   readonly property var videoFormats: [["mp4", "MP4 (H.264)"], ["mkv", "MKV (H.264)"], ["mov", "MOV (H.264)"]].filter(f => fmts[f[0]])
   readonly property var audioFormats: [["mp3", "MP3"], ["m4a", "M4A (AAC)"], ["flac", "FLAC (lossless)"], ["wav", "WAV (uncompressed)"]].filter(f => fmts[f[0]])
   readonly property var sizeAudioFormats: audioFormats.filter(f => f[0] === "mp3" || f[0] === "m4a")   // (a lossless file has no size to aim at)
-  readonly property var heights: [1080, 720, 480, 360, 240, 144].filter(h => !srcHeight || h < srcHeight).map(h => [h, h + "p"])
+  // #150: each height with about how large it makes the file (a short trial in the background, see Converter.estimate)
+  property var estimates: ({})
+  readonly property var heightList: [1080, 720, 480, 360, 240, 144].filter(h => !srcHeight || h < srcHeight)
+  readonly property var heights: heightList.map(h => [h, h + "p" + (estimates[h] ? "  ·  ≈ " + Lib.sizeFmt(estimates[h]) : "")])
   property string vFormat: videoFormats.length ? videoFormats[0][0] : ""
   property string aFormat: audioFormats.length ? audioFormats[0][0] : ""
   property string sFormat: sizeAudioFormats.length ? sizeAudioFormats[0][0] : ""
@@ -48,7 +63,8 @@ DialogBox {
                                 : qsTr("Saving the sound of %1 as %2").arg(fileName).arg(label(aFormat))
   function start() {
     made = ""; failed = ""; summary = "";
-    const j = { src: it.src, mode: mode, duration: it.duration || 0, srcHeight: srcHeight, fps: mode === "audio" || audioOnly ? 0 : fps,
+    guess.estimate({}, []);   // (the trial stops: the real job needs the processor)
+    const j = { src: it.src, mode: mode, duration: duration, srcHeight: srcHeight, fps: mode === "audio" || audioOnly ? 0 : fps,
                 format: format, height: mode === "resolution" ? toHeight : 0, sizeMB: Number(sizeField.text) || 0 };
     if (mode === "size" && !(j.sizeMB > 0)) { failed = qsTr("Type a size in MB"); return; }
     if (mode === "size" && srcBytes > 0 && j.sizeMB * 1048576 >= srcBytes) { failed = qsTr("The file is already smaller than that (%1)").arg(Lib.sizeFmt(srcBytes)); return; }
@@ -62,7 +78,7 @@ DialogBox {
               : mode === "size" ? qsTr("Done — compressed to %1 (under %2 MB)").arg(sz).arg(Number(sizeField.text) || 0)
               : qsTr("Done — converted to %1 (%2)").arg(label(format)).arg(sz);
     } else if (err !== qsTr("Cancelled")) failed = err;
-    if (ctl && ctl.standalone && ok) ctl.alert(0);   // (its own window: the taskbar button flashes)
+    if (ctl && ctl.ownWindow && ok) ctl.alert(0);   // (its own window: the taskbar button flashes)
     if (inBackground && ctl) ctl.convertEnded(dlg, ok ? summary + " · " + out.split(/[\\/]/).pop() : qsTr("Could not make it: %1").arg(err));
   }
   function askStop() {
@@ -75,7 +91,7 @@ DialogBox {
     width: parent.width; spacing: 12
     T { width: parent.width; text: dlg.fileName; elide: Text.ElideMiddle; color: Theme.text; font.weight: Font.DemiBold }
     T { width: parent.width; px: 12; color: Theme.muted; visible: dlg.srcBytes > 0
-        text: qsTr("Original: %1").arg(Lib.sizeFmt(dlg.srcBytes)) + (dlg.srcHeight ? " · " + dlg.srcHeight + "p" : "") + (dlg.it && dlg.it.duration ? " · " + Lib.shortFmt(dlg.it.duration) : "") }
+        text: qsTr("Original: %1").arg(Lib.sizeFmt(dlg.srcBytes)) + (dlg.srcHeight ? " · " + dlg.srcHeight + "p" : "") + (dlg.duration ? " · " + Lib.shortFmt(dlg.duration) : "") }
     Column {   // the choices: locked while it works
       width: parent.width; spacing: 12
       enabled: !job.busy; opacity: enabled ? 1 : 0.45
@@ -91,7 +107,7 @@ DialogBox {
               : dlg.mode === "video" ? qsTr("The same picture in another video format.")
               : dlg.audioOnly ? qsTr("The same sound in another audio format.") : qsTr("Only the sound, as an audio file.") }
       SettingRow { label: "Resolution"; shown: dlg.mode === "resolution"
-                   info: "How many lines high the new video is. 1080p and 720p look sharp on a laptop or TV; 480p and 360p are fine on a phone and in chats; 240p and 144p are only for the smallest files (the picture gets blurry)."
+                   info: "How many lines high the new video is. 1080p and 720p look sharp on a laptop or TV; 480p and 360p are fine on a phone and in chats; 240p and 144p are only for the smallest files (the picture gets blurry). The size after each is an estimate, from a short trial of this video."
                    Select { options: dlg.heights; value: dlg.toHeight; onPicked: v => dlg.toHeight = v } }
       SettingRow { label: "Size (MB)"; shown: dlg.mode === "size"
                    info: "The new file stays just under this size. The smaller the size and the longer the video, the lower the quality: a few minutes fit well in 10 MB, a whole film needs a few hundred."
