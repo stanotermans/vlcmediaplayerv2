@@ -7,6 +7,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Multimedia Svg Network ShaderTools)
+find_package(Qt6 COMPONENTS CorePrivate QUIET)   # #163 (QZipReader): its own package from Qt 6.9 on (the Flatpak's KDE runtime); part of Core in 6.8
 find_package(Qt6 6.8 COMPONENTS TextToSpeech)   # #138 (subtitles read aloud): optional, ReadAloud.qml is loaded only when there
 qt_standard_project_setup(REQUIRES 6.8)
 
