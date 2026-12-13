@@ -756,6 +756,7 @@ void VlcPlayer::show(const QVideoFrame &fr) {
 }
 
 static QSize g_fmtIn, g_fmtLines;   // (testing: the size libVLC asked for, see onFormat)
+static QByteArray g_chromaIn;      // (testing, #164: what the decoder gives)
 // ---- #137: black bars inside the picture ----
 // A row (or column) is a bar when nearly all of it is black (Y at most 32 on the video range 16…235). A frame that is
 // black almost everywhere (a fade, a dark scene) tells nothing and is skipped. The bars are what frames from at least
@@ -766,9 +767,10 @@ QRect contentOf(const QVideoFrame &in) {
   QVideoFrame fr(in);
   if (!fr.map(QVideoFrame::ReadOnly)) return {};
   const uchar *y = fr.bits(0); const int stride = fr.bytesPerLine(0), W = fr.width(), H = fr.height();
+  const int px = fr.pixelFormat() == QVideoFrameFormat::Format_P010 ? 2 : 1, hi = px - 1;   // (#164 P010: 16 bits, the high byte last)
   auto dark = [&](int x0, int y0, int dx, int dy, int n) {
     int bright = 0, seen = 0;
-    for (int i = 0; i < n; i += 2, seen++) if (y[(y0 + dy * i) * stride + x0 + dx * i] > 32) bright++;
+    for (int i = 0; i < n; i += 2, seen++) if (y[(y0 + dy * i) * stride + (x0 + dx * i) * px + hi] > 32) bright++;
     return bright * 100 <= seen;                      // at most 1 % not black
   };
   int t = 0, b = H - 1, l = 0, r = W - 1;
@@ -806,6 +808,7 @@ QVariantMap VlcPlayer::testBars() const {
   const QRect c = m_last.isValid() ? contentOf(m_last) : QRect();
   QVariantMap m{ { "valid", !c.isNull() }, { "t", c.top() }, { "l", c.left() }, { "w", c.width() }, { "h", c.height() } };
   m["asked"] = QString("%1x%2 lines %3 pitch %4").arg(g_fmtIn.width()).arg(g_fmtIn.height()).arg(g_fmtLines.width()).arg(g_fmtLines.height());
+  m["chroma"] = QString::fromLatin1(g_chromaIn);
   m["viewport"] = QString("%1x%2").arg(m_format.viewport().width()).arg(m_format.viewport().height());
   QVideoFrame fr(m_last);
   if (fr.isValid() && fr.map(QVideoFrame::ReadOnly)) {   // (the raw picture: its format, line length and some Y values)
@@ -834,15 +837,15 @@ void VlcPlayer::sampleBars(const QVideoFrame &fr) {
   if (u != m_bars) { m_bars = u; emit autoCropChanged(); }
 }
 
-// ---- video: libVLC writes I420 into a picture of its own; a frame that shares the picture goes to the sink ----
+// ---- video: libVLC writes I420 (or P010, #164) into a picture of its own; a frame that shares the picture goes to the sink ----
 namespace {
 class PictureBuffer : public QAbstractVideoBuffer {
 public:
   PictureBuffer(std::shared_ptr<VlcPlayer::Picture> p, const QVideoFrameFormat &f) : m_p(std::move(p)), m_f(f) {}
   MapData map(QVideoFrame::MapMode) override {
-    MapData m; m.planeCount = 3;
+    MapData m; m.planeCount = m_f.planeCount();
     uchar *at = reinterpret_cast<uchar *>(m_p->data.data());
-    for (int i = 0; i < 3; i++) { m.bytesPerLine[i] = m_p->stride[i]; m.data[i] = at; m.dataSize[i] = m_p->stride[i] * m_p->lines[i]; at += m.dataSize[i]; }
+    for (int i = 0; i < m.planeCount; i++) { m.bytesPerLine[i] = m_p->stride[i]; m.data[i] = at; m.dataSize[i] = m_p->stride[i] * m_p->lines[i]; at += m.dataSize[i]; }
     return m;
   }
   QVideoFrameFormat format() const override { return m_f; }
@@ -854,6 +857,7 @@ private:
 unsigned VlcPlayer::onFormat(void **opaque, char *chroma, unsigned *w, unsigned *h, unsigned *pitches, unsigned *lines) {
   auto *self = static_cast<VlcPlayer *>(*opaque);
   g_fmtIn = QSize(int(*w), int(*h)); g_fmtLines = QSize(int(lines[0]), int(pitches[0]));   // (testing: what libVLC asks)
+  g_chromaIn = QByteArray(chroma, 4);
   // libVLC offers the decoder's size, a few rows (and columns) bigger than the picture (640 × 386 for 640 × 360), and
   // then stretches the picture to whatever size is answered: the frames are asked at the picture's own size (the video
   // track's), so nothing is stretched and no rows are cut off below
@@ -867,16 +871,23 @@ unsigned VlcPlayer::onFormat(void **opaque, char *chroma, unsigned *w, unsigned 
     vlc.media_release(m);
   }
   const unsigned W = (*w + 1) & ~1u, H = (*h + 1) & ~1u;
-  std::memcpy(chroma, "I420", 4); *w = W; *h = H;
-  QVideoFrameFormat f(QSize(int(W), int(H)), QVideoFrameFormat::Format_YUV420P);
+  // #164: 10-bit video (HDR, nearly always) stays 10-bit, as P010: libVLC copies it from the graphics card as it is
+  // (or, decoded on the processor, only interleaves the colour). Asked as I420, libVLC turned every frame into 8 bits on
+  // the processor with swscale, which for 4K at 60 frames a second is too slow: frames were dropped (a stutter that VLC,
+  // which draws straight on the graphics card, does not have). DX10 / DXA0: the D3D11 / DXVA2 decoders' 10-bit pictures.
+  const QByteArray in(chroma, 4);
+  const bool ten = in == "DX10" || in == "DXA0" || in == "P010" || in == "I0AL";
+  std::memcpy(chroma, ten ? "P010" : "I420", 4); *w = W; *h = H;
+  QVideoFrameFormat f(QSize(int(W), int(H)), ten ? QVideoFrameFormat::Format_P010 : QVideoFrameFormat::Format_YUV420P);
   f.setColorSpace(H > 576 ? QVideoFrameFormat::ColorSpace_BT709 : QVideoFrameFormat::ColorSpace_BT601);
   f.setColorRange(QVideoFrameFormat::ColorRange_Video);
   { std::lock_guard<std::mutex> g(self->m_lock); applyHdr(f, self->m_hdr); }   // #154
   QVideoFrame probe(f);                                   // Qt decides the line sizes: libVLC writes with the same
   if (!probe.map(QVideoFrame::WriteOnly)) return 0;
-  for (int i = 0; i < 3; i++) pitches[i] = unsigned(probe.bytesPerLine(i));
+  const int planes = f.planeCount();
+  for (int i = 0; i < 3; i++) pitches[i] = i < planes ? unsigned(probe.bytesPerLine(i)) : 0;
   probe.unmap();
-  lines[0] = H; lines[1] = lines[2] = H / 2;
+  lines[0] = H; lines[1] = H / 2; lines[2] = planes > 2 ? H / 2 : 0;
   std::lock_guard<std::mutex> g(self->m_lock);
   self->m_format = f;
   for (int i = 0; i < 3; i++) { self->m_stride[i] = int(pitches[i]); self->m_lines[i] = int(lines[i]); }

@@ -1,0 +1,51 @@
+// #156 / #163: links to video sites (YouTube, Vimeo, Twitch, SoundCloud, …) play through yt-dlp. Vela does not ship it:
+// it is downloaded once, after asking, from yt-dlp's own GitHub releases (checked against their SHA2-256SUMS), kept in
+// <data>/yt-dlp and updated once a week by yt-dlp itself (-U). For each link yt-dlp tells the stream's address (a picture
+// and a sound stream, or one), its title and the headers it needs; libVLC plays those. The addresses expire after some
+// hours, so a link is asked again each time it plays (the library keeps the page's link).
+#pragma once
+#include <QObject>
+#include <QNetworkAccessManager>
+#include <QPointer>
+#include <QProcess>
+#include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
+
+class YtDlp : public QObject {
+  Q_OBJECT
+  QML_ELEMENT
+  QML_SINGLETON
+  Q_PROPERTY(bool supported READ supported CONSTANT)              // (not on Android or iOS)
+  Q_PROPERTY(bool installed READ installed NOTIFY changed)
+  Q_PROPERTY(QString version READ version NOTIFY changed)
+  Q_PROPERTY(QString state READ state NOTIFY changed)             // "", "downloading", "updating", or the last error
+  Q_PROPERTY(double progress READ progress NOTIFY changed)        // the download, 0…1
+public:
+  explicit YtDlp(QObject *parent = nullptr);
+  bool supported() const;
+  bool installed() const;
+  QString version() const { return m_version; }
+  QString state() const { return m_state; }
+  double progress() const { return m_progress; }
+  // a link yt-dlp is for: a page on a video site ("known": the well-known sites; "any": every web page that is not a media
+  // file or a stream libVLC reads itself)
+  Q_INVOKABLE bool wants(const QString &url, const QString &mode) const;
+  Q_INVOKABLE void install();                     // → installDone(ok, error)
+  Q_INVOKABLE void update(bool force = false);    // (at most once a week unless forced)
+  Q_INVOKABLE bool remove();
+  // → resolved(url, { ok, url, audio, title, duration, live, userAgent, referrer, error }). maxHeight 0: no limit
+  Q_INVOKABLE void resolve(const QString &url, int maxHeight);
+  Q_INVOKABLE QString program() const;
+signals:
+  void changed();
+  void installDone(bool ok, const QString &error);
+  void resolved(const QString &url, const QVariantMap &result);
+private:
+  QString dir() const;
+  void readVersion();
+  void setState(const QString &s) { m_state = s; emit changed(); }
+  QNetworkAccessManager m_net;
+  QString m_version, m_state;
+  double m_progress = 0;
+  QPointer<QProcess> m_update;
+};

@@ -6,6 +6,26 @@ Column {
   id: page
   property var ctl: null
   width: parent ? parent.width : 600
+  Section {   // #156: links to video sites, through yt-dlp
+    title: "Video sites"
+    visible: YtDlp.supported
+    SettingRow { label: "Links to video sites"
+                 info: "A link to a page on YouTube, Vimeo, Twitch, SoundCloud and other sites plays through yt-dlp, a free program that finds the video behind the page. Any web page: also links to other sites (yt-dlp knows over a thousand)."
+                 Select { options: [["known", qsTr("Play them")], ["any", qsTr("Play them, and any web page")], ["off", qsTr("Off")]]
+                          value: Settings.values.webLinks || "known"; onPicked: v => Settings.set("webLinks", v) } }
+    SettingRow { label: "yt-dlp"
+                 info: "Downloaded once from yt-dlp's own page on GitHub (about 18 MB) and checked, the first time a link to a video site plays, or here. It updates itself once a week, because sites change often."
+      Row { spacing: 8
+        T { anchors.verticalCenter: parent.verticalCenter; px: 12; color: YtDlp.state && YtDlp.state !== "downloading" && YtDlp.state !== "updating" ? Theme.danger : Theme.muted
+            text: YtDlp.state === "downloading" ? qsTr("Downloading… %1%").arg(Math.round(YtDlp.progress * 100))
+                : YtDlp.state === "updating" ? qsTr("Updating…")
+                : YtDlp.state ? YtDlp.state
+                : YtDlp.installed ? (YtDlp.version ? qsTr("Version %1").arg(YtDlp.version) : qsTr("Installed")) : qsTr("Not downloaded") }
+        Button { visible: !YtDlp.installed && YtDlp.state !== "downloading"; text: qsTr("Download"); kind: "ghost"; onClicked: YtDlp.install() }
+        Button { visible: YtDlp.installed && !YtDlp.state; text: qsTr("Update now"); kind: "ghost"; onClicked: YtDlp.update(true) }
+        Button { visible: YtDlp.installed && !YtDlp.state; text: qsTr("Remove"); kind: "ghost"; onClicked: YtDlp.remove() }
+      } }
+  }
   Section {
     title: "Streams"
     last: true

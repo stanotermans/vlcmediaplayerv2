@@ -698,6 +698,73 @@ def convert_window(c):   # #150: vela --convert <file> (the Explorer's menu): on
         c.ok(it.get('name') == f and it.get('type') == kind and it.get('height') == h and abs((it.get('duration') or 0) - 10.5) < 2.5, f'{f}: what it is: {it}')
         c.ok(540 <= (v.get('w') or 0) <= 600 and 260 <= (v.get('h') or 0) < 900 and v.get('bytes') == os.path.getsize(os.path.join(MEDIA, f)), f'{f}: a small window of its own: {v.get("w")}x{v.get("h")}, {v.get("bytes")} bytes')
 
+FAKE_YTDLP = r"""
+import json, os, sys
+a = sys.argv[1:]
+open(os.environ['FAKE_YTDLP_ARGS'], 'a', encoding='utf-8').write(json.dumps(a) + '\n')
+url = a[-1]
+if '--version' in a: print('2099.01.01'); sys.exit(0)
+if 'bad' in url: sys.stderr.write('ERROR: [youtube] bad: Video unavailable\n'); sys.exit(1)
+web = os.environ['FAKE_YTDLP_WEB']
+h = {'User-Agent': 'VelaTestAgent/1.0', 'Referer': 'https://www.youtube.com/'}
+print(json.dumps({'title': 'A video from the web', 'duration': 12, 'is_live': False, 'http_headers': h,
+                  'requested_formats': [{'url': web + '/yt/v.mp4', 'vcodec': 'avc1', 'acodec': 'none', 'http_headers': h},
+                                        {'url': web + '/yt/a.m4a', 'vcodec': 'none', 'acodec': 'mp4a', 'http_headers': h}]}))
+"""
+
+@test
+def web_links(c):   # #156: a link to a video site plays through yt-dlp (here a stand-in): its picture and sound streams, title, headers; asked first when yt-dlp is missing
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = os.path.join(OUT, c.name); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    yt = os.path.join(A.media, 'web', 'yt'); os.makedirs(yt, exist_ok=True)
+    src = os.path.join(MEDIA, 'video.mp4')
+    subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-i', src, '-an', '-c:v', 'copy', '-movflags', '+faststart', os.path.join(yt, 'v.mp4')], check=True)
+    subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-i', src, '-vn', '-c:a', 'copy', '-movflags', '+faststart', os.path.join(yt, 'a.m4a')], check=True)
+    py = os.path.join(d, 'fake_ytdlp.py'); open(py, 'w', encoding='utf-8').write(FAKE_YTDLP)
+    if sys.platform == 'win32':
+        fake = os.path.join(d, 'yt-dlp.cmd'); open(fake, 'w').write(f'@"{sys.executable}" "{py}" %*\n')
+    else:
+        fake = os.path.join(d, 'yt-dlp'); open(fake, 'w').write(f'#!/bin/sh\nexec "{sys.executable}" "{py}" "$@"\n'); os.chmod(fake, 0o755)
+    argf = os.path.join(d, 'args.txt')
+    J = json.dumps
+    good, bad = 'https://www.youtube.com/watch?v=abc123', 'https://www.youtube.com/watch?v=bad'
+    c.vals, _ = run(c.name, ['wait:500',
+        'log:"w=" + [YtDlp.wants("' + good + '", "known"), YtDlp.wants("https://youtu.be/x", "known"), YtDlp.wants("https://example.com/a.mp4", "any"), YtDlp.wants("https://example.com/page", "known"), YtDlp.wants("https://example.com/page", "any"), YtDlp.wants("' + good + '", "off")].join(",")',
+        f'log:(addSources([{J(good)}]), "add")', 'wait:4000',
+        f'log:"p=" + player.playing + " " + (player.time > 500) + " " + (player.frameSize.width > 0)', f'log:"name=" + library.item({J(good)}).name',
+        f'log:"o=" + JSON.stringify(en.options({J(good)}).filter(o => /input-slave|http-user-agent|http-referrer/.test(o)))',
+        f'log:"len=" + player.length', 'log:"at=" + player.audioTracks().filter(t => t.id >= 0).length', f'log:"lib=" + library.item({J(good)}).src',
+        f'log:(addSources([{J(bad)}]), "bad")', 'wait:2500', 'log:"err=" + osdText.text'],
+        extra_env={'VLCR_YTDLP': fake, 'FAKE_YTDLP_ARGS': argf, 'FAKE_YTDLP_WEB': WEB})
+    c.ok(c.get('w') == 'true,true,false,false,true,false', f'which links: {c.get("w")}')
+    c.ok(c.get('p') == 'true true true', f'it plays: {c.get("p")}')
+    c.ok(c.get('name') == 'A video from the web' and c.get('lib') == good, f'the title, the page link kept: {c.get("name")!r} {c.get("lib")!r}')
+    o = json.loads(c.get('o') or '[]')
+    c.ok(any(x.startswith(':input-slave=' + WEB + '/yt/a.m4a') for x in o) and ':http-user-agent=VelaTestAgent/1.0' in o and ':http-referrer=https://www.youtube.com/' in o, f'sound, user agent, referrer: {o}')
+    c.ok(int(c.get('at') or 0) >= 1, f'its sound stream plays with it: {c.get("at")} audio track(s)')
+    c.ok('Video unavailable' in (c.get('err') or ''), f'an error from yt-dlp shows: {c.get("err")!r}')
+    calls = [json.loads(l) for l in open(argf, encoding='utf-8')] if os.path.exists(argf) else []
+    r = [x for x in calls if good in x]
+    c.ok(r and r[0][-2:] == ['--', good] and '-J' in r[0] and '--no-playlist' in r[0], f'yt-dlp asked safely: {r[:1]}')
+    # without yt-dlp: asked first, nothing downloaded on its own
+    v2, _ = run(c.name + '_ask', ['wait:500', 'log:"inst=" + YtDlp.installed', f'log:(addSources([{J(good)}]), "add")', 'wait:1500', 'log:"dlg=" + dialogs + " " + YtDlp.state'])
+    c.ok((v2.get('inst') or [''])[0] == 'false' and (v2.get('dlg') or [''])[0] == '1 ', f'asked first: {v2.get("inst")} {v2.get("dlg")}')
+
+@test
+def ten_bit(c):   # #164: 10-bit video (HDR) reaches the picture as 10-bit (P010), without libVLC turning each frame into 8 bits; black bars still found
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = os.path.join(OUT, c.name, 'media'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    r = subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x272:rate=30', '-t', '8', '-vf', 'pad=640:360:0:44:black',
+                        '-c:v', 'libx264', '-preset', 'ultrafast', '-profile:v', 'high10', '-pix_fmt', 'yuv420p10le',
+                        '-color_primaries', 'bt2020', '-color_trc', 'smpte2084', '-colorspace', 'bt2020nc', os.path.join(d, 'ten.mkv')], capture_output=True)
+    if r.returncode: return c.ok(True, f'this ffmpeg makes no 10-bit H.264: skipped ({r.stderr[-120:]!r})')
+    c.vals, _ = run(c.name, ['play:ten.mkv', 'wait:2500', 'log:"a=" + player.framesShown', 'wait:1500', 'log:"b=" + player.framesShown',
+                             'log:"tb=" + JSON.stringify(player.testBars())'], extra_env={'VLCR_FOLDER': d})
+    tb = json.loads(c.get('tb') or '{}')
+    c.ok(tb.get('fmt') == 26 and tb.get('planes') == 2, f'as P010: {tb.get("chroma")} → format {tb.get("fmt")}, {tb.get("planes")} planes')
+    c.ok(int(c.get('b') or 0) - int(c.get('a') or 0) >= 30, f'it plays: {c.get("a")} → {c.get("b")} frames')
+    c.ok(tb.get('valid') and 40 <= (tb.get('t') or 0) <= 48 and 264 <= (tb.get('h') or 0) <= 280, f'black bars in a 10-bit picture: top {tb.get("t")}, height {tb.get("h")}')
+
 @test
 def hw_decode(c):   # #159: hardware decoding asked for by name (Windows: D3D11VA, or DXVA2), Off: the processor; the graphics card preference
     win = sys.platform == 'win32'

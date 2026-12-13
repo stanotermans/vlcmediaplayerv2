@@ -1,4 +1,10 @@
 ## 3.2.39
+- 📺 **Links to YouTube and other video sites play** (#156, #163):
+  - open a link to YouTube, Vimeo, Twitch, SoundCloud, Dailymotion and many more (*Open network stream*, or paste it), and it plays, with its title;
+  - this works through yt-dlp, a free program. Vela downloads it once, after asking (about 18 MB, from yt-dlp's own GitHub page, checked against its checksums), and it updates itself once a week;
+  - Settings → Network → *Video sites*: play such links (the default), also any other web page, or off; download, update or remove yt-dlp;
+  - the quality follows *Maximum quality*, with H.264 first, which every graphics card decodes.
+- 🎬 **4K HDR plays smoothly** (#164): 10-bit video (nearly all HDR) now stays 10-bit all the way to the screen. Before, every frame was first turned into 8 bits on the processor, which for 4K at 60 frames a second dropped about one frame in five. Ordinary 8-bit video is unchanged.
 - 🎞️ **Compress or convert** (#150):
   - a small **target size** stays sharp: the picture keeps its resolution while the size allows it, otherwise at most 720p, and for very little room 15 frames a second with mono sound, instead of a much lower resolution. Text in a screen recording stays readable;
   - **Smaller** shows about how large each resolution makes the file (≈ 21 MB), from a short trial of the video;

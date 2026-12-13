@@ -59,13 +59,59 @@ QtObject {
     resumeOffer = mode === "ask" ? saved : 0;
     fit = true;
     player.keepSpu = dvdRe.test(i.src);              // a DVD's menus and subtitles stay libVLC's
-    player.open(mrl(i), resumeAt * 1000, ctl.en.options(i.src));
+    if (webLink(i)) openWeb(i, resumeAt);   // #156: a page on a video site, through yt-dlp
+    else player.open(mrl(i), resumeAt * 1000, ctl.en.options(i.src));
     ctl.sb.setup(i);
     if (resumeAt) osd(qsTr("Resuming from %1").arg(Lib.shortFmt(resumeAt)));
     if (Settings.values.rememberRecent) library.addRecent(i.src);
     ctl.showPlayer();
     if (i.type !== "audio" && !i.remote && Settings.values.seekPreview && i.duration) frames.storyboard(i.src, i.duration, i.width * i.height > 2560 * 1440);
     else frames.clear();
+  }
+  // ---------- #156: links to video sites (YouTube, Vimeo, Twitch, …) through yt-dlp ----------
+  // yt-dlp tells the streams behind the page (they expire after some hours: asked again each time); the library keeps the
+  // page's link. Settings → Network → "Links to video sites": known sites (default), any web page, or off.
+  function webLink(i) { return !!i && i.remote && YtDlp.wants(i.src, Settings.values.webLinks || "known"); }
+  property string webWaiting: ""          // the link yt-dlp is reading
+  property real webAt: 0
+  property var webNext: null              // what to do once yt-dlp is downloaded
+  function openWeb(i, at) {
+    if (!YtDlp.supported) return osd(qsTr("Links to video sites can't play on this device"));
+    player.stop();
+    if (!YtDlp.installed) return askYtDlp(() => { if (it && it.src === i.src) openWeb(i, at); });
+    webWaiting = i.src; webAt = at;
+    osd(qsTr("Getting the video…"));
+    YtDlp.resolve(i.src, Number(Settings.values.maxQuality) || 0);
+  }
+  // the first time: yt-dlp is a program of its own, downloaded only when the user agrees
+  function askYtDlp(then) {
+    if (YtDlp.state === "downloading") { webNext = then; return osd(qsTr("Downloading yt-dlp…")); }
+    ctl.dialog("dialogs/Ask.qml", { title: "Play links from video sites?", okLabel: "Download",
+               text: qsTr("Vela plays YouTube and other video sites with yt-dlp, a free program. It downloads it once (about 18 MB) from yt-dlp's own page on GitHub, checks it, and keeps it up to date.") },
+               v => { if (!v) return; webNext = then; osd(qsTr("Downloading yt-dlp…")); YtDlp.install(); });
+  }
+  property Connections ytdlp: Connections {
+    target: YtDlp
+    function onInstallDone(ok, error) {
+      const next = pb.webNext; pb.webNext = null;
+      if (!ok) return pb.osd(error);
+      if (next) next();
+    }
+    function onResolved(url, r) {
+      if (url !== pb.webWaiting) return;
+      pb.webWaiting = "";
+      if (!pb.it || pb.it.src !== url) return;   // (something else was opened meanwhile)
+      if (!r.ok) return pb.osd(qsTr("This link can't be played: %1").arg(r.error));
+      const o = [];
+      if (r.audio) o.push(":input-slave=" + r.audio);
+      if (r.userAgent) o.push(":http-user-agent=" + r.userAgent);
+      if (r.referrer) o.push(":http-referrer=" + r.referrer);
+      if (r.title) o.push(":meta-title=" + r.title);
+      const w = Object.assign({}, pb.ctl.en.webOpts); w[url] = o; pb.ctl.en.webOpts = w;
+      if (r.title && !pb.library.hasOwnName(url)) pb.library.rename(url, r.title);
+      pb.player.open(r.url, (r.live ? 0 : pb.webAt) * 1000, pb.ctl.en.options(url));
+      YtDlp.update(false);   // (once a week: sites change, an old yt-dlp stops working)
+    }
   }
   // #114: the waveform of the song that plays (not for streams; its length may arrive a little later)
   readonly property string waveWant: it && it.type === "audio" && !it.remote && Settings.values.waveform !== false && curDur() > 0 ? it.src : ""

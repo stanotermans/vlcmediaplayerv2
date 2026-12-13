@@ -58,6 +58,8 @@ QtObject {
   property var extra: ({})
   // #128: options that came with a source on the command line ("Open in VLC": :http-referrer=, :http-user-agent=, ...)
   property var srcOpts: ({})
+  // #156: what yt-dlp said a video site's link needs (its sound stream, user agent, referrer), by the page's link
+  property var webOpts: ({})
   function addSrcOpts(map) {
     const x = Object.assign({}, srcOpts)
     for (const src in map) { x[src] = map[src].opts || []; if (map[src].title) ctl.library.rename(src, map[src].title); }
@@ -109,6 +111,7 @@ QtObject {
     }
     for (const a of extraArgs()) o.push(":" + a.slice(2));   // #123
     for (const so of (srcOpts[src] || [])) o.push(so);   // #128
+    for (const wo of (webOpts[src] || [])) o.push(wo);   // #156
     const x = extra[src];
     if (x) o.push(":input-slave=" + (/^[a-z][a-z0-9+.-]*:\/\//i.test(x) ? x : "file:///" + x.replace(/\\/g, "/").replace(/^\/+/, "")));
     return o;

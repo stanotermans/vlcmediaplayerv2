@@ -28,6 +28,7 @@ qt_add_executable(vlcr
   src/livesubs.cpp src/livesubs.h
   src/converter.cpp src/converter.h
   src/extensions.cpp src/extensions.h
+  src/ytdlp.cpp src/ytdlp.h
 )
 set_source_files_properties(qml/Theme.qml qml/SettingsSearch.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(vlcr
