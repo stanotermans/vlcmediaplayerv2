@@ -1,4 +1,5 @@
 #include "vlcplayer.h"
+#include "vsync.h"
 #include "system.h"
 #include <QPointer>
 #include <QCoreApplication>
@@ -17,6 +18,9 @@
 #include <QMetaObject>
 #include <cstring>
 #include <atomic>
+#include <chrono>
+#include <thread>
+#include <QQuickWindow>
 #include <future>
 #include <thread>
 #include <QImage>
@@ -110,6 +114,7 @@ static void onLog(void *, int level, const void *, const char *fmt, va_list args
   writeLog(level, "libVLC: " + QString::fromUtf8(line));
 }
 static libvlc_instance_t *inst;
+static qint64 steadyNs() { return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }   // (#140)
 
 // VLC's audio filters, the stereo mode, recording and DVD mouse input are object variables (like VLC's own interface
 // sets them); libvlc has no calls for them, so they are set through libvlccore (the media player is a VLC object)
@@ -413,6 +418,8 @@ void VlcPlayer::open(const QString &src, qint64 startMs, const QStringList &opti
   for (const QString &o : opts) vlc.media_add_option(m, o.toUtf8().constData());
   auto *mp = vlc.mp_new_from_media(m); vlc.media_release(m);
   m_mp = mp; m_frames = 0; m_state = 0; m_last = QVideoFrame();
+  m_ideal = m_period = m_prevIdeal = 0; m_arrive = 0; m_target = 0; m_steady = 0;   // (#140: libVLC has stopped this file)
+  { std::lock_guard<std::mutex> g(m_lock); m_due.clear(); }
   m_spu = -1; m_spuDelay = 0; m_spuApplied = false; m_sar = 0;
   if (m_projection) { m_projection = 0; emit projectionChanged(); }
   if (!m_error.isEmpty()) { m_error.clear(); emit errorChanged(); }
@@ -732,7 +739,7 @@ static void frameStats(const QVideoFrame &in) {
   if (path.isEmpty()) return;
   static QElapsedTimer clock; if (!clock.isValid()) clock.start();
   QVideoFrame fr(in);
-  if (!fr.map(QVideoFrame::ReadOnly)) return;
+  if (fr.pixelFormat() != QVideoFrameFormat::Format_YUV420P || !fr.map(QVideoFrame::ReadOnly)) return;   // (8-bit, three planes only)
   const int w = fr.width(), h = fr.height();
   const uchar *Y = fr.bits(0), *U = fr.bits(1), *V = fr.bits(2);
   const int ys = fr.bytesPerLine(0), us = fr.bytesPerLine(1), vs = fr.bytesPerLine(2);
@@ -746,7 +753,35 @@ static void frameStats(const QVideoFrame &in) {
   QFile f(path); if (f.open(QIODevice::Append | QIODevice::Text)) f.write(QString("%1 %2\n").arg(clock.elapsed()).arg(n ? double(gray) / n : 0, 0, 'f', 4).toUtf8());
 }
 
+// testing (#140): VLCR_PACING=<file>: when libVLC gave each frame, when it was handed over and which frame each
+// finished window picture showed, to see how evenly frames land on the screen's refreshes. The window then makes a
+// picture at every refresh, unless VLCR_PACING_IDLE is set too (then: only when something changed, as normally).
+static std::atomic<int> g_paceSeq{0};
+static QElapsedTimer g_paceClock;
+static std::mutex g_paceLock;
+static QByteArray g_pace;
+static void paceNote(const char *what, int seq) {
+  std::lock_guard<std::mutex> g(g_paceLock);
+  g_pace += QByteArray(what) + ' ' + QByteArray::number(g_paceClock.nsecsElapsed() / 1000) + ' ' + QByteArray::number(seq) + '\n';
+}
+void pacingHook(QQuickWindow *w) {
+  const QString path = qEnvironmentVariable("VLCR_PACING");
+  if (path.isEmpty()) return;
+  g_paceClock.start();
+  VSync::setTrace([](qint64) { paceNote("vb", 0); });
+  auto seen = std::make_shared<std::atomic<int>>(0);
+  QObject::connect(w, &QQuickWindow::afterSynchronizing, w, [seen]() { seen->store(g_paceSeq.load()); }, Qt::DirectConnection);
+  QObject::connect(w, &QQuickWindow::frameSwapped, w, [seen]() { paceNote("swap", seen->load()); }, Qt::DirectConnection);
+  if (!qEnvironmentVariableIsSet("VLCR_PACING_IDLE"))
+    QObject::connect(w, &QQuickWindow::frameSwapped, w, [w]() { w->update(); }, Qt::QueuedConnection);
+  QObject::connect(qApp, &QCoreApplication::aboutToQuit, [path]() {
+    QFile f(path); std::lock_guard<std::mutex> g(g_paceLock);
+    if (f.open(QIODevice::WriteOnly)) f.write(g_pace);
+  });
+}
+
 void VlcPlayer::show(const QVideoFrame &fr) {
+  if (g_paceClock.isValid()) paceNote("show", ++g_paceSeq);
   System::mark("first frame");   // #142 (the first time only)
   m_last = fr;
   frameStats(fr);   // (testing)
@@ -921,19 +956,110 @@ void *VlcPlayer::onLock(void *opaque, void **planes) {
   return reinterpret_cast<void *>(intptr_t(s));
 }
 void VlcPlayer::onUnlock(void *, void *, void *const *) {}
+
+void VlcPlayer::setPaceWindow(QWindow *w) {
+  if (m_paceWin == w) return;
+  QObject::disconnect(m_paceConn); QObject::disconnect(m_swapConn); m_drawing = false;
+  m_paceWin = w; VSync::follow(w);
+  // (each picture the window makes takes the frames that are due)
+  if (auto *q = qobject_cast<QQuickWindow *>(w)) {
+    m_paceConn = connect(q, &QQuickWindow::afterAnimating, this, [this]() { deliver(true); });
+    m_swapConn = connect(q, &QQuickWindow::frameSwapped, this, [this]() { onSwap(); }, Qt::DirectConnection);
+  }
+  emit paceWindowChanged();
+}
+
+// #140: libVLC calls for each frame at its time, but up to a few ms off either way, and a window that draws only
+// when something changes puts a new frame out 0.3 to 7 ms after it gets it. A film's frames and the screen's
+// refreshes drift apart only slowly (24 fps on 144 Hz: 6 refreshes a frame), so a frame near the edge of a refresh
+// landed on one side now and on the other the next: 5 refreshes, then 7, which makes pans judder (VLC and mpv time
+// frames to the refreshes too). So, while frames come in and the screen's refreshes are known (VSync):
+// - the window draws a picture at every refresh (it starts right after one, and shows on the next);
+// - libVLC's calls are smoothed over many frames (a jump: a seek, a pause, another frame rate, starts again), and
+//   each frame belongs to a refresh 4.5 ms plus one to two refreshes after its smoothed time: it is here by then;
+// - each picture takes the frames whose refresh it is for (deliver), the newest of them shows.
+// Without the refreshes (not on Windows, or not known yet), or with the window hidden, frames show as they come.
+qint64 VlcPlayer::pace() {
+  VSync::touch();
+  if (qEnvironmentVariableIsSet("VLCR_NO_PACE")) return 0;   // (testing)
+  const qint64 now = steadyNs(), d = now - m_arrive; m_arrive = now;
+  const qint64 guess = m_ideal + m_period, err = now - guess;
+  if (!m_ideal || d <= 2'000'000 || d >= 250'000'000 || (m_steady > 8 && qAbs(err) > 12'000'000)) {
+    m_ideal = now; m_steady = 0; m_target = 0; if (d <= 2'000'000 || d >= 250'000'000) m_period = 0;
+    return 0;
+  }
+  if (++m_steady <= 24 || !m_period) {                     // (the first frames: the interval)
+    m_period = m_period ? m_period + (d - m_period) / qMin(m_steady, 8) : d;
+    m_ideal = now;
+    return 0;
+  }
+  m_ideal = guess + err / 32; m_period += err / 512;
+  qint64 last, vp;
+  if (!VSync::grid(&last, &vp)) { m_target = 0; return 0; }
+  // (the frame keeps the cadence: as many refreshes after the last frame as its time is after that one's, while it
+  // stays in the window. Only then a new one: otherwise a frame right at the edge of a refresh would go to one side
+  // now and to the other the next, as the smoothed time still moves a little)
+  const qint64 lo = vp + 4'000'000, hi = 2 * vp + 5'000'000;
+  if (m_target) {
+    const qint64 n = (m_ideal - m_prevIdeal + vp / 2) / vp, c = m_target + n * vp, lead = c - m_ideal;
+    if (n >= 1 && lead >= lo && lead <= hi) { m_prevIdeal = m_ideal; m_target = c; return c; }
+  }
+  const qint64 want = m_ideal + vp + 4'500'000;
+  m_prevIdeal = m_ideal;
+  m_target = last + (want > last ? (want - last + vp - 1) / vp : 0) * vp;
+  return m_target;
+}
+
+// (GUI thread) wanted: as a picture starts (the window's afterAnimating), or as a frame arrives
+void VlcPlayer::deliver(bool picture) {
+  auto *w = qobject_cast<QQuickWindow *>(m_paceWin.data());
+  if (w && w->handle()) VSync::follow(w);   // (once it exists: see VSync::follow)
+  qint64 last = 0, vp = 0;
+  const bool paced = w && w->isExposed() && VSync::grid(&last, &vp);
+  const qint64 now = steadyNs();
+  // (the picture made now shows on the next refresh. Frames are matched to it with half a refresh to spare: their
+  // refresh was worked out from an earlier measure of the refreshes)
+  const qint64 next = paced ? last + ((now + 300'000 - last) / vp + 1) * vp : 0;
+  std::shared_ptr<Picture> p; QVideoFrameFormat f; bool waiting = false;
+  {
+    std::lock_guard<std::mutex> g(m_lock);
+    int took = 0; const int had = int(m_due.size());
+    while (!m_due.empty() && (!paced || !m_due.front().target || (picture && m_due.front().target <= next + vp / 2))) { p = m_due.front().p; m_due.pop_front(); took++; }
+    waiting = !m_due.empty();
+    if (g_paceClock.isValid() && had) { char b[120]; snprintf(b, sizeof b, "deliver pic=%d had=%d took=%d paced=%d", int(picture), had, took, int(paced)); paceNote(b, 0); }
+    f = m_format;
+  }
+  if (p && m_mp && p->size == f.frameSize()) show(QVideoFrame(std::make_unique<PictureBuffer>(p, f)));
+  if (waiting && !m_drawing.load() && w) w->update();     // (start drawing at every refresh: see onSwap)
+}
+
+// (render thread) a picture is out: while frames come in and their refreshes are known, the next one right away.
+// Such a picture is made right after a refresh and shows on the next, so each frame lands on its own refresh. (A
+// window that draws only when asked puts a picture out 0.3 to 7 ms later, which at 144 Hz is up to a refresh. This
+// costs some processor time: at 144 Hz about 7 % of one core more while a video plays.)
+void VlcPlayer::onSwap() {
+  auto *w = qobject_cast<QQuickWindow *>(m_paceWin.data());
+  qint64 last, vp;
+  const bool on = w && steadyNs() - m_arrive < 300'000'000 && m_target && VSync::grid(&last, &vp);
+  m_drawing = on;
+  if (on) QMetaObject::invokeMethod(w, [w]() { w->update(); }, Qt::QueuedConnection);
+}
 void VlcPlayer::onDisplay(void *opaque, void *picture) {
   auto *self = static_cast<VlcPlayer *>(opaque);
   self->m_frames++;
+  if (g_paceClock.isValid()) paceNote("vlc", self->m_frames);
+  const qint64 target = self->pace();                 // #140
+  if (g_paceClock.isValid() && target) paceNote("tgt", int((target - steadyNs()) / 1000));
   {
     std::lock_guard<std::mutex> g(self->m_lock);
-    self->m_pending = self->m_slots[intptr_t(picture)];
-    if (self->m_posted) return;                // the interface has not taken the last one yet: it gets this one instead
+    self->m_due.push_back({ self->m_slots[intptr_t(picture)], target });
+    while (self->m_due.size() > 4) self->m_due.pop_front();   // (a busy interface: the oldest are left out)
+    if (self->m_posted) return;                // the interface has not looked yet: it sees this one too
     self->m_posted = true;
   }
   QMetaObject::invokeMethod(self, [self]() {
-    std::shared_ptr<Picture> p; QVideoFrameFormat f;
-    { std::lock_guard<std::mutex> g(self->m_lock); p = std::move(self->m_pending); self->m_pending.reset(); f = self->m_format; self->m_posted = false; }
-    if (p && self->m_mp && p->size == f.frameSize()) self->show(QVideoFrame(std::make_unique<PictureBuffer>(p, f)));
+    { std::lock_guard<std::mutex> g(self->m_lock); self->m_posted = false; }
+    self->deliver(false);
   }, Qt::QueuedConnection);
 }
 

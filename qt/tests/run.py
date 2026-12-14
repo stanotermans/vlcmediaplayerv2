@@ -751,6 +751,38 @@ def web_links(c):   # #156: a link to a video site plays through yt-dlp (here a 
     c.ok((v2.get('inst') or [''])[0] == 'false' and (v2.get('dlg') or [''])[0] == '1 ', f'asked first: {v2.get("inst")} {v2.get("dlg")}')
 
 @test
+def frame_pacing(c):   # #140: frames land on the screen's refreshes evenly (24 fps on 144 Hz: 6 refreshes each, not 5 then 7)
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    import bisect, collections, statistics
+    d = os.path.join(OUT, c.name, 'media'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    r = subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=24000/1001', '-t', '14',
+                        '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', os.path.join(d, 'pan.mp4')], capture_output=True)
+    if r.returncode: return c.ok(True, f'this ffmpeg makes no test clip: skipped ({r.stderr[-120:]!r})')
+    log = os.path.join(OUT, c.name, 'pacing.txt')
+    if os.path.exists(log): os.remove(log)
+    c.vals, _ = run(c.name, ['play:pan.mp4', 'wait:11000', 'log:"f=" + player.framesShown'], extra_env={'VLCR_FOLDER': d, 'VLCR_PACING': log, 'VLCR_PACING_IDLE': '1'})
+    L = [l.split() for l in open(log)] if os.path.exists(log) else []
+    vb = [int(l[1]) for l in L if l[0] == 'vb']
+    if len(vb) < 100: return c.ok(int(c.get('f') or 0) > 150, f'no screen refreshes known here (no DXGI output): frames as they come, {c.get("f")} shown')
+    shows = [int(l[1]) for l in L if l[0] == 'show']
+    t0 = shows[0] + 4_000_000
+    first = {}
+    for l in L:
+        if l[0] == 'swap' and int(l[1]) > t0: first.setdefault(int(l[2]), int(l[1]))
+    seqs = sorted(first)
+    # (the refresh a picture shows on: a present that waited for a refresh shows on that one, else on the next)
+    disp = [bisect.bisect_left(vb, first[q] - 600) for q in seqs]
+    gaps = [b - a for a, b in zip(disp, disp[1:])]
+    vp = statistics.median(b - a for a, b in zip(vb, vb[1:]))
+    want = 1001 / 24000 * 1e6 / vp
+    cnt = collections.Counter(gaps)
+    near = sum(n for g, n in cnt.items() if abs(g - want) < 1) / max(1, len(gaps))
+    c.ok(len(gaps) > 120 and near >= 0.95, f'{len(gaps)} frames on {1e6 / vp:.1f} Hz, {want:.2f} refreshes each: {dict(sorted(cnt.items()))}, {near:.0%} on the nearest')
+    if abs(want - round(want)) < 0.05:
+        even = cnt[round(want)] / max(1, len(gaps))
+        c.ok(even >= 0.9, f'{round(want)} refreshes each for {even:.0%} of the frames (before #140: about 75-88 % at 144 Hz)')
+
+@test
 def ten_bit(c):   # #164: 10-bit video (HDR) reaches the picture as 10-bit (P010), without libVLC turning each frame into 8 bits; black bars still found
     if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
     d = os.path.join(OUT, c.name, 'media'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)

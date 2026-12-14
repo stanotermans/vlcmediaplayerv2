@@ -36,6 +36,8 @@
 
 // Vela Player was called VLC Redesign up to 3.0.7: on the first start under the new name its data folder (settings,
 // library, playlists, positions, bookmarks) is copied over. Copied, not moved: an older version still finds its own.
+void pacingHook(QQuickWindow *w);   // (vlcplayer.cpp)
+#include "vsync.h"
 static void copyDir(const QString &from, const QString &to) {
   QDir().mkpath(to);
   for (const QFileInfo &f : QDir(from).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden)) {
@@ -209,6 +211,7 @@ int main(int argc, char *argv[]) {
   // #131: the first picture of the window, and the start written down a few seconds later (libVLC and the library come in between)
   if (!engine->rootObjects().isEmpty())
     if (auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().first())) {
+      pacingHook(w);   // (testing, #140)
       const bool withFiles = !paths.isEmpty();
       QObject::connect(w, &QQuickWindow::frameSwapped, &app, [withFiles]() {
         static bool once = false; if (once) return; once = true;
@@ -225,6 +228,7 @@ int main(int argc, char *argv[]) {
       }, Qt::QueuedConnection);
     }
   const int code = app.exec();
+  VSync::stop();   // (#140)
   delete engine;   // the library and the settings are saved here
   // a network stream that stalls can keep libVLC's stop busy: end now instead of unloading libVLC under it
   if (VlcPlayer::stopsPending()) { fflush(nullptr); _exit(code); }

@@ -1,3 +1,6 @@
+## 3.2.40
+- 🎞️ **Smooth camera pans** (#140): frames now land on the screen's refreshes evenly. A 24 fps film on a 144 Hz screen shows every frame for exactly 6 refreshes; before, about one frame in seven or eight stayed 5 or 7 refreshes, which made pans judder. Vela now follows the refreshes of the screen the video is on, works out from libVLC's timing which refresh each frame belongs to, and while a video plays the window draws at every refresh. Measured at 144 Hz: 96–97 % of the frames exactly even, before 72–89 %. On Windows; elsewhere frames still show as they come.
+
 ## 3.2.39
 - 📺 **Links to YouTube and other video sites play** (#156, #163):
   - open a link to YouTube, Vimeo, Twitch, SoundCloud, Dailymotion and many more (*Open network stream*, or paste it), and it plays, with its title;

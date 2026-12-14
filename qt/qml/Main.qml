@@ -595,6 +595,7 @@ C.ApplicationWindow {
     hdr: Settings.values.hdrToSdr !== false && pb.info && pb.info.hdr ? pb.info.hdr : ""   // #154 (Settings → Video)
     // the mini player and picture-in-picture get the same frames
     extraSink: win.pipOpen ? pip.video.videoSink : mini.visible ? mini.video.videoSink : null
+    paceWindow: win.pipOpen ? pip : win   // #140
   }
   property alias player: player
   // #150: Compress or convert (dialogs/Convert.qml); here so a job carries on when its dialog closes

@@ -9,17 +9,21 @@
 #include <QVariantList>
 #include <QVideoFrame>
 #include <QVideoSink>
+#include <QWindow>
 #include <QtQml/qqmlregistration.h>
 #include <atomic>
 #include <memory>
 #include <mutex>
 #include <vector>
+#include <deque>
 
 class VlcPlayer : public QObject {
   Q_OBJECT
   QML_ELEMENT
   Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink NOTIFY videoSinkChanged)
   Q_PROPERTY(QVideoSink *extraSink READ extraSink WRITE setExtraSink NOTIFY videoSinkChanged)
+  // #140: the window the picture is on (frames are timed to its screen's refreshes)
+  Q_PROPERTY(QWindow *paceWindow READ paceWindow WRITE setPaceWindow NOTIFY paceWindowChanged)
   // #154: the video is HDR ("pq", "hlg"; "" = not, or shown as it is): the frames say BT.2020 with that transfer, and
   // Qt's video output maps them to the screen's normal range instead of showing them flat and pale
   Q_PROPERTY(QString hdr READ hdr WRITE setHdr NOTIFY hdrChanged)
@@ -56,6 +60,8 @@ public:
   QVideoSink *videoSink() const { return m_sink; }
   void setVideoSink(QVideoSink *s) { if (m_sink != s) { m_sink = s; if (s && m_last.isValid()) s->setVideoFrame(m_last); emit videoSinkChanged(); } }
   QVideoSink *extraSink() const { return m_extra; }
+  QWindow *paceWindow() const { return m_paceWin; }
+  void setPaceWindow(QWindow *w);
   void setExtraSink(QVideoSink *s) { if (m_extra != s) { m_extra = s; if (s && m_last.isValid()) s->setVideoFrame(m_last); emit videoSinkChanged(); } }
   qint64 time() const { return m_time; }
   qint64 length() const { return m_length; }
@@ -135,6 +141,7 @@ public:
 signals:
   void autoCropChanged();
   void videoSinkChanged();
+  void paceWindowChanged();
   void timeChanged();
   void lengthChanged();
   void hdrChanged();
@@ -226,7 +233,20 @@ private:
   QVideoFrameFormat m_format;
   int m_stride[3] = {}, m_lines[3] = {};
   std::vector<std::shared_ptr<Picture>> m_pool;
-  std::shared_ptr<Picture> m_slots[SLOTS], m_pending;
+  std::shared_ptr<Picture> m_slots[SLOTS];
+  // #140 (libVLC's thread): its last call for a frame, the smoothed time of it and the frame interval
+  std::atomic<qint64> m_arrive{0};
+  qint64 m_ideal = 0, m_period = 0;
+  std::atomic<qint64> m_target{0}; qint64 m_prevIdeal = 0;   // the refresh the last frame went to, and that frame's smoothed time
+  int m_steady = 0;
+  qint64 pace();
+  void deliver(bool picture);
+  void onSwap();
+  std::atomic<bool> m_drawing{false};   // (#140) the window draws at every refresh
+  QPointer<QWindow> m_paceWin;
+  QMetaObject::Connection m_paceConn, m_swapConn;
+  struct Due { std::shared_ptr<Picture> p; qint64 target; };   // (target: the refresh it goes on; 0: at once)
+  std::deque<Due> m_due;                                        // (under m_lock) frames to show, newest last
   bool m_posted = false;
   int m_next = 0;
   void *m_mp = nullptr;
