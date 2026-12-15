@@ -1,0 +1,15 @@
+{
+  "id": "iptv-org",
+  "name": "Free TV channels (iptv-org)",
+  "version": "1.0.0",
+  "author": "Vela Player",
+  "description": "Over ten thousand publicly available TV channels from all over the world, by category and by country, in TV channels. It holds only links to the lists of the iptv-org project on GitHub, which keeps them up to date. Not every channel is always on the air or available in your country.",
+  "homepage": "https://github.com/iptv-org/iptv",
+  "minVela": "3.2.41",
+  "contributes": {
+    "channels": [
+      { "name": "iptv-org: by category", "url": "https://iptv-org.github.io/iptv/index.m3u" },
+      { "name": "iptv-org: by country", "url": "https://iptv-org.github.io/iptv/index.country.m3u" }
+    ]
+  }
+}

@@ -161,6 +161,7 @@
   "subEncoding": "auto",
   "hwDecode": "auto",
   "extStations": {},
+  "tvLogos": true,
   "lrcAuto": true,
   "lyricsView": true,
   "lyricsSize": 100,

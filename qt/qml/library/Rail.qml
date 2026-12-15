@@ -10,7 +10,7 @@ Rectangle {
   readonly property bool expanded: !horizontal && !!Settings.values.navExpanded
   // a phone: five tabs (Recent is on Home, Add item in the ⋮ menu)
   readonly property var views: horizontal ? model.filter(v => ["home", "videos", "music", "network", "playlists"].indexOf(v[0]) >= 0) : model
-  readonly property var model: [["home", "Home"], ["videos", "Videos"], ["music", "Music"], ["network", "Network"], ["playlists", "Playlists"], ["recent", "Recent"], ["add", "Add item"]]
+  readonly property var model: [["home", "Home"], ["videos", "Videos"], ["music", "Music"], ["network", "Network"], ["tv", "TV channels"], ["playlists", "Playlists"], ["recent", "Recent"], ["add", "Add item"]]
   width: horizontal ? 0 : expanded ? 200 : 52
   property int bottomInset: 0              // (a phone: the system's navigation bar under it)
   height: horizontal ? 64 + bottomInset : 0

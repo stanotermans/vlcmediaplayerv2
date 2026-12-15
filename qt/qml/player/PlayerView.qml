@@ -335,5 +335,5 @@ Rectangle {
       T { text: Math.max(2, root.ctl.pb.speed) + "×"; color: "#ffffff"; px: 15; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
       Icon { width: 18; height: 18; name: "fast"; filled: true; color: "#ffffff"; anchors.verticalCenter: parent.verticalCenter } }
   }
-  T { anchors.centerIn: parent; anchors.verticalCenterOffset: 60; visible: root.ctl.player.error !== "" && !!root.it; text: root.ctl.player.error; color: "#ffffff" }
+  T { anchors.centerIn: parent; anchors.verticalCenterOffset: 60; visible: root.ctl.player.error !== "" && !!root.it; text: root.it && root.it.channel ? qsTr("This channel can't be played now") : root.ctl.player.error; color: "#ffffff" }
 }

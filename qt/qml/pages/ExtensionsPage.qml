@@ -12,7 +12,7 @@ Column {
   property string message: ""
   property bool failed: false
   function say(text, bad) { message = text; failed = !!bad; }
-  function typeLabel(t) { return ({ themes: qsTr("Themes"), soundfonts: qsTr("SoundFonts"), fonts: qsTr("Fonts"), stations: qsTr("Stations") })[t] || t; }
+  function typeLabel(t) { return ({ themes: qsTr("Themes"), soundfonts: qsTr("SoundFonts"), fonts: qsTr("Fonts"), stations: qsTr("Stations"), channels: qsTr("Channel lists") })[t] || t; }
   function installed(id) { return Extensions.installed.find(e => e.id === id); }
   function installPath(file) {
     const r = Extensions.installFile(file);

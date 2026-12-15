@@ -867,6 +867,54 @@ def extensions(c):   # #163: Vela's own extensions: install (a file, the catalog
     c.ok(c.get('rm') == 'true' and c.get('st2') == '0' and 'somafm' not in (c.get('left') or ''), f'removed, and its stations too: {c.get("st2")} left {c.get("left")}')
 
 @test
+def tv_channels(c):   # #165: channel lists: read (names, groups, user agent), search, groups, favourites, play, refresh, a list of an extension, bad ones refused
+    J = json.dumps
+    os.makedirs(os.path.join(A.media, 'web', 'tv'), exist_ok=True)
+    lst = os.path.join(A.media, 'web', 'tv', 'list.m3u')
+    m3 = os.path.join(A.media, 'web', 'hls'); hls = WEB + '/hls/' + next(f for f in sorted(os.listdir(m3)) if f.endswith('.m3u8'))
+    guarded = WEB + '/guarded/hls/' + hls.rsplit('/', 1)[1]
+    rows = ['#EXTM3U x-tvg-url="http://x/y.xml"',
+            '#EXTINF:-1 tvg-id="One.nl" tvg-logo="" group-title="News;Public",One, the first', '#EXTVLCOPT:http-referrer=https://example.test/page', '#EXTVLCOPT:http-user-agent=TestBrowser/1.0', '#EXTVLCOPT:sout=#file{dst=C:/evil.ts}', guarded,
+            '#EXTINF:-1 tvg-id="Two.be" group-title="Movies, and series",Two Ünï', hls + '?two',
+            '#EXTINF:-1,Local file', 'file:///C:/Windows/win.ini', '#EXTINF:-1,Relative', 'some/file.ts',
+            '#EXTINF:-1 group-title="News",Dead', WEB + '/tv/none.m3u8']
+    many = [x for i in range(12000) for x in (f'#EXTINF:-1 group-title="Bulk",Channel {i:05d}', f'http://127.0.0.1:9/ch/{i}')]
+    open(lst, 'w', encoding='utf-8').write('\n'.join(rows + many) + '\n')
+    open(os.path.join(A.media, 'web', 'tv', 'page.html'), 'w').write('<!DOCTYPE html><html></html>')
+    ext = os.path.join(OUT, c.name, 'ext'); os.makedirs(ext, exist_ok=True)
+    json.dump({'id': 'tvtest', 'name': 'TV', 'contributes': {'channels': [{'name': 'From ext', 'url': WEB + '/tv/list.m3u?ext'}]}}, open(os.path.join(ext, 'extension.json'), 'w'))
+    e = J(os.path.join(ext, 'extension.json').replace(os.sep, '/'))
+    url = WEB + '/tv/list.m3u'
+    c.vals, prof = run(c.name, ['nowait', 'log:"lib0=" + library.items.length', 'view:tv', 'wait:800', 'log:"none=" + channels.item.none',
+        'log:(Channels.added.connect((id, ok, err) => System.testLog("added=" + ok + " " + err)), "c")',
+        f'log:(Channels.add({J(WEB + "/tv/page.html")}, ""), "a")', 'wait:900', f'log:(Channels.add({J(hls)}, ""), "a")', 'wait:900', f'log:(Channels.add({J(WEB + "/tv/nope.m3u")}, ""), "a")', 'wait:900', 'log:"bad=" + Channels.lists.length + " [" + Channels.add("C:/not/there.m3u", "") + "]"',
+        f'log:(Channels.add({J(url)}, "Mine"), "a")', 'wait:1500', 'log:"total=" + Channels.total', 'log:"groups=" + Channels.groups.map(g => g.name + ":" + g.count).join("|")', 'log:"names=" + [0, 1, 2].map(i => Channels.item(i).name).join("|")',
+        'log:"opts=" + JSON.stringify(Channels.item(0).opts)', 'log:"lib1=" + library.items.length',
+        'log:(Channels.group = "News", "g=" + Channels.count)', 'log:(Channels.group = "", Channels.query = "channel 0119", "q=" + Channels.count)', 'log:(Channels.query = "ünï", "q2=" + Channels.count)',
+        'log:(Channels.toggleFavourite(Channels.item(0)), "fav=" + Channels.favourites)', 'log:(Channels.query = "", "x")',
+        'log:(channels.item.play(0), "play")', 'wait:4000', 'log:"playing=" + player.playing + " " + player.videoSize.width + " " + (current || {}).name', 'log:"queue=" + pb.queue().length', 'log:(pb.step(1), "n")', 'wait:3000', 'log:"next=" + (current || {}).name + " " + player.playing',
+        'log:(pb.step(1), "n")', 'wait:4000', 'log:"dead=" + (current || {}).name + " " + player.playing', 'log:"recent=" + library.recent.length', 'log:(pb.stop(), "s")', 'wait:500', 'log:"back=" + nav.view + " " + inPlayer',
+        f'log:"ext=" + Extensions.installFile({e}).ok', 'wait:600', 'log:"lists=" + Channels.lists.map(l => l.name + "/" + l.ext).join("|")', 'log:(Extensions.remove("tvtest"), "rm")', 'wait:400', 'log:"lists2=" + Channels.lists.map(l => l.name).join("|")',
+        'log:(Channels.list = "fav", "favs=" + Channels.count + " " + Channels.item(0).name)',
+        'set:webLinks="any"', 'log:"web=" + [{ src: "http://tv.test/live/1", remote: true, channel: true }, { src: "http://tv.test/live/1", remote: true }, { src: "https://www.youtube.com/watch?v=x", remote: true, channel: true }].map(i => pb.webLink(i)).join(" ")'])
+    if c.get('web') != 'false false false': c.eq('web', 'false true true')   # (a provider's channel never goes through yt-dlp; all false: no yt-dlp on this system)
+    c.eq('none', 'true'); ad = c.vals.get('added') or []
+    c.ok(len(ad) == 4 and [a.split(' ')[0] for a in ad] == ['false', 'false', 'false', 'true'] and 'web page' in ad[0] and 'single stream' in ad[1] and '404' in ad[2], f'a web page, a stream and a missing list are refused, the list is added: {ad}')
+    c.eq('bad', '0 []'); c.eq('total', 12003); c.eq('groups', 'Bulk:12000|Movies, and series:1|News:2|Public:1'); c.eq('names', 'One, the first|Two Ünï|Dead')
+    c.eq('opts', '[":http-user-agent=TestBrowser/1.0",":http-referrer=https://example.test/page"]')
+    c.ok(c.get('lib0') == c.get('lib1'), f'the library keeps its items: {c.get("lib0")} → {c.get("lib1")}')
+    c.eq('g', 2); c.eq('q', 12); c.eq('q2', 1); c.eq('fav', 1)
+    c.ok(re.match(r'true [1-9]\d* One, the first', c.get('playing') or ''), f'plays with the user agent and referrer of the list: {c.get("playing")}'); c.eq('queue', 500)
+    c.eq('next', 'Two Ünï true'); c.eq('dead', 'Dead false'); c.eq('recent', 0); c.eq('back', 'tv false')
+    c.eq('ext', 'true'); c.eq('lists', 'Mine/|From ext/tvtest'); c.eq('lists2', 'Mine'); c.eq('favs', '1 Two Ünï')
+    # the next start: the list comes from its copy, the favourite follows a new address
+    moved = [r.replace('?two', '?moved') for r in rows]; open(lst, 'w', encoding='utf-8').write('\n'.join(moved) + '\n')
+    v, _ = run(c.name, ['nowait', 'view:tv', 'wait:700', 'log:"list=" + Channels.list + " " + Channels.count', 'log:(Channels.list = Channels.lists[0].id, "copy=" + Channels.total)', 'log:(Channels.refresh(Channels.list), "r")', 'wait:1200', 'log:"after=" + Channels.total',
+                        'log:(Channels.list = "fav", "moved=" + Channels.item(0).src)', 'log:(Channels.remove(Channels.lists[0].id), "left=" + Channels.lists.length + " " + Channels.favourites)'], profile=prof)
+    c.vals = v
+    c.eq('list', 'fav 1'); c.eq('copy', 12003); c.eq('after', 3); c.has('moved', '?moved'); c.eq('left', '0 1')
+
+@test
 def seek_wheel(c):   # #157: the mouse wheel over the seek bar seeks by the skip interval (up: forward)
     pt = 'controls.seekBar.mapToItem(null, controls.seekBar.width / 2, controls.seekBar.height / 2)'   # (no ; in a step: steps are split at ;)
     c.vals, _ = run(c.name, ['set:jump=5'] + PLAY('video.mp4', 1500) + ['pause', 'seek:1', 'wait:700', 'log:"t0=" + player.time',

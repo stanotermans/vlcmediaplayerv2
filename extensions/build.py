@@ -18,7 +18,7 @@ for name in sorted(os.listdir(os.path.join(HERE, 'src'))):
                 info.compress_type = zipfile.ZIP_DEFLATED
                 z.writestr(info, open(full, 'rb').read())
     data = open(path, 'rb').read()
-    types = [k for k in ('themes', 'soundfonts', 'fonts', 'stations') if m.get('contributes', {}).get(k)]
+    types = [k for k in ('themes', 'soundfonts', 'fonts', 'stations', 'channels') if m.get('contributes', {}).get(k)]
     out.append({k: m[k] for k in ('id', 'name', 'version', 'author', 'description', 'homepage') if k in m} |
                {'types': types, 'download': RAW + file, 'sha256': hashlib.sha256(data).hexdigest(), 'size': len(data)})
     print(file, len(data))

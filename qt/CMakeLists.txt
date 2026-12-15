@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(velaplayer VERSION 3.2.40 LANGUAGES C CXX)
+project(velaplayer VERSION 3.2.41 LANGUAGES C CXX)
 if(APPLE)
   enable_language(OBJC OBJCXX)   # (here: whisper.cpp's Metal code needs them, and languages must be enabled at the top)
 endif()
@@ -29,6 +29,7 @@ qt_add_executable(vlcr
   src/converter.cpp src/converter.h
   src/extensions.cpp src/extensions.h
   src/ytdlp.cpp src/ytdlp.h src/vsync.cpp src/vsync.h
+  src/channels.cpp src/channels.h
 )
 set_source_files_properties(qml/Theme.qml qml/SettingsSearch.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(vlcr
@@ -36,11 +37,11 @@ qt_add_qml_module(vlcr
   VERSION 1.0
   QML_FILES
     qml/Main.qml qml/ConvertApp.qml qml/ConvertWindow.qml qml/Theme.qml qml/SettingsSearch.qml qml/Icons.js qml/Lib.js
-    qml/library/Rail.qml qml/library/SidePanel.qml qml/library/Browser.qml qml/library/Card.qml qml/library/ListRow.qml
+    qml/library/Rail.qml qml/library/SidePanel.qml qml/library/Browser.qml qml/library/Card.qml qml/library/ListRow.qml qml/library/ChannelsView.qml
     qml/player/Playback.qml qml/player/PlayerView.qml qml/player/ControlBar.qml qml/player/SeekBar.qml
     qml/player/MiniPlayer.qml qml/player/PhoneMiniBar.qml qml/player/PhoneControls.qml qml/player/PipWindow.qml qml/player/PixelCat.qml
     qml/player/Subtitles.qml qml/player/SubtitleView.qml qml/player/LyricsView.qml qml/player/ReadAloud.qml
-    qml/dialogs/Ask.qml qml/dialogs/NewPlaylist.qml qml/dialogs/Convert.qml qml/dialogs/Network.qml qml/dialogs/MediaInfo.qml qml/dialogs/Bookmarks.qml qml/dialogs/SearchSubs.qml
+    qml/dialogs/Ask.qml qml/dialogs/NewPlaylist.qml qml/dialogs/Convert.qml qml/dialogs/Network.qml qml/dialogs/AddChannels.qml qml/dialogs/MediaInfo.qml qml/dialogs/Bookmarks.qml qml/dialogs/SearchSubs.qml
     qml/controls/T.qml qml/controls/Icon.qml qml/controls/IconButton.qml qml/controls/Button.qml
     qml/controls/Toggle.qml qml/controls/Segmented.qml qml/controls/Swatches.qml qml/controls/Slider.qml
     qml/controls/TextField.qml qml/controls/Select.qml qml/controls/ColorField.qml

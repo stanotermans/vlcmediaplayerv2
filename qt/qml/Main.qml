@@ -31,7 +31,7 @@ C.ApplicationWindow {
   // ---------- navigation (app.js state / navigate / goBack / goFwd) ----------
   QtObject {
     id: nav
-    property string view: ["home", "videos", "music", "network", "playlists", "recent"].indexOf(Settings.values.startView) >= 0 ? Settings.values.startView : "videos"
+    property string view: ["home", "videos", "music", "network", "tv", "playlists", "recent"].indexOf(Settings.values.startView) >= 0 ? Settings.values.startView : "videos"
     property var dir: ({})               // view → the folder shown in Videos / Music
     property string query: ""
     property string sort: "name"
@@ -99,7 +99,7 @@ C.ApplicationWindow {
     pg.cards.forEach(c => { if (c.kind === "folder") l = l.concat(library.items.filter(i => Lib.under(i.src, c.path) && i.type === Lib.typeOf(nav.view))); });
     return l;
   }
-  readonly property bool canShuffle: !(nav.view === "playlists" && nav.pl === null && !nav.query) && nav.view !== "network"
+  readonly property bool canShuffle: !(nav.view === "playlists" && nav.pl === null && !nav.query) && nav.view !== "network" && nav.view !== "tv"
 
   // ---------- clicks ----------
   function entryClicked(e, mods) {
@@ -1047,7 +1047,7 @@ C.ApplicationWindow {
     SidePanel {
       id: side
       ctl: win
-      width: body.bare || (win.sideHidden && !(win.sideOverride && win.inPlayer)) || win.compact || Settings.values.navExpanded ? 0 : 250
+      width: body.bare || (win.sideHidden && !(win.sideOverride && win.inPlayer)) || win.compact || Settings.values.navExpanded || (nav.view === "tv" && !win.inPlayer && nav.sideMode !== "queue") ? 0 : 250   // (#165: the TV channels have their own column)
       Behavior on width { NumberAnimation { duration: 200 } }
       visible: width > 0
       anchors { left: rail.visible ? rail.right : parent.left; top: parent.top; bottom: parent.bottom }
@@ -1067,7 +1067,16 @@ C.ApplicationWindow {
                 bottomMargin: phoneMini.visible ? 8 : 0 }
       color: Theme.panel
 
-      Browser { id: browser; ctl: win; anchors.fill: parent; visible: !win.inPlayer }
+      Browser { id: browser; ctl: win; anchors.fill: parent; visible: !win.inPlayer && nav.view !== "tv" }
+      Loader {   // #165: made when it is first opened (reading a big channel list takes a moment)
+        id: channels
+        anchors.fill: parent; visible: !win.inPlayer && nav.view === "tv"
+        property bool wanted: false
+        onVisibleChanged: if (visible) wanted = true
+        Component.onCompleted: if (visible) wanted = true
+        active: wanted
+        sourceComponent: ChannelsView { ctl: win }
+      }
       PlayerView { id: playerView; ctl: win; anchors.fill: parent; visible: win.inPlayer
                    anchors.rightMargin: queuePanel.open && !win.fsMode && Settings.values.queueBeside ? queuePanel.width + 24 : 0 }   // (#110: the queue lies over the video as in the design, or stands next to it)
       PhoneControls { id: phoneControls; ctl: win; anchors.fill: parent; visible: win.phone && win.inPlayer; z: 3 }
@@ -1137,6 +1146,7 @@ C.ApplicationWindow {
       { label: qsTr("Previous"), icon: "prev", accent: true, kbd: "P", action: () => pb.prev(), disabled: !it },
       { label: qsTr("Next"), icon: "next", accent: true, kbd: "N", action: () => pb.step(1), disabled: !it },
       { label: player.recording ? qsTr("Stop recording") : qsTr("Record"), icon: "record", accent: true, kbd: "R", action: () => en.toggleRecord(), disabled: !it },
+      it && it.channel ? { label: Channels.isFavourite(it.src) ? qsTr("Remove from favorites") : qsTr("Add to favorites"), icon: "star", action: () => Channels.toggleFavourite(it) } : null,
       { label: hideUi ? qsTr("Show interface") : qsTr("Hide interface"), icon: "hide", kbd: "Ctrl + \\", action: toggleHideUi },
       { sep: true },
       { label: qsTr("Playback"), icon: "playback", sub: () => [{ header: qsTr("Speed") }].concat(

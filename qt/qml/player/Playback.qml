@@ -59,11 +59,12 @@ QtObject {
     resumeOffer = mode === "ask" ? saved : 0;
     fit = true;
     player.keepSpu = dvdRe.test(i.src);              // a DVD's menus and subtitles stay libVLC's
+    if (i.channel) { const w = Object.assign({}, ctl.en.webOpts); w[i.src] = i.opts || []; ctl.en.webOpts = w; }   // #165: the user agent and referrer its list gives
     if (webLink(i)) openWeb(i, resumeAt);   // #156: a page on a video site, through yt-dlp
     else player.open(mrl(i), resumeAt * 1000, ctl.en.options(i.src));
     ctl.sb.setup(i);
     if (resumeAt) osd(qsTr("Resuming from %1").arg(Lib.shortFmt(resumeAt)));
-    if (Settings.values.rememberRecent) library.addRecent(i.src);
+    if (Settings.values.rememberRecent && !i.channel) library.addRecent(i.src);
     ctl.showPlayer();
     if (i.type !== "audio" && !i.remote && Settings.values.seekPreview && i.duration) frames.storyboard(i.src, i.duration, i.width * i.height > 2560 * 1440);
     else frames.clear();
@@ -71,7 +72,8 @@ QtObject {
   // ---------- #156: links to video sites (YouTube, Vimeo, Twitch, …) through yt-dlp ----------
   // yt-dlp tells the streams behind the page (they expire after some hours: asked again each time); the library keeps the
   // page's link. Settings → Network → "Links to video sites": known sites (default), any web page, or off.
-  function webLink(i) { return !!i && i.remote && YtDlp.wants(i.src, Settings.values.webLinks || "known"); }
+  // (#165: a TV channel is a stream already, also with "any web page" on and no .m3u8 in its address: only the known sites)
+  function webLink(i) { const m = Settings.values.webLinks || "known"; return !!i && i.remote && YtDlp.wants(i.src, i.channel && m === "any" ? "known" : m); }
   property string webWaiting: ""          // the link yt-dlp is reading
   property real webAt: 0
   property var webNext: null              // what to do once yt-dlp is downloaded
@@ -174,7 +176,7 @@ QtObject {
 
   // ---------- positions and watched marks ----------
   function savePos() {
-    if (!it) return;
+    if (!it || it.channel) return;                   // (#165: live TV has no place to keep)
     const d = curDur(), t = curTime(); if (!d) return;
     if (resumeOffer) return;                         // #79: the offered place stays saved until it is taken or turned down
     if (t > d * 0.95) library.setWatched([it.src], true);
@@ -185,12 +187,13 @@ QtObject {
     target: pb.player
     function onEnded() {
       if (!pb.it) return;
+      if (pb.it.channel) return pb.osd(qsTr("%1 has stopped broadcasting").arg(pb.it.name));   // #165: never on to the next channel by itself
       pb.library.setPosition(pb.it.src, 0); pb.library.setWatched([pb.it.src], true);
       if (pb.ab.b !== null) { pb.seekTo(pb.ab.a); pb.player.play(); return; }   // B at the very end
       if (Settings.values.repeat === "one") { pb.seekTo(0); pb.player.play(); }
       else if (Settings.values.autoNext || Settings.values.repeat === "all") pb.step(1, true);
     }
-    function onFailed() { pb.osd(qsTr("Cannot play this file")); }
+    function onFailed() { pb.osd(pb.it && pb.it.channel ? qsTr("%1 can't be played now. It may be off the air, or not available in your country.").arg(pb.it.name) : qsTr("Cannot play this file")); }
     function onStateChanged() { if (!pb.player.playing && pb.player.active) pb.savePos(); }
     function onVideoSizeChanged() { if (pb.fit && pb.player.videoSize.width > 0) { pb.fit = false; pb.ctl.fitWindow(pb.player.videoSize); } }
   }

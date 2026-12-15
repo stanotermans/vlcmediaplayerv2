@@ -125,6 +125,15 @@ QVariantMap Extensions::check(const QVariantMap &in, const QString &dir) const {
     stations << QVariantMap{ { "name", s["name"].toString() }, { "url", u.toString() }, { "group", s["group"].toString() } };
   }
   if (!stations.isEmpty()) { out["stations"] = stations; types << "stations"; }
+  QVariantList channels;   // #165: links to channel lists (.m3u); the channels themselves are not in the extension
+  for (const QVariant &v : c["channels"].toList()) {
+    const QVariantMap s = v.toMap();
+    const QUrl u(s["url"].toString());
+    if (!u.isValid() || u.host().isEmpty() || !QStringList{ "http", "https" }.contains(u.scheme().toLower()) || s["name"].toString().isEmpty())
+      return fail(tr("A channel list needs a name and an http(s) address"));
+    channels << QVariantMap{ { "name", s["name"].toString() }, { "url", u.toString() } };
+  }
+  if (!channels.isEmpty()) { out["channels"] = channels; types << "channels"; }
   if (types.isEmpty()) return fail(tr("The extension adds nothing Vela knows"));
   m["contributes"] = out; m["types"] = types; m["dir"] = QDir::toNativeSeparators(dir);
   return m;

@@ -25,7 +25,7 @@ function shortFmt(s) {
   s = Math.floor(s); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
 }
-var TITLES = { home: 'Home', videos: 'Videos', music: 'Music', network: 'Network', playlists: 'Playlists', recent: 'Recent' };
+var TITLES = { home: 'Home', videos: 'Videos', music: 'Music', network: 'Network', tv: 'TV channels', playlists: 'Playlists', recent: 'Recent' };
 function typeOf(view) { return view === 'music' ? 'audio' : 'video'; }
 
 // Array.sort in QML's JavaScript is not stable (v2.x's Chromium is): equal entries keep their order this way
@@ -130,6 +130,7 @@ function visibleItems(c, b) {
   }
   if (v === 'videos' || v === 'music') return (b || browse(c)).files;
   var map = bySrcMap(all);
+  if (v === 'tv') return [];   // (#165: ChannelsView.qml)
   if (v === 'recent') return c.recent.map(function (s) { return map[s]; }).filter(Boolean);
   if (v === 'playlists') return c.pl === null ? [] : playlistSrcs(c).map(function (s) { return map[s]; }).filter(Boolean);
   if (v === 'network') return sortItems(all.filter(function (i) { return i.remote; }), c.sort, c.sortDesc);

@@ -1,5 +1,5 @@
 // #163: Vela's own extensions. An extension is a .velaext file (a zip) with an extension.json that describes what it adds:
-// colour themes, SoundFonts for MIDI, fonts for subtitles and radio or TV stations. It holds no code: only that data and
+// colour themes, SoundFonts for MIDI, fonts for subtitles, radio or TV stations and links to channel lists. It holds no code: only that data and
 // its files, checked when installed (paths, file types, sizes), so installing one can't run anything.
 // Installed in <data>/extensions/<id>; Settings → Extensions lists them, switches them on and off, updates and removes
 // them, and offers the catalog (extensions/index.json in the repository) and installing from a file.
@@ -18,6 +18,7 @@ class Extensions : public QObject {
   Q_PROPERTY(QVariantList soundfonts READ soundfonts NOTIFY changed) // [{ name, file }]
   Q_PROPERTY(QVariantList fonts READ fonts NOTIFY changed)           // [{ name, file }]
   Q_PROPERTY(QVariantList stations READ stations NOTIFY changed)     // [{ name, url, group, ext }]
+  Q_PROPERTY(QVariantList channels READ channels NOTIFY changed)     // #165: channel lists: [{ name, url, ext }]
   Q_PROPERTY(QVariantList catalog READ catalog NOTIFY catalogChanged)   // [{ id, name, version, author, description, types, download, sha256, size, homepage }]
   Q_PROPERTY(QString catalogState READ catalogState NOTIFY catalogChanged)   // "", "loading", "ok", or the error
   Q_PROPERTY(QString downloading READ downloading NOTIFY catalogChanged)     // the id being downloaded
@@ -28,6 +29,7 @@ public:
   QVariantList soundfonts() const { return collect("soundfonts"); }
   QVariantList fonts() const { return collect("fonts"); }
   QVariantList stations() const;
+  QVariantList channels() const { return collect("channels"); }
   QVariantList catalog() const { return m_catalog; }
   QString catalogState() const { return m_catalogState; }
   QString downloading() const { return m_downloading; }

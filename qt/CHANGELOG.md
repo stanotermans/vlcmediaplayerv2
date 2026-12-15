@@ -1,3 +1,11 @@
+## 3.2.41
+- 📺 **TV channels** (#165): a new page for channel lists (.m3u, "IPTV"):
+  - add the list of your provider with its link or as a file. Vela loads a link again once a day, and keeps the last copy for when it can't be reached;
+  - the channels show with their logo, by group, with a search and **favorites** (the star). Next and Previous go to the next channel;
+  - the new extension **Free TV channels (iptv-org)** (*Settings → Extensions*) adds over ten thousand publicly available channels, by category and by country. Vela holds no channels itself: the extension only links to the lists of the iptv-org project;
+  - the channels stay out of the library, so a list of thousands doesn't slow it down. Logos come from the channels' own sites and can be switched off (⋮ → *Show logos*);
+  - anyone can make an extension with links to channel lists.
+
 ## 3.2.40
 - 🎞️ **Smooth camera pans** (#140): frames now land on the screen's refreshes evenly. A 24 fps film on a 144 Hz screen shows every frame for exactly 6 refreshes; before, about one frame in seven or eight stayed 5 or 7 refreshes, which made pans judder. Vela now follows the refreshes of the screen the video is on, works out from libVLC's timing which refresh each frame belongs to, and while a video plays the window draws at every refresh. Measured at 144 Hz: 96–97 % of the frames exactly even, before 72–89 %. On Windows; elsewhere frames still show as they come.
 

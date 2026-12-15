@@ -57,6 +57,7 @@ var paths = {
  "mute": "<path d=\"M4 9h4l5-4v14l-5-4H4z\"/><path d=\"M16 9l5 6M21 9l-5 6\"/>",
  "volume": "<path d=\"M4 9h4l5-4v14l-5-4H4z\"/><path d=\"M16 9a4 4 0 0 1 0 6\"/>",
  "rotate": "<path d=\"M20 12a8 8 0 1 1-2.3-5.7L20 8\"/><path d=\"M20 3v5h-5\"/>",
+ "star": "<path d=\"M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z\"/>",
  "refresh": "<path d=\"M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7\"/>",
  "queue": "<path d=\"M4 6h16M4 12h16M4 18h10\"/>",
  "eye": "<path d=\"M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>"
@@ -74,6 +75,7 @@ var html = {
  "view_videos": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M10 9l5 3-5 3z\" fill=\"currentColor\"/>",
  "view_music": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><circle cx=\"10\" cy=\"15\" r=\"2\"/><path d=\"M12 15V8l4 1\"/>",
  "view_network": "<circle cx=\"12\" cy=\"12\" r=\"1.5\"/><path d=\"M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8\"/>",
+ "view_tv": "<rect x=\"3\" y=\"7\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M8 3l4 4 4-4\"/>",
  "view_playlists": "<path d=\"M4 6h12M4 11h12M4 16h7\"/><path d=\"M15 14l5 3-5 3z\" fill=\"currentColor\"/>",
  "view_recent": "<path d=\"M3 12a9 9 0 1 0 3-6.7L3 8\"/><path d=\"M3 3v5h5M12 7v5l3 2\"/>",
  "addBtn": "<path d=\"M12 5v14M5 12h14\"/>",
