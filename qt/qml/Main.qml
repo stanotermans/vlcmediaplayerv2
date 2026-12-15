@@ -812,11 +812,21 @@ C.ApplicationWindow {
     if (i === 0 && steps.indexOf("nowait") < 0 && !player.version && !player.error) return timerAt(50, () => testSteps(steps, 0));
     if (i >= steps.length) { stepsDone = true; return; }
     const s = steps[i], k = s.split(":")[0], v = s.slice(k.length + 1);
+    if (k === "until") return testUntil(v.slice(v.indexOf(":") + 1), Date.now() + parseInt(v), () => testSteps(steps, i + 1));
     timerAt((i === 0 ? 600 : 0) + (k === "wait" ? +v : k === "set" ? 60 : 500), () => {
       // (a step that fails is logged and the next one runs: it stopped the steps, and the app never quit)
       try { testStep(k, v); } catch (e) { player.log("step error=" + s + ": " + e); console.warn("test step", s, e); }
       testSteps(steps, i + 1);
     });   // first: the library is read
+  }
+  // "until:<ms>:<expression>": on as soon as it is true, at the latest after <ms> (a slow build server takes longer than a
+  // fixed wait; what follows checks the result, so one that never comes still fails)
+  function testUntil(expr, end, next) {
+    let ok = false;
+    try { ok = !!eval(expr); } catch (e) { player.log("step error=until " + expr + ": " + e); return next(); }
+    if (!ok && Date.now() >= end) player.log("until=gave up on " + expr);
+    if (ok || Date.now() >= end) return next();
+    timerAt(100, () => testUntil(expr, end, next));
   }
   function timerAt(ms, fn) { const t = Qt.createQmlObject("import QtQuick; Timer {}", win); t.interval = ms; t.triggered.connect(() => { fn(); t.destroy(); }); t.start(); }
   function testStep(k, v) {

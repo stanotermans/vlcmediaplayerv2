@@ -48,6 +48,7 @@ def run(name, steps, extra_env=None, profile=None, _again=0):
     log = os.path.join(OUT, name, 'log.txt')
     if os.path.exists(log): os.remove(log)
     ms = 1500 + sum(int(s[5:]) if s.startswith('wait:') else 60 if s.startswith('set:') else 500 for s in steps)
+    extra = sum(int(s.split(':')[1]) for s in steps if s.startswith('until:'))   # (the longest those may take; the app quits after its last step)
     env = dict(os.environ, VLCR_USER_DATA=prof, VLCR_FOLDER=MEDIA, VLCR_NO_IMPORT='1', VLCR_LOG=log,
                VLCR_OPEN=';'.join(['set:language="en"', 'set:volume=0', 'set:cleanTitles=false'] + steps),   # (cleanTitles: the tests know files by their names)   # (volume 0: the test tones are no fun to hear)
                VLCR_SHOT=os.path.join(OUT, name, 'shot.png'), VLCR_SHOT_MS=str(ms))
@@ -59,7 +60,7 @@ def run(name, steps, extra_env=None, profile=None, _again=0):
     cmd = [A.app] if not A.app.endswith('.app') else [os.path.join(A.app, 'Contents', 'MacOS', os.path.basename(A.app)[:-4])]
     cmd += env.pop('ARGS', '').split()   # (extra_env ARGS: arguments for the app)
     p = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    try: out = p.communicate(timeout=ms / 1000 + 60)[0]
+    try: out = p.communicate(timeout=(ms + extra) / 1000 + 60)[0]
     except subprocess.TimeoutExpired:   # it hangs: what its threads do (macOS), and what it printed
         if sys.platform == 'darwin':
             subprocess.run(['sample', str(p.pid), '2', '-file', os.path.join(OUT, name, 'hang.txt')], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
@@ -384,7 +385,7 @@ def live_subs(c):   # #132: live subtitles: Whisper (tiny model) writes what is 
         return c.ok(not os.environ.get('CI'), f'no extra/speech.wav or no tiny model in {models}')
     srt = os.path.join(OUT, c.name, 'live.srt')
     if os.path.exists(srt): os.remove(srt)
-    c.vals, _ = run(c.name, ['set:liveModel="tiny"', 'set:liveLang="en"', f'playfile:{f}', 'wait:3000', 'pause', 'seek:0', 'wait:300', 'log:(sb.startLive(), "on=" + sb.liveOn + " " + sb.live.running)', f'wait:{50000 if sys.platform == "darwin" else 15000}',   # (macOS: ggml compiles Metal's shaders first, ~20 s on the CI's Macs)
+    c.vals, _ = run(c.name, ['set:liveModel="tiny"', 'set:liveLang="en"', f'playfile:{f}', 'wait:3000', 'pause', 'seek:0', 'wait:300', 'log:(sb.startLive(), "on=" + sb.liveOn + " " + sb.live.running)', 'until:180000:/country[^]*ask|ask[^]*country/i.test((sb.cues || []).map(x => x.h).join(" "))', 'wait:1000',   # (macOS: ggml compiles Metal's shaders first, or works on the processor; how long differs per machine)
                              'log:"text=" + (sb.cues || []).map(x => x.h).join(" ")', 'log:"times=" + (sb.cues || []).map(x => x.s.toFixed(1) + "-" + x.e.toFixed(1)).join(",")',
                              f'log:"saved=" + sb.live.saveSrt({js(srt)}, sb.cues || [])', 'log:(sb.toggleLive(), "off=" + sb.live.running)'],
                     extra_env=dict({'VLCR_WHISPER_MODELS': models, 'VLCR_WHISPER_LOG': '1'}, **({'VLCR_WHISPER_CPU': '1'} if os.environ.get('CI') and sys.platform == 'darwin' else {})))   # (the CI's Macs: a virtual GPU)
@@ -555,8 +556,8 @@ def track_names(c):   # #146: track names lead with their language, also when th
 @test
 def fs_max_restore(c):   # #148: full screen → maximise (title bar) → restore gives the normal window, not full screen again
     c.vals, _ = run(c.name, ['wait:1800', 'log:"w0=" + win.width', 'log:"sw=" + win.screen.width', 'log:(win.toggleFs(), "fs")', 'wait:1200', 'log:"a=" + win.fullscreen',
-                             'log:(win.toggleMax(), "max")', 'wait:1500', 'log:"b=" + win.fullscreen + " " + win.maximized + " " + System.testZoomed(win)',
-                             'log:(win.toggleMax(), "restore")', 'wait:1500', 'log:"c=" + win.fullscreen + " " + win.maximized + " " + System.testZoomed(win) + " " + win.width'])
+                             'log:(win.toggleMax(), "max")', 'wait:1500', 'until:20000:!win.fullscreen && win.maximized && System.testZoomed(win)', 'log:"b=" + win.fullscreen + " " + win.maximized + " " + System.testZoomed(win)',
+                             'wait:600', 'log:(win.toggleMax(), "restore")', 'wait:1500', 'until:20000:!win.fullscreen && !win.maximized && !System.testZoomed(win)', 'log:"c=" + win.fullscreen + " " + win.maximized + " " + System.testZoomed(win) + " " + win.width'])
     c.eq('a', 'true'); c.eq('b', 'false true true')
     cc = (c.get('c') or '').split(); w0 = int(c.get('w0') or 0); sw = int(c.get('sw') or 0)
     c.ok(cc[:3] == ['false', 'false', 'false'], f'back to the normal window: {c.get("c")}')
