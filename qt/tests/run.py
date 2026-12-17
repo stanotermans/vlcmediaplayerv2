@@ -592,6 +592,62 @@ def fs_native_max(c):   # #148: Windows' own maximise (the title bar's button, w
     if w0 < sw * 0.85: c.ok(abs(int(cc[3]) - w0) < 40, f'with its own width ({w0}): {c.get("c")}')
 
 @test
+def abr_size(c):   # #167: a stream that goes to a higher quality while it plays shows the whole picture, not its top left corner
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = os.path.join(A.media, 'web', 'abr'); os.makedirs(d, exist_ok=True)
+    for n, size, rate in (('lo', '320x180', '150k'), ('hi', '1280x720', '2500k')):
+        subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', f'testsrc2=size={size}:rate=25:duration=40', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-b:v', rate, '-maxrate', rate,
+                        '-bufsize', rate, '-g', '50', '-keyint_min', '50', '-sc_threshold', '0', '-hls_time', '2', '-hls_list_size', '0', '-f', 'hls', os.path.join(d, n + '.m3u8')], check=True)
+    open(os.path.join(d, 'master.m3u8'), 'w').write('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=200000,RESOLUTION=320x180\nlo.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720\nhi.m3u8\n')
+    c.vals, _ = run(c.name, [f'playfile:{WEB}/abr/master.m3u8', 'until:20000:player.testBars().size === "1280x720"', 'wait:800',
+                    'log:"frame=" + player.testBars().size', 'log:"shown=" + player.testBars().viewport + " " + player.videoSize.width + "x" + player.videoSize.height'])
+    shutil.rmtree(d, ignore_errors=True)   # (the other tests count what is in the media folder)
+    c.eq('frame', '1280x720'); c.eq('shown', '1280x720 1280x720')
+
+@test
+def text_menu(c):   # #170: the right-click menu of a text field, and a copied link filled in under Open network stream
+    link = 'https://example.test/a.m3u8'
+    c.vals, _ = run(c.name, ['view:videos', 'wait:1000', 'log:"link=" + System.clipboardLinks()',
+        'log:(browser.search.text = "hello", browser.search.input.selectAll(), browser.search.editMenu.open(600, 80), "menu")', 'wait:300',
+        'log:"items=" + browser.search.editMenu.menu.list.map(i => i.sep ? "-" : i.label).join(",")', 'log:"kept=" + browser.search.input.selectedText',
+        'log:(browser.search.editMenu.menu.activate(browser.search.editMenu.menu.list[4], null), "all")', 'wait:400', 'log:"after=" + browser.search.editMenu.menu + " " + browser.search.input.selectedText',
+        'dialog:network', 'wait:600'], extra_env={'VLCR_CLIPBOARD': link})
+    c.eq('link', link); c.eq('items', 'Cut,Copy,Paste,-,Select all'); c.eq('kept', 'hello'); c.eq('after', 'null hello')
+    c.vals, _ = run(c.name, ['log:"none=[" + System.clipboardLinks() + "]"'], extra_env={'VLCR_CLIPBOARD': 'just some text https://example.test/'})
+    c.eq('none', '[]')
+
+@test
+def tooltips(c):   # #168: what a button does shows after the mouse rests on it and goes again; the details of a file; #169: no Welcome screen in the main menu
+    c.vals, _ = run(c.name, ['view:videos', 'wait:1000', 'log:"before=" + menuBtn.tipShown', 'mouse:46,18', 'wait:900', 'log:"tip=" + menuBtn.tipShown', 'mouse:600,500', 'wait:300', 'log:"gone=" + menuBtn.tipShown',
+        'log:(System.factsRead.connect((p, n, t) => player.log("facts=" + (p === vis[0].src) + " " + (n > 1000) + " " + (t > 1e12))), System.fileFacts(vis[0].src), "asked")', 'wait:500'])
+    c.eq('before', 'false'); c.eq('tip', 'true'); c.eq('gone', 'false'); c.eq('facts', 'true true true')
+
+@test
+def pip_key(c):   # #143: with another key for picture-in-picture, that key closes it too (only I did)
+    c.vals, _ = run(c.name, ['set:keys={"pip":["F7"]}'] + PLAY('video.mp4', 1500) + ['key:F7', 'wait:900', 'log:"open=" + pipOpen', 'log:(System.testKey(pip, Qt.Key_I, "i"), "i")', 'wait:400', 'log:"still=" + pipOpen',
+        'log:(System.testKey(pip, Qt.Key_M, "m"), "m")', 'wait:200', 'log:"muted=" + player.muted', 'log:(System.testKey(pip, Qt.Key_F7, ""), "f7")', 'wait:500', 'log:"closed=" + pipOpen'])
+    c.eq('open', 'true'); c.eq('still', 'true'); c.eq('muted', 'true'); c.eq('closed', 'false')
+
+@test
+def convert_steady(c):   # #150: the convert window gets no shorter with another tab, so it does not jump
+    h = 'log:"h=" + Math.round(convertJobs[0].implicitHeight) + " " + Math.round(convertJobs[0].ctl.height)'
+    c.vals, _ = run(c.name, ['view:videos', 'wait:1200', 'log:(convertDialog(vis.find(i => /video/.test(i.src))), "open")', 'wait:900', h] + [x for m in ('size', 'video', 'audio', 'resolution') for x in (f'log:(convertJobs[0].mode = "{m}", "m")', 'wait:300', h)]
+        + ['log:(convertJobs[0].close(), "shut")', 'wait:300'])
+    hs = c.vals.get('h', []); c.ok(len(hs) == 5 and len(set(hs)) == 1 and int(hs[0].split()[0]) > 250, f'one height in every tab: {hs}')
+
+@test
+def tv_side(c):   # #167: the channels in the side panel while one plays, and the section's name in the title bar goes back to it
+    d = os.path.join(A.media, 'web', 'tv'); os.makedirs(d, exist_ok=True)
+    url = WEB + '/hls/index.m3u8'
+    open(os.path.join(d, 'side.m3u'), 'w', encoding='utf-8').write('#EXTM3U\n' + ''.join(f'#EXTINF:-1 group-title="G{i % 2}",Side {i}\n{url}?{i}\n' for i in range(40)))
+    c.vals, _ = run(c.name, ['view:tv', 'wait:800', f'log:(Channels.add("{WEB}/tv/side.m3u", "Side"), "add")', 'until:8000:Channels.total === 40', 'wait:300', 'log:(tvPlay(30), "play")', 'wait:2000', 'log:(sideToggle(), "panel")', 'wait:700',
+        'log:"side=" + inPlayer + " " + sideTv + " " + side.tvList.visible + " " + side.tvList.count + " " + sideData.count', 'log:"row=" + Channels.rowOf(current.src) + " " + (side.tvList.contentY > 100)',
+        'log:(tvPlay(3), "other")', 'wait:1500', 'log:"now=" + current.name',
+        'log:(Channels.group = "G1", "g")', 'wait:300', 'log:"group=" + side.tvList.count + " " + sideData.title',
+        'log:(System.testClick(win, folderArea.mapToItem(null, 30, 8).x, folderArea.mapToItem(null, 30, 8).y), "label")', 'wait:500', 'log:"back=" + inPlayer + " " + nav.view'])
+    c.eq('side', 'true true true 40 40'); c.eq('row', '30 true'); c.eq('now', 'Side 3'); c.eq('group', '20 G1'); c.eq('back', 'false tv')
+
+@test
 def hdr_tone(c):   # #154: an HDR video (PQ) is recognised and mapped to SDR in the video shader; the switch turns it off
     if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
     d = os.path.join(OUT, c.name); os.makedirs(d, exist_ok=True); f = os.path.join(d, 'pq.mkv')

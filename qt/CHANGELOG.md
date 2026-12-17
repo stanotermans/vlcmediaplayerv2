@@ -1,3 +1,13 @@
+## 3.2.42
+- 🐛 **TV channels: the picture zoomed into its top left corner** (#167): when a stream went to a higher quality, only a part of the picture showed. This could happen with every stream that has several qualities.
+- 📺 **TV channels in the side panel** (#167): while you watch, the side panel shows the channels, so you can switch without leaving the player.
+- 🖱️ **Right-click menu in text fields** (#170): cut, copy, paste and select all. *Open network stream* also fills in a link you just copied, and links to My.Mail.Ru go through yt-dlp.
+- 💬 **Labels when you point at a button** (#168), and the whole title, length, size and date when you point at a file in the library (*Settings → Interface* to switch that off).
+- 📁 **The section's name in the title bar** (#167, #168): click it while something plays to go back to that folder or section.
+- ⌨️ **Picture-in-picture** (#143): with a key of your own, that key now also closes it. Your keys for play, seek and volume work in its window too.
+- 🗜️ **Compress or convert** (#150): the window no longer jumps when you choose another tab.
+- The welcome screen is no longer in the main menu (#169). You can still open it under *Settings → General*.
+
 ## 3.2.41
 - 📺 **TV channels** (#165): a new page for channel lists (.m3u, "IPTV"):
   - add the list of your provider with its link or as a file. Vela loads a link again once a day, and keeps the last copy for when it can't be reached;

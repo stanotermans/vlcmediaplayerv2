@@ -78,6 +78,7 @@
   "powerSave": false,
   "maxQuality": 0,
   "autoCrop": false,
+  "cardInfo": true,
   "readAloud": false,
   "readVoice": "",
   "readRate": 0,

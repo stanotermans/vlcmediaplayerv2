@@ -795,5 +795,14 @@
 "The channel list could not be loaded. Check the link and your connection": "Não foi possível carregar a lista de canais. Verifique o link e a sua ligação",
 "A channel list needs a name and an http(s) address": "Uma lista de canais precisa de um nome e de um endereço http(s)",
 "Try again": "Tentar novamente",
-"File not found": "Ficheiro não encontrado"
+"File not found": "Ficheiro não encontrado",
+"Unmute (M)": "Ativar som (M)",
+"Open %1": "Abrir %1",
+"Exit full screen (F)": "Sair do ecrã inteiro (F)",
+"Full screen (F)": "Ecrã inteiro (F)",
+"Cut": "Cortar",
+"Copy": "Copiar",
+"Paste": "Colar",
+"Show details when pointing at a file": "Mostrar detalhes ao apontar para um ficheiro",
+"The whole title with the length, size and date, after the mouse rests on a file in the library.": "O título completo com a duração, o tamanho e a data, quando o rato fica parado sobre um ficheiro da biblioteca."
 }

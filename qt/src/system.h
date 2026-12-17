@@ -42,6 +42,8 @@ public:
   Q_INVOKABLE bool setGpuPreference(int pref, const QString &exe = QString()) const;
   Q_INVOKABLE int gpuPreference(const QString &exe = QString()) const;
   Q_INVOKABLE static void testLog(const QString &line);   // testing: a line in VLCR_LOG
+  Q_INVOKABLE void fileFacts(const QString &path);          // its size and date, read in the background → factsRead (#168)
+  Q_INVOKABLE QString clipboardLinks() const;               // the links on the clipboard, one per line ("": something else) (#170)
   Q_INVOKABLE double fileSize(const QString &path) const;   // bytes (0: none) (#150)
   Q_INVOKABLE QString fileTrackLabel(const QString &path) const;   // a subtitle file: the language its name gives (film.en.srt, film.English.forced.srt)
   Q_INVOKABLE QString vlcTrackLabel(const QString &name) const;   // libVLC's "Title - [Language]" the same way
@@ -101,6 +103,7 @@ public:
   Q_INVOKABLE void setBrightness(double v);   // a phone's player (#53): the screen's brightness 0…1, below 0 the system's               // again after the window changed (rotation)
   bool eventFilter(QObject *o, QEvent *e) override;      // macOS: QFileOpenEvent
 signals:
+  void factsRead(const QString &path, double size, double modified);   // bytes, ms since 1970 (0: not known)
   void insetsChanged();
   void openPaths(const QStringList &paths, const QVariantMap &opts);   // from "Open with" / a second start (#128: with VLC options)
   void mediaButton(const QString &button);               // "play", "pause", "next", "previous", "stop"

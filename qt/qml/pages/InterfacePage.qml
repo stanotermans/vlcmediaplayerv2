@@ -25,6 +25,7 @@ Column {
     SettingRow { label: "Show preview when hovering the timeline"; Toggle { path: "seekPreview" } }
     SettingRow { label: "Waveform in the timeline for music"; info: "Shows how loud a song is across its length, so you can find its parts."; Toggle { path: "waveform" } }
     SettingRow { label: "Show thumbnails"; Toggle { path: "showThumbs" } }
+    SettingRow { label: "Show details when pointing at a file"; info: "The whole title with the length, size and date, after the mouse rests on a file in the library."; Toggle { path: "cardInfo" } }   // #168
     SettingRow { label: "Dim watched items"; Toggle { path: "dimWatched" } }
   }
   Section {

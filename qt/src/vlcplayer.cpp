@@ -419,7 +419,8 @@ void VlcPlayer::open(const QString &src, qint64 startMs, const QStringList &opti
   auto *mp = vlc.mp_new_from_media(m); vlc.media_release(m);
   m_mp = mp; m_frames = 0; m_state = 0; m_last = QVideoFrame();
   m_ideal = m_period = m_prevIdeal = 0; m_arrive = 0; m_target = 0; m_steady = 0;   // (#140: libVLC has stopped this file)
-  { std::lock_guard<std::mutex> g(m_lock); m_due.clear(); }
+  { std::lock_guard<std::mutex> g(m_lock); m_due.clear(); m_fresh = false; }
+  m_sizedFor = m_fit = QSize();
   m_spu = -1; m_spuDelay = 0; m_spuApplied = false; m_sar = 0;
   if (m_projection) { m_projection = 0; emit projectionChanged(); }
   if (!m_error.isEmpty()) { m_error.clear(); emit errorChanged(); }
@@ -562,6 +563,23 @@ void VlcPlayer::stop() {
   emit stateChanged(); emit timeChanged(); emit lengthChanged();
 }
 
+// #167: the size of the video track these frames belong to: the decoder's size is a few rows and columns bigger. A stream
+// with several qualities has a track for each it has played, and libVLC's own "the video's size" is the first one's
+static QSize trackOf(libvlc_media_player_t *mp, const QSize &frame) {
+  libvlc_media_t *m = vlc.mp_get_media(mp); if (!m) return {};
+  media_track **t = nullptr; const unsigned n = vlc.media_tracks_get(m, &t);
+  QSize best; int off = 0;
+  for (unsigned i = 0; i < n; i++) if (t[i]->type == 1 && t[i]->detail) {   // libvlc_track_video
+    const auto *v = static_cast<video_track *>(t[i]->detail);
+    const int dw = frame.width() - int(v->width), dh = frame.height() - int(v->height);
+    if (!v->width || !v->height || dw < 0 || dh < 0 || dw >= 64 || dh >= 64) continue;
+    if (!best.isValid() || dw + dh < off) { best = QSize(int(v->width), int(v->height)); off = dw + dh; }
+  }
+  if (t) vlc.media_tracks_release(t, n);
+  vlc.media_release(m);   // get_media added a reference
+  return best;
+}
+
 void VlcPlayer::poll() {
   if (!m_mp) return;
   auto *mp = MP(m_mp);
@@ -594,6 +612,16 @@ void VlcPlayer::poll() {
   // the picture's visible size (decoders add padding rows): the frames show only that part
   unsigned vw = 0, vh = 0;
   if (vlc.video_get_size(mp, 0, &vw, &vh) == 0 && vw && vh) {
+    // #167: a stream that went to another quality: the size of the frames that come now (cut to the first quality's
+    // size, only the top left corner of the picture showed)
+    QSize frame; { std::lock_guard<std::mutex> g(m_lock); if (m_fresh && m_format.isValid()) frame = m_format.frameSize(); }
+    if (frame.isValid()) {
+      if (frame != m_sizedFor) { m_sizedFor = frame; m_fit = QSize(); m_sar = 0; }
+      if (!m_fit.isValid()) m_fit = trackOf(mp, frame);
+      const int dw = frame.width() - int(vw), dh = frame.height() - int(vh);
+      if (m_fit.isValid()) { vw = unsigned(m_fit.width()); vh = unsigned(m_fit.height()); }
+      else if (dw < -1 || dh < -1 || dw >= 64 || dh >= 64) { vw = unsigned(frame.width()); vh = unsigned(frame.height()); }
+    }
     // DVD and broadcast video have non-square pixels (720×576 shown as 4:3 or 16:9): read the track's pixel aspect
     if (m_sar == 0) {
       m_sar = 1;
@@ -896,15 +924,7 @@ unsigned VlcPlayer::onFormat(void **opaque, char *chroma, unsigned *w, unsigned 
   // libVLC offers the decoder's size, a few rows (and columns) bigger than the picture (640 × 386 for 640 × 360), and
   // then stretches the picture to whatever size is answered: the frames are asked at the picture's own size (the video
   // track's), so nothing is stretched and no rows are cut off below
-  if (auto *mp = MP(self->m_mp)) if (libvlc_media_t *m = vlc.mp_get_media(mp)) {
-    media_track **t = nullptr; const unsigned n = vlc.media_tracks_get(m, &t);
-    for (unsigned i = 0; i < n; i++) if (t[i]->type == 1 && t[i]->detail) {
-      const auto *v = static_cast<video_track *>(t[i]->detail);
-      if (v->width && v->height && v->width <= *w && v->height <= *h && *w - v->width < 64 && *h - v->height < 64) { *w = v->width; *h = v->height; break; }
-    }
-    if (t) vlc.media_tracks_release(t, n);
-    vlc.media_release(m);
-  }
+  if (auto *mp = MP(self->m_mp)) { const QSize s = trackOf(mp, QSize(int(*w), int(*h))); if (s.isValid()) { *w = unsigned(s.width()); *h = unsigned(s.height()); } }
   const unsigned W = (*w + 1) & ~1u, H = (*h + 1) & ~1u;
   // #164: 10-bit video (HDR, nearly always) stays 10-bit, as P010: libVLC copies it from the graphics card as it is
   // (or, decoded on the processor, only interleaves the colour). Asked as I420, libVLC turned every frame into 8 bits on
@@ -924,7 +944,7 @@ unsigned VlcPlayer::onFormat(void **opaque, char *chroma, unsigned *w, unsigned 
   probe.unmap();
   lines[0] = H; lines[1] = H / 2; lines[2] = planes > 2 ? H / 2 : 0;
   std::lock_guard<std::mutex> g(self->m_lock);
-  self->m_format = f;
+  self->m_format = f; self->m_fresh = true;
   for (int i = 0; i < 3; i++) { self->m_stride[i] = int(pitches[i]); self->m_lines[i] = int(lines[i]); }
   return 1;
 }

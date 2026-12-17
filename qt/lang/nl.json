@@ -795,5 +795,14 @@
 "The channel list could not be loaded. Check the link and your connection": "De zenderlijst kon niet worden geladen. Controleer de link en je verbinding",
 "A channel list needs a name and an http(s) address": "Een zenderlijst heeft een naam en een http(s)-adres nodig",
 "Try again": "Opnieuw proberen",
-"File not found": "Bestand niet gevonden"
+"File not found": "Bestand niet gevonden",
+"Unmute (M)": "Dempen opheffen (M)",
+"Open %1": "%1 openen",
+"Exit full screen (F)": "Volledig scherm verlaten (F)",
+"Full screen (F)": "Volledig scherm (F)",
+"Cut": "Knippen",
+"Copy": "Kopiëren",
+"Paste": "Plakken",
+"Show details when pointing at a file": "Details tonen bij het aanwijzen van een bestand",
+"The whole title with the length, size and date, after the mouse rests on a file in the library.": "De hele titel met de lengte, grootte en datum, als de muis even op een bestand in de bibliotheek rust."
 }

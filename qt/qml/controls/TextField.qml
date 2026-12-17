@@ -8,6 +8,7 @@ Rectangle {
   property string placeholder: ""
   property alias text: input.text
   property alias input: input
+  property alias editMenu: editMenu   // (testing)
   property int iconLeft: 0            // room for an icon on the left (search fields)
   signal accepted()
   implicitWidth: 220; implicitHeight: 32
@@ -25,6 +26,7 @@ Rectangle {
     onEditingFinished: if (root.path !== "") Settings.set(root.path, text)
     onAccepted: root.accepted()
     Accessible.role: Accessible.EditableText; Accessible.name: root.placeholder
+    EditMenu { id: editMenu; anchors.fill: parent; field: input }   // #170
     T { text: qsTr(root.placeholder); color: Theme.dim; visible: !input.text && !input.preeditText; anchors.verticalCenter: parent.verticalCenter }
   }
 }

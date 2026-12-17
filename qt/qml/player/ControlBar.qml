@@ -33,6 +33,7 @@ Rectangle {
       color: pa.containsMouse ? Theme.accent2 : Theme.accent
       Accessible.role: Accessible.Button; Accessible.name: root.player.playing ? qsTr("Pause (Space)") : qsTr("Play (Space)")
       Icon { anchors.centerIn: parent; width: 14; height: 14; name: root.player.playing ? "pause_fill" : "play_fill"; filled: true; color: Theme.accentText }
+      Tip { text: root.player.playing ? qsTr("Pause (Space)") : qsTr("Play (Space)"); show: pa.containsMouse }   // #168
       MouseArea { id: pa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.pb.togglePlay() }
     }
     IconButton { id: nextB; html: parent.skip ? "forward" : "nextBtn";
@@ -66,7 +67,7 @@ Rectangle {
       MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                   onClicked: Settings.set("showRemaining", !Settings.values.showRemaining) }
     }
-    IconButton { visible: root.c.volume !== false && !root.compact; tip: qsTr("Mute (M)"); onClicked: root.pb.toggleMute()
+    IconButton { visible: root.c.volume !== false && !root.compact; tip: root.player.muted ? qsTr("Unmute (M)") : qsTr("Mute (M)"); onClicked: root.pb.toggleMute()
                  name: root.player.muted || root.pb.volume === 0 ? "vol_mute" : root.pb.volume > 0.5 ? "vol_high" : "vol_low" }
     Item {   // #vol: 90×18 bar, or a 24px cone
       id: vol

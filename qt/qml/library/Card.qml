@@ -20,6 +20,18 @@ Item {
   readonly property bool showThumbs: !!Settings.values.showThumbs
   readonly property bool hovered: ma.containsMouse
   property string dropMark: ""
+  // #168: after the mouse rests on it: the whole title, how long and big the file is, and its date
+  property real fileBytes: -1
+  property real fileTime: 0
+  readonly property string facts: {
+    if (!it) return entry.name || "";
+    const a = [it.duration > 0 ? Lib.shortFmt(it.duration) : "", it.height > 0 ? it.height + "p" : "", fileBytes > 0 ? Lib.sizeFmt(fileBytes) : "",
+               fileTime > 0 ? new Date(fileTime).toLocaleDateString(Qt.locale(I18n.language || Qt.locale().name), Locale.ShortFormat) : ""].filter(x => x);
+    return it.name + (a.length ? "\n" + a.join("  ·  ") : "");
+  }
+  onHoveredChanged: if (hovered && it && !it.remote && Settings.values.cardInfo !== false) System.fileFacts(it.src)
+  Connections { target: System; enabled: root.hovered
+                function onFactsRead(path, size, modified) { if (root.it && path === root.it.src) { root.fileBytes = size; root.fileTime = modified; } } }
   implicitHeight: thumb.height + 8 + name.implicitHeight
   opacity: ma.drag.active ? 0.35 : 1
 
@@ -106,6 +118,7 @@ Item {
     x: root.dropMark === "before" ? -4 : root.width + 1; y: 1; width: 3; height: thumb.height - 2; color: Theme.accent
   }
 
+  Tip { text: root.facts; wait: 800; show: root.hovered && !ma.pressed && !root.ctl.dragging && !!root.it && Settings.values.cardInfo !== false }
   MouseArea {
     id: ma
     anchors.fill: parent

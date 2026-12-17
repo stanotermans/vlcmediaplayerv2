@@ -87,7 +87,15 @@ DialogBox {
   }
   function hideToBackground() { if (ctl.standalone) return ctl.minimizeWin(); inBackground = true; close(); ctl.osd(qsTr("Still working in the background: %1").arg(fileName)); }
 
+  // #150: the window only gets taller, never shorter, and the buttons stay at the bottom: it jumped with every tab and (i)
+  property real most: 0
   Column {
+   width: parent.width; spacing: 12
+   Item {
+    width: parent.width; height: Math.max(dlg.most, upper.height)
+   Column {
+    id: upper
+    onHeightChanged: if (height > dlg.most) dlg.most = height
     width: parent.width; spacing: 12
     T { width: parent.width; text: dlg.fileName; elide: Text.ElideMiddle; color: Theme.text; font.weight: Font.DemiBold }
     T { width: parent.width; px: 12; color: Theme.muted; visible: dlg.srcBytes > 0
@@ -137,6 +145,8 @@ DialogBox {
             : dlg.made ? dlg.summary + "\n" + dlg.made.split(/[\\/]/).pop()
             : job.busy ? dlg.doing + "… " + Math.round(job.progress * 100) + "%" + (dlg.mode === "size" && !dlg.audioOnly ? " " + qsTr("(two passes)") : "")
             : "" }
+   }
+   }
     Row {
       anchors.right: parent.right; spacing: 8
       Button { visible: dlg.made !== ""; text: qsTr("Show in folder"); kind: "ghost"; onClicked: dlg.ctl.library.reveal(dlg.made) }

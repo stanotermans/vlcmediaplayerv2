@@ -25,5 +25,9 @@ DialogBox {
     TextField { id: name; width: parent.width; onAccepted: if (where.text.trim()) dlg.done({ where: where.text, name: text }) }
   }
   FileDialog { id: fileDlg; title: qsTr("Add a channel list"); nameFilters: [qsTr("Channel lists") + " (*.m3u *.m3u8)"]; onAccepted: where.text = String(selectedFile) }
-  onOpened: where.input.forceActiveFocus()
+  onOpened: {
+    const l = System.clipboardLinks();   // #170 (one link to a list)
+    if (!where.text && /^https?:\/\/\S*\.m3u\S*$/i.test(l)) { where.text = l; where.input.selectAll(); }
+    where.input.forceActiveFocus();
+  }
 }

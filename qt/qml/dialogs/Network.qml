@@ -28,6 +28,7 @@ DialogBox {
           width: fl.width; wrapMode: TextEdit.WrapAnywhere
           font.family: Theme.font; font.pixelSize: Theme.fontSize; color: Theme.text
           selectionColor: Theme.accentSoft; selectedTextColor: Theme.text; selectByMouse: true
+          EditMenu { width: fl.width; height: Math.max(fl.height, urls.contentHeight); field: urls }   // #170
           T { visible: !urls.text; text: qsTr("e.g. https://www.example.com/stream.m3u8"); color: Theme.dim }
         }
       }
@@ -67,5 +68,9 @@ DialogBox {
                onAccepted: { const u = decodeURIComponent(String(selectedFile));
                              sync.text = Qt.platform.os === "windows" ? u.replace(/^file:\/\/\//, "").replace(/\//g, "\\") : u.replace(/^file:\/\//, "");
                              dlg.syncOn = true; } }
-  onOpened: urls.forceActiveFocus()
+  onOpened: {
+    const l = System.clipboardLinks();   // #170: a link you just copied is filled in (selected: typing replaces it)
+    if (l && !urls.text) { urls.text = l; urls.selectAll(); }
+    urls.forceActiveFocus();
+  }
 }

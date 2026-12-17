@@ -36,8 +36,11 @@ Window {
   Item {   // (#143: the keys while this window has the focus)
     anchors.fill: parent; focus: true
     Keys.onPressed: e => {
-      if (e.key === Qt.Key_I || e.key === Qt.Key_Escape) { e.accepted = true; pip.ctl.togglePip(); }
-      else if (e.key === Qt.Key_Space || e.key === Qt.Key_K) { e.accepted = true; pip.ctl.pb.togglePlay(); }
+      // (the keys as you set them: with another key for picture-in-picture, only I closed it. Only what makes sense in
+      // this window: playing, seeking and the sound)
+      const name = pip.ctl.keyName(e.key, e.modifiers, e.text), act = pip.ctl.pb.keyMap[name] || "";
+      if (act === "pip" || e.key === Qt.Key_Escape) { e.accepted = true; pip.ctl.togglePip(); }
+      else if (/^(play|seek|vol|mute|next|prev)/.test(act)) { e.accepted = true; pip.ctl.pb.runAction(act, /^Media/.test(name)); }
     }
   }
   MouseArea {

@@ -49,7 +49,8 @@ QtObject {
     savePos();
     abClear(true);
     if (list !== undefined) ctl.queueList = list;
-    ctl.current = i; ctl.sideOverride = false;
+    if (!(i && i.channel && ctl.current && ctl.current.channel && ctl.inPlayer)) ctl.sideOverride = false;   // (#167: from channel to channel the side panel stays)
+    ctl.current = i;
     library.playing = i.src; library.hurry(i.src);
     const pos = library.positions[i.src];
     const saved = !fresh && Settings.values.resume && pos && pos < (i.duration || 1e9) - 5 ? pos : 0;

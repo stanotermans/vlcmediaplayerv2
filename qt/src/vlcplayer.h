@@ -231,6 +231,8 @@ private:
   static constexpr int SLOTS = 6;
   std::mutex m_lock;
   QVideoFrameFormat m_format;
+  bool m_fresh = false;                   // m_format is this file's (not the last one's)
+  QSize m_sizedFor, m_fit;                // the frames' size the picture's size was worked out for, and that (#167)
   int m_stride[3] = {}, m_lines[3] = {};
   std::vector<std::shared_ptr<Picture>> m_pool;
   std::shared_ptr<Picture> m_slots[SLOTS];

@@ -59,7 +59,7 @@ bool YtDlp::wants(const QString &link, const QString &mode) const {
     "youtube.com", "youtu.be", "youtube-nocookie.com", "vimeo.com", "twitch.tv", "dailymotion.com", "dai.ly", "soundcloud.com",
     "bandcamp.com", "x.com", "twitter.com", "tiktok.com", "instagram.com", "facebook.com", "fb.watch", "reddit.com", "v.redd.it",
     "bilibili.com", "b23.tv", "nicovideo.jp", "rumble.com", "kick.com", "streamable.com", "odysee.com", "bitchute.com",
-    "mixcloud.com", "archive.org", "ted.com", "peertube.tv", "nebula.tv", "vk.com", "ok.ru", "pornhub.com", "xvideos.com" };
+    "mixcloud.com", "archive.org", "ted.com", "peertube.tv", "nebula.tv", "vk.com", "ok.ru", "my.mail.ru", "pornhub.com", "xvideos.com" };
   for (const QString &k : known) if (host == k || host.endsWith("." + k)) return true;
   return false;
 }

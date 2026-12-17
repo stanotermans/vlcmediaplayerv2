@@ -49,6 +49,7 @@ public:
   Q_INVOKABLE void syncExtensions(const QVariantList &lists);   // what the extensions add now: [{ name, url, ext }]
   Q_INVOKABLE QVariantMap item(int row) const;                  // as the player takes it: { src, name, remote, type, channel, opts, … }
   Q_INVOKABLE QVariantList around(int row, int n) const;        // at most n channels around it (what Next and Previous walk)
+  Q_INVOKABLE int rowOf(const QString &url) const;              // where a channel is in what shows now (-1: not there) (#167)
   Q_INVOKABLE bool isFavourite(const QString &url) const { return m_favUrls.contains(url); }
   Q_INVOKABLE void toggleFavourite(const QVariantMap &item);
 

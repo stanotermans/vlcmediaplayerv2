@@ -25,17 +25,54 @@ Rectangle {
     id: sub
     anchors { left: parent.left; right: parent.right; top: head.bottom; leftMargin: 6; rightMargin: 6; topMargin: 4 }
     height: 36
-    T { x: 14; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -5; px: 12; color: Theme.muted; text: root.ctl.itemsLabel(root.sd.count) }
+    T { x: 14; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -5; px: 12; color: Theme.muted; text: root.ctl.sideTv ? root.ctl.channelsLabel(root.sd.count) : root.ctl.itemsLabel(root.sd.count) }
     IconButton { anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter; verticalCenterOffset: -5 } width: 26; height: 26
-                 html: "sortBtn"; tip: qsTr("Sort"); onClicked: root.ctl.toggleSort() }
+                 visible: !root.ctl.sideTv; html: "sortBtn"; tip: qsTr("Sort"); onClicked: root.ctl.toggleSort() }
     Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.line }
   }
+  ListView {   // #167: the TV channels, straight from their model (a list can have thousands)
+    id: tvList
+    visible: root.ctl.sideTv && root.width > 0
+    onVisibleChanged: if (visible) { root.ctl.tvWanted(); Qt.callLater(toCurrent); }
+    function toCurrent() { const i = root.ctl.current ? Channels.rowOf(root.ctl.current.src) : -1; if (i >= 0) positionViewAtIndex(i, ListView.Center); }
+    Connections { target: Channels; enabled: tvList.visible; function onFilterChanged() { Qt.callLater(tvList.toCurrent); } }
+    anchors { left: parent.left; right: parent.right; top: sub.bottom; bottom: parent.bottom; leftMargin: 6; rightMargin: 6 }
+    topMargin: 8; bottomMargin: 8
+    clip: true; reuseItems: true
+    WheelScroll {}   // #116
+    boundsBehavior: Flickable.StopAtBounds
+    model: visible ? Channels : null
+    C.ScrollBar.vertical: ScrollBar {}
+    delegate: Rectangle {
+      id: ch
+      required property int index
+      required property string name
+      required property string url
+      required property bool fav
+      readonly property bool on: !!root.ctl.current && root.ctl.current.src === url
+      width: ListView.view.width; height: 34; radius: Theme.radius
+      color: ca.containsMouse ? Theme.panel2 : "transparent"
+      Row {
+        x: 10; anchors.verticalCenter: parent.verticalCenter; spacing: 10
+        Icon { anchors.verticalCenter: parent.verticalCenter; html: ch.on ? "" : "view_tv"; name: ch.on ? "play" : ""; width: 16; height: 16; color: ch.on ? Theme.accent : Theme.text2 }
+        T { text: ch.name; color: ch.on ? Theme.accent : Theme.text2; width: ch.width - 46 - (ch.fav ? 20 : 0); anchors.verticalCenter: parent.verticalCenter }
+      }
+      Icon { visible: ch.fav; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } width: 12; height: 12; html: "star"; filled: true; color: Theme.accent }
+      MouseArea {
+        id: ca; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: m => { if (m.button === Qt.RightButton) { const p = mapToItem(null, m.x, m.y); root.ctl.tvMenu(ch.index, p.x, p.y); } else root.ctl.tvPlay(ch.index); }
+      }
+    }
+  }
+  property alias tvList: tvList   // (testing)
   ListView {   // #sideList: padding 8px 6px
     anchors { left: parent.left; right: parent.right; top: sub.bottom; bottom: parent.bottom; leftMargin: 6; rightMargin: 6 }
     topMargin: 8; bottomMargin: 8
     clip: true
     WheelScroll {}   // #116
     boundsBehavior: Flickable.StopAtBounds
+    visible: !root.ctl.sideTv
     model: root.sd.rows
     C.ScrollBar.vertical: ScrollBar {}
     delegate: Rectangle {   // .srow

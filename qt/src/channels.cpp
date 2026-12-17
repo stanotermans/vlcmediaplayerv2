@@ -306,6 +306,10 @@ QVariantList Channels::around(int row, int n) const {
   for (int i = from; i < to; i++) out << item(i);
   return out;
 }
+int Channels::rowOf(const QString &url) const {
+  if (!url.isEmpty()) for (int i = 0; i < m_rows.size(); i++) if (m_all[m_rows[i]].url == url) return i;
+  return -1;
+}
 void Channels::toggleFavourite(const QVariantMap &it) {
   const QString url = it["src"].toString(); if (url.isEmpty()) return;
   if (m_favUrls.remove(url)) m_favs.removeIf([&](const Channel &c) { return c.url == url; });

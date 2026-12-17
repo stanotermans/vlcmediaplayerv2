@@ -56,6 +56,7 @@ Rectangle {
               color: root.expanded && nb.on ? Theme.text : Theme.text2
               Behavior on opacity { NumberAnimation { duration: 150 } } }
         }
+        Tip { text: nb.label; side: true; show: ra.containsMouse && !root.expanded && !root.horizontal }   // #168
         MouseArea {
           id: ra; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
           onClicked: {

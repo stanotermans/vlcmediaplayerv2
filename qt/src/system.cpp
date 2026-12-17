@@ -10,7 +10,10 @@
 #include <QDBusInterface>
 #include <QDBusReply>
 #endif
+#include <QClipboard>
 #include <QCoreApplication>
+#include <QPointer>
+#include <QThreadPool>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileOpenEvent>
@@ -222,6 +225,23 @@ int System::gpuPreference(const QString &exe) const {
 void System::testLog(const QString &line) {
   QFile f(qEnvironmentVariable("VLCR_LOG")); if (f.fileName().isEmpty() || !f.open(QIODevice::Append | QIODevice::Text)) return;
   f.write((line + QLatin1Char(10)).toUtf8());
+}
+// (in the background: a sleeping disk or a network folder can take seconds to answer)
+void System::fileFacts(const QString &path) {
+  QPointer<System> self(this);
+  QThreadPool::globalInstance()->start([self, path]() {
+    const QFileInfo f(path); const bool ok = f.isFile();
+    const double size = ok ? double(f.size()) : 0, at = ok ? double(f.lastModified().toMSecsSinceEpoch()) : 0;
+    QMetaObject::invokeMethod(qApp, [self, path, size, at]() { if (self) emit self->factsRead(path, size, at); }, Qt::QueuedConnection);
+  });
+}
+QString System::clipboardLinks() const {
+  const QString text = qEnvironmentVariableIsSet("VLCR_CLIPBOARD") ? qEnvironmentVariable("VLCR_CLIPBOARD")   // (testing)
+                     : QGuiApplication::clipboard() ? QGuiApplication::clipboard()->text().left(20000) : QString();
+  static const QRegularExpression link("^(https?|rtsp|rtmp|mms)://\\S+$", QRegularExpression::CaseInsensitiveOption);
+  QStringList out;
+  for (const QString &l : text.split('\n')) { const QString t = l.trimmed(); if (t.isEmpty()) continue; if (!link.match(t).hasMatch()) return {}; out << t; }
+  return out.size() <= 50 ? out.join('\n') : QString();
 }
 double System::fileSize(const QString &path) const { const QFileInfo f(path); return f.isFile() ? double(f.size()) : 0; }
 QString System::fileTrackLabel(const QString &path) const {

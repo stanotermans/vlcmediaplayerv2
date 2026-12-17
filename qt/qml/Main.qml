@@ -49,8 +49,15 @@ C.ApplicationWindow {
     sort: nav.sort, sortDesc: nav.sortDesc, pl: nav.pl, musicLabel: !!Settings.values.audioLabel, tr: s => qsTranslate("Lib", s), lang: I18n.language })
   readonly property var pg: Lib.page(ctx)
   readonly property var vis: nav.view === "home" && !nav.query ? Lib.visibleItems(ctx) : pg.list      // what Ctrl+A selects
-  readonly property var sideData: Lib.side(ctx, pg, nav.sideMode === "queue" ? pb.queue() : null)
+  // #167: in the player the TV channels show in the side panel too, as the TV page has them (its list, group and search)
+  readonly property bool sideTv: nav.view === "tv" && nav.sideMode !== "queue"
+  readonly property var sideData: sideTv ? { title: Channels.group || pg.title, count: Channels.count, rows: [] } : Lib.side(ctx, pg, nav.sideMode === "queue" ? pb.queue() : null)
 
+  function channelsLabel(n) { return n === 1 ? qsTr("1 channel") : qsTr("%1 channels").arg(n); }
+  function tvPlay(row) { if (channels.item) channels.item.play(row); }
+  function tvMenu(row, x, y) { if (channels.item) channels.item.channelMenu(row, x, y); }
+  function tvWanted() { channels.wanted = true; }   // (the lists are read with the TV page)
+  function keyName(key, mods, text) { return keys.nameOf(key, mods, text); }
   function itemsLabel(n) { return n === 1 ? qsTr("1 item") : qsTr("%1 items").arg(n); }
   function snapshot() { return { view: nav.view, dir: Object.assign({}, nav.dir), pl: nav.pl }; }
   function navigate(patch, push) {
@@ -929,7 +936,15 @@ C.ApplicationWindow {
         visible: !win.compact && win.width >= 640 && Settings.values.titleFolder !== false
         spacing: 6; anchors.verticalCenter: parent.verticalCenter; leftPadding: 4
         Icon { html: "crumbs"; color: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
-        T { text: win.pg.title; color: Theme.muted; anchors.verticalCenter: parent.verticalCenter }
+        T {
+          text: win.pg.title; color: folderArea.containsMouse ? Theme.text : Theme.muted; anchors.verticalCenter: parent.verticalCenter
+          MouseArea {   // #167, #168: from the player back to that folder or section (over the icon too)
+            id: folderArea
+            anchors.fill: parent; anchors.leftMargin: -24; anchors.topMargin: -6; anchors.bottomMargin: -6; enabled: win.inPlayer; hoverEnabled: win.inPlayer; cursorShape: Qt.PointingHandCursor
+            onClicked: win.showBrowser()
+            Tip { text: qsTr("Open %1").arg(win.pg.title); show: folderArea.containsMouse }
+          }
+        }
       }
     }
     T {
@@ -980,6 +995,9 @@ C.ApplicationWindow {
           Icon { anchors.centerIn: parent; color: parent.hot ? (modelData === "closeBtn" ? "#fff" : Theme.text) : Theme.muted
                  html: (modelData === "maxBtn" && win.maximized) || modelData === "pipBtn" ? "" : modelData === "fsBtn2" && win.fullscreen ? "fsExit" : modelData   // (#148: inward arrows to leave full screen)
                  name: modelData === "maxBtn" && win.maximized ? "restore" : modelData === "pipBtn" ? "pip" : "" }
+          Tip { show: a.containsMouse   // #168 (the maximise button: Windows shows its own layouts there)
+                text: modelData === "pipBtn" ? qsTr("Picture-in-picture") : modelData === "minBtn" ? qsTr("Minimize") : modelData === "maxBtn" ? (win.maximized ? qsTr("Restore") : qsTr("Maximize"))
+                    : modelData === "fsBtn2" ? (win.fullscreen ? qsTr("Exit full screen (F)") : qsTr("Full screen (F)")) : qsTr("Close") }
           MouseArea { id: a; anchors.fill: parent; hoverEnabled: true
             onClicked: modelData === "pipBtn" ? win.togglePip() : modelData === "minBtn" ? win.minimizeWin() : modelData === "maxBtn" ? win.toggleMax()
                      : modelData === "fsBtn2" ? win.toggleFs() : win.quit() }
@@ -1233,7 +1251,6 @@ C.ApplicationWindow {
       { sep: true },
       { label: qsTr("Settings…"), icon: "settings", kbd: "Ctrl + P", action: () => openSettings() },
       { label: qsTr("Keyboard shortcuts"), icon: "keyboard", kbd: "F1", action: shortcuts },
-      { label: qsTr("Welcome screen"), icon: "info", action: showOnboarding },
       { sep: true },
       // #147: also from the menu (with automatic updates off, this is how to get the next version)
       { label: qsTr("Check for updates"), icon: "download", action: () => System.checkUpdates(true) },
