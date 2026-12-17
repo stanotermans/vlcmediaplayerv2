@@ -617,8 +617,8 @@ def text_menu(c):   # #170: the right-click menu of a text field, and a copied l
     c.eq('none', '[]')
 
 @test
-def tooltips(c):   # #168: what a button does shows after the mouse rests on it and goes again; the details of a file; #169: no Welcome screen in the main menu
-    c.vals, _ = run(c.name, ['view:videos', 'wait:1000', 'log:"before=" + menuBtn.tipShown', 'mouse:46,18', 'wait:900', 'log:"tip=" + menuBtn.tipShown', 'mouse:600,500', 'wait:300', 'log:"gone=" + menuBtn.tipShown',
+def tooltips(c):   # #168: what a button does shows after the mouse rests on it and goes again (on the button itself: on macOS it sits elsewhere); the details of a file; #169: no Welcome screen in the main menu
+    c.vals, _ = run(c.name, ['view:videos', 'wait:1000', 'log:"before=" + menuBtn.tipShown', 'log:(System.testMouseMove(win, menuBtn.mapToItem(null, menuBtn.width / 2, menuBtn.height / 2).x, menuBtn.mapToItem(null, menuBtn.width / 2, menuBtn.height / 2).y), "on")', 'until:3000:menuBtn.tipShown', 'log:"tip=" + menuBtn.tipShown', 'mouse:600,500', 'wait:300', 'log:"gone=" + menuBtn.tipShown',
         'log:(System.factsRead.connect((p, n, t) => player.log("facts=" + (p === vis[0].src) + " " + (n > 1000) + " " + (t > 1e12))), System.fileFacts(vis[0].src), "asked")', 'wait:500'])
     c.eq('before', 'false'); c.eq('tip', 'true'); c.eq('gone', 'false'); c.eq('facts', 'true true true')
 
