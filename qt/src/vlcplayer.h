@@ -232,7 +232,8 @@ private:
   std::mutex m_lock;
   QVideoFrameFormat m_format;
   bool m_fresh = false;                   // m_format is this file's (not the last one's)
-  QSize m_sizedFor, m_fit;                // the frames' size the picture's size was worked out for, and that (#167)
+  QSize m_fmtFit;                         // #167: the size of the picture the frames hold now (set where libVLC asks the format)
+  QSize m_sizedFor;                       // the size the pixel aspect was read for
   int m_stride[3] = {}, m_lines[3] = {};
   std::vector<std::shared_ptr<Picture>> m_pool;
   std::shared_ptr<Picture> m_slots[SLOTS];
