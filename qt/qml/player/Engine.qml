@@ -94,6 +94,9 @@ QtObject {
     const hw = Settings.values.hwDecode || "auto";
     if (hw === "off") o.push(":avcodec-hw=none");
     else if (Qt.platform.os === "windows") o.push(":avcodec-hw=" + (hw === "dxva2" ? "dxva2" : "d3d11va"));
+    // #171: on Linux libVLC's own choice is VA-API, whose pictures Vela copies back from the graphics card: on a Steam
+    // Deck that stuttered with 4K HEVC and broke the picture up. Automatic is the processor there; VA-API on request
+    else if (Qt.platform.os === "linux") o.push(":avcodec-hw=" + (hw === "vaapi" ? "vaapi" : "none"));
     // #144: the preferred audio language (Settings → Audio), like the subtitles' one: libVLC picks the first audio track in
     // one of these languages ("en, nl", or names: "English", "Nederlands"); a file without it plays its own default
     const al = ctl.subs ? ctl.subs.langCodes(Settings.values.audioLang || "").map(c => c.slice(0, 2)) : [];

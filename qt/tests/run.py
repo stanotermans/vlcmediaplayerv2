@@ -840,6 +840,26 @@ def frame_pacing(c):   # #140: frames land on the screen's refreshes evenly (24 
         c.ok(even >= 0.9, f'{round(want)} refreshes each for {even:.0%} of the frames (before #140: about 75-88 % at 144 Hz)')
 
 @test
+def unpaced_frames(c):   # #171: where the screen's refreshes aren't known (Linux, macOS) every frame still reaches the screen: one each picture, not the newest of those that came
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = os.path.join(OUT, c.name, 'media'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    r = subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=60', '-t', '12',
+                        '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', os.path.join(d, 'sixty.mp4')], capture_output=True)
+    if r.returncode: return c.ok(True, f'this ffmpeg makes no test clip: skipped ({r.stderr[-120:]!r})')
+    log = os.path.join(OUT, c.name, 'pacing.txt')
+    if os.path.exists(log): os.remove(log)
+    c.vals, _ = run(c.name, ['play:sixty.mp4', 'wait:10000', 'log:"f=" + player.framesShown'], extra_env={'VLCR_FOLDER': d, 'VLCR_PACING': log, 'VLCR_PACING_IDLE': '1', 'VLCR_NO_PACE': '1'})
+    L = [l.split() for l in open(log)] if os.path.exists(log) else []
+    shows = [int(l[1]) for l in L if l[0] == 'show']
+    if len(shows) < 200: return c.ok(int(c.get('f') or 0) > 100, f'too few frames to tell here ({len(shows)}): {c.get("f")} shown')
+    t0, t1 = shows[0] + 3_000_000, shows[0] + 8_000_000
+    vlc = sum(1 for l in L if l[0] == 'vlc' and t0 <= int(l[1]) < t1)
+    handed = sum(1 for t in shows if t0 <= t < t1)
+    seqs = sorted({int(l[2]) for l in L if l[0] == 'swap' and t0 <= int(l[1]) < t1})
+    lost = sum(max(0, b - a - 1) for a, b in zip(seqs, seqs[1:]))
+    c.ok(vlc > 200 and handed >= vlc - 3 and lost <= 3, f'{vlc} frames from libVLC in 5 s, {handed} to the window, {lost} never on screen')
+
+@test
 def ten_bit(c):   # #164: 10-bit video (HDR) reaches the picture as 10-bit (P010), without libVLC turning each frame into 8 bits; black bars still found
     if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
     d = os.path.join(OUT, c.name, 'media'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)

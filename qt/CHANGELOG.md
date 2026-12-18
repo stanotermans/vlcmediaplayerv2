@@ -1,3 +1,7 @@
+## 3.2.43
+- 🎞️ **No more skipped frames on Linux and macOS** (#171): where Vela doesn't know the screen's refreshes, it showed the newest frame each time the window drew, so when two frames came between two refreshes one was skipped. With a video about as fast as the screen (60 fps on a 60 Hz screen, as on a Steam Deck) that was a small stutter every few seconds. Each frame now gets its own picture. Measured with 143 fps on a 144 Hz screen: no frames lost, before about one a second.
+- 🐧 **Hardware decoding on Linux** (#171): *Automatic* now decodes on the processor. libVLC chose VA-API, whose pictures Vela copies back from the graphics card, and on a Steam Deck that made 4K HEVC stutter and broke the picture up. Choose *VA-API* under *Settings → Performance → Hardware decoding* to decode on the graphics card.
+
 ## 3.2.42
 - 🐛 **TV channels: the picture zoomed into its top left corner** (#167): when a stream went to a higher quality, only a part of the picture showed. This could happen with every stream that has several qualities.
 - 📺 **TV channels in the side panel** (#167): while you watch, the side panel shows the channels, so you can switch without leaving the player.

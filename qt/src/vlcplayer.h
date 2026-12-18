@@ -245,7 +245,10 @@ private:
   qint64 pace();
   void deliver(bool picture);
   void onSwap();
+  void onSynced();
   std::atomic<bool> m_drawing{false};   // (#140) the window draws at every refresh
+  std::atomic<qint64> m_handed{0};      // #171: when a frame went to the window that no picture has taken yet (0: one has)
+  QMetaObject::Connection m_syncConn;
   QPointer<QWindow> m_paceWin;
   QMetaObject::Connection m_paceConn, m_swapConn;
   struct Due { std::shared_ptr<Picture> p; qint64 target; };   // (target: the refresh it goes on; 0: at once)
