@@ -24,6 +24,9 @@ Column {
     SettingRow { label: "Repeat"; Select { path: "repeat"; options: [["off", "Off"], ["one", "Current"], ["all", "All"]] } }
     SettingRow { label: "Shuffle"; Toggle { path: "shuffle" } }
     SettingRow { label: "Autoplay next item"; Toggle { path: "autoNext" } }
+    SettingRow { label: "Move files to the trash after playing"   // #172
+                 info: "A file on this computer that plays to its end goes to the Recycle Bin (Windows) or the Trash, and out of the library. Handy for episodes you only watch once. Undo puts it back; it also stays in the Recycle Bin or Trash until you empty it. Streams and links are never touched."
+                 Toggle { path: "trashAfter" } }
     SettingRow { label: "Resume where you left off"; Select { path: "resumeMode"; options: [["always", "Always"], ["ask", "Ask"], ["never", "Never"]] } }
     SettingRow { label: "Play only the file you choose"; info: "Nothing else is queued after it. Off: the other files of the same list play next."; Toggle { path: "playOne" } }
     SettingRow { label: "Skip interval"; Select { path: "jump"; options: [[5, "5 seconds"], [10, "10 seconds"], [30, "30 seconds"], [60, "1 minute"]] } }

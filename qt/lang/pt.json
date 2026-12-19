@@ -828,5 +828,17 @@
 "Choose a subtitle file first": "Escolha primeiro um ficheiro de legendas",
 "Syncing subtitles: listening…": "A sincronizar legendas: a ouvir…",
 "Couldn't find where the subtitles belong: too little speech here": "Não foi possível encontrar onde ficam as legendas: pouca fala aqui",
-"Subtitles synced: %1 s": "Legendas sincronizadas: %1 s"
+"Subtitles synced: %1 s": "Legendas sincronizadas: %1 s",
+"Recycle Bin": "Reciclagem",
+"Trash": "Lixo",
+"Only files on this computer can go to the %1": "Só os ficheiros deste computador podem ir para: %1",
+"Could not move %1 to the %2": "Não foi possível mover %1 para: %2",
+"%1 is back": "%1 foi reposto",
+"Could not put %1 back. It is still in the %2.": "Não foi possível repor %1. Continua em: %2.",
+"Move to the %1": "Mover para: %1",
+"Move to the trash after playing": "Mover para o lixo depois de reproduzir",
+"%1 moved to the %2": "%1 movido para: %2",
+"Undo": "Anular",
+"Move files to the trash after playing": "Mover os ficheiros para o lixo depois de reproduzir",
+"A file on this computer that plays to its end goes to the Recycle Bin (Windows) or the Trash, and out of the library. Handy for episodes you only watch once. Undo puts it back; it also stays in the Recycle Bin or Trash until you empty it. Streams and links are never touched.": "Um ficheiro deste computador reproduzido até ao fim vai para a Reciclagem (ou o Lixo) e sai da biblioteca. Útil para episódios que só vê uma vez. Anular repõe-no; também fica na Reciclagem ou no Lixo até a esvaziar. Transmissões e links nunca são tocados."
 }

@@ -698,6 +698,20 @@ def convert_steady(c):   # #150: the convert window gets no shorter with another
     hs = c.vals.get('h', []); c.ok(len(hs) == 5 and len(set(hs)) == 1 and int(hs[0].split()[0]) > 250, f'one height in every tab: {hs}')
 
 @test
+def trash_after(c):   # #172: a file played to its end goes to the trash (here a folder of the test's own) and out of the library; Undo puts it back; a stream is never touched; the menu's Move to the trash
+    d = os.path.join(OUT, c.name); trash = os.path.join(d, 'trash'); shutil.rmtree(d, ignore_errors=True); os.makedirs(trash)
+    f = os.path.join(d, 'episode.mp4'); shutil.copy(os.path.join(MEDIA, 'video.mp4'), f)
+    c.vals, _ = run(c.name, ['set:trashAfter=true', 'set:autoNext=false', 'set:repeat="off"', f'playfile:{f}', 'wait:1500', 'log:(pb.seekTo(pb.curDur() - 1.5), "end")',
+                             'until:15000:!!pb.trashed', 'log:"bar=" + trashBar.visible + " " + pb.trashed.name', f'log:"gone=" + (System.fileSize({js(f)}) === 0)',
+                             'log:(pb.undoTrash(), "undo")', 'wait:300', f'log:"back=" + (System.fileSize({js(f)}) > 0)',
+                             'log:"stream=" + pb.canTrash("https://example.com/a.mp4") + " " + pb.canTrash("C:/nothing/here.mp4")',
+                             'set:trashAfter=false', f'playfile:{f}', 'wait:1500', 'log:(pb.trashCurrent(), "menu")', 'until:8000:!!pb.trashed', f'log:"menu=" + (System.fileSize({js(f)}) === 0) + " " + !!current',
+                             'log:(pb.undoTrash(), "undo2")', 'wait:300'],
+                    extra_env={'VLCR_TRASH_DIR': trash})
+    c.eq('bar', 'true episode.mp4'); c.eq('gone', 'true'); c.eq('back', 'true'); c.eq('stream', 'false false'); c.eq('menu', 'true false')
+    c.ok(os.path.exists(f) and not os.listdir(trash), f'the file is back: {os.path.exists(f)}, left in the trash: {os.listdir(trash)}')
+
+@test
 def convert_info(c):   # #150: an ⓘ in the convert window floats over the window: one at a time, and the window keeps its height
     h = 'log:"h=" + Math.round(convertJobs[0].implicitHeight) + " " + Math.round(convertJobs[0].ctl.height)'
     rows = 'convertJobs[0].infoRows()'

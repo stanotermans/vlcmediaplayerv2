@@ -1,3 +1,6 @@
+## 3.2.45
+- 🗑️ **Into the Recycle Bin after watching** (#172): turn on *Settings → Playback → Move files to the trash after playing* (or the player's menu → *More settings*). A file on your computer that plays to its end goes to the Recycle Bin (the Trash on macOS and Linux) and out of the library. Handy for episodes you watch once. A bar with *Undo* puts it back, and it stays in the Recycle Bin until you empty it. Streams and links are never touched. You can also move the file that's playing yourself: ⋯ next to the logo → *Move to the Recycle Bin*.
+
 ## 3.2.44
 - 📺 **Choose the quality of a stream** (#167): click the resolution badge (for example *720p HD*) next to the timeline. It shows *Auto* and the qualities the stream offers. Pick one and it keeps playing at that quality from where it was. This works for TV channels, other streams with several qualities and video sites.
 - 🐛 **TV channels: the brief zoom into the top left corner is gone** (#167): when a stream changed quality, it still sometimes showed a corner of the picture for a moment. Each frame now carries its own size, so a frame from before the switch can't be shown at the new size, or the other way round.

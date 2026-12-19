@@ -828,5 +828,17 @@
 "Choose a subtitle file first": "Scegli prima un file di sottotitoli",
 "Syncing subtitles: listening…": "Sincronizzazione sottotitoli: ascolto…",
 "Couldn't find where the subtitles belong: too little speech here": "Impossibile trovare dove vanno i sottotitoli: poco parlato qui",
-"Subtitles synced: %1 s": "Sottotitoli sincronizzati: %1 s"
+"Subtitles synced: %1 s": "Sottotitoli sincronizzati: %1 s",
+"Recycle Bin": "Cestino",
+"Trash": "Cestino",
+"Only files on this computer can go to the %1": "Solo i file su questo computer possono andare nel %1",
+"Could not move %1 to the %2": "Impossibile spostare %1 nel %2",
+"%1 is back": "%1 è tornato",
+"Could not put %1 back. It is still in the %2.": "Impossibile ripristinare %1. È ancora nel %2.",
+"Move to the %1": "Sposta nel %1",
+"Move to the trash after playing": "Sposta nel cestino dopo la riproduzione",
+"%1 moved to the %2": "%1 spostato nel %2",
+"Undo": "Annulla",
+"Move files to the trash after playing": "Sposta i file nel cestino dopo la riproduzione",
+"A file on this computer that plays to its end goes to the Recycle Bin (Windows) or the Trash, and out of the library. Handy for episodes you only watch once. Undo puts it back; it also stays in the Recycle Bin or Trash until you empty it. Streams and links are never touched.": "Un file su questo computer riprodotto fino alla fine va nel Cestino ed esce dalla libreria. Utile per gli episodi che guardi una volta sola. Annulla lo rimette a posto; resta anche nel Cestino finché non lo svuoti. Stream e link non vengono mai toccati."
 }

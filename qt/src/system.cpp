@@ -244,6 +244,20 @@ QString System::clipboardLinks() const {
   return out.size() <= 50 ? out.join('\n') : QString();
 }
 double System::fileSize(const QString &path) const { const QFileInfo f(path); return f.isFile() ? double(f.size()) : 0; }
+QString System::moveToTrash(const QString &path) const {
+  if (!QFileInfo(path).isFile()) return QString();
+  if (qEnvironmentVariableIsSet("VLCR_TRASH_DIR")) {   // testing: a folder of its own, not the computer's trash
+    const QString to = qEnvironmentVariable("VLCR_TRASH_DIR") + "/" + QFileInfo(path).fileName();
+    QFile::remove(to);
+    return QFile::rename(path, to) ? to : QString();
+  }
+  QString where;
+  return QFile::moveToTrash(path, &where) ? (where.isEmpty() ? QStringLiteral("?") : where) : QString();
+}
+bool System::restoreFromTrash(const QString &inTrash, const QString &path) const {
+  if (inTrash.isEmpty() || inTrash == QLatin1String("?") || QFileInfo::exists(path)) return false;
+  return QFile::rename(inTrash, path);
+}
 QString System::fileTrackLabel(const QString &path) const {
   const QString file = QFileInfo(path).fileName();
   const QStringList parts = QFileInfo(path).completeBaseName().split('.');

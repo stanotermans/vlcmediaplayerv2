@@ -828,5 +828,17 @@
 "Choose a subtitle file first": "Wähle zuerst eine Untertiteldatei",
 "Syncing subtitles: listening…": "Untertitel synchronisieren: höre zu…",
 "Couldn't find where the subtitles belong: too little speech here": "Konnte nicht finden, wohin die Untertitel gehören: zu wenig Sprache hier",
-"Subtitles synced: %1 s": "Untertitel synchronisiert: %1 s"
+"Subtitles synced: %1 s": "Untertitel synchronisiert: %1 s",
+"Recycle Bin": "Papierkorb",
+"Trash": "Papierkorb",
+"Only files on this computer can go to the %1": "Nur Dateien auf diesem Computer können in den %1",
+"Could not move %1 to the %2": "%1 konnte nicht in den %2 verschoben werden",
+"%1 is back": "%1 ist wieder da",
+"Could not put %1 back. It is still in the %2.": "%1 konnte nicht zurückgelegt werden. Es ist noch im %2.",
+"Move to the %1": "In den %1 verschieben",
+"Move to the trash after playing": "Nach dem Abspielen in den Papierkorb",
+"%1 moved to the %2": "%1 in den %2 verschoben",
+"Undo": "Rückgängig",
+"Move files to the trash after playing": "Dateien nach dem Abspielen in den Papierkorb",
+"A file on this computer that plays to its end goes to the Recycle Bin (Windows) or the Trash, and out of the library. Handy for episodes you only watch once. Undo puts it back; it also stays in the Recycle Bin or Trash until you empty it. Streams and links are never touched.": "Eine Datei auf diesem Computer, die bis zum Ende läuft, kommt in den Papierkorb und aus der Bibliothek. Praktisch für Folgen, die du nur einmal schaust. Rückgängig holt sie zurück; sie bleibt auch im Papierkorb, bis du ihn leerst. Streams und Links werden nie angefasst."
 }

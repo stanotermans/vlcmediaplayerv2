@@ -45,6 +45,8 @@ public:
   Q_INVOKABLE void fileFacts(const QString &path);          // its size and date, read in the background → factsRead (#168)
   Q_INVOKABLE QString clipboardLinks() const;               // the links on the clipboard, one per line ("": something else) (#170)
   Q_INVOKABLE double fileSize(const QString &path) const;   // bytes (0: none) (#150)
+  Q_INVOKABLE QString moveToTrash(const QString &path) const;   // #172: into the Recycle Bin / Trash; where it is now ("": it could not)
+  Q_INVOKABLE bool restoreFromTrash(const QString &inTrash, const QString &path) const;   // #172: back where it was (Undo)
   Q_INVOKABLE QString fileTrackLabel(const QString &path) const;   // a subtitle file: the language its name gives (film.en.srt, film.English.forced.srt)
   Q_INVOKABLE QString vlcTrackLabel(const QString &name) const;   // libVLC's "Title - [Language]" the same way
   bool portable() const;

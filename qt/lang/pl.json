@@ -829,5 +829,17 @@
 "Choose a subtitle file first": "Najpierw wybierz plik z napisami",
 "Syncing subtitles: listening…": "Synchronizacja napisów: słucham…",
 "Couldn't find where the subtitles belong: too little speech here": "Nie udało się ustalić, gdzie pasują napisy: za mało mowy tutaj",
-"Subtitles synced: %1 s": "Napisy zsynchronizowane: %1 s"
+"Subtitles synced: %1 s": "Napisy zsynchronizowane: %1 s",
+"Recycle Bin": "Kosz",
+"Trash": "Kosz",
+"Only files on this computer can go to the %1": "Tylko pliki na tym komputerze mogą trafić do: %1",
+"Could not move %1 to the %2": "Nie udało się przenieść %1 do: %2",
+"%1 is back": "Przywrócono %1",
+"Could not put %1 back. It is still in the %2.": "Nie udało się przywrócić %1. Plik jest nadal w: %2.",
+"Move to the %1": "Przenieś do: %1",
+"Move to the trash after playing": "Przenoś do kosza po odtworzeniu",
+"%1 moved to the %2": "%1 przeniesiono do: %2",
+"Undo": "Cofnij",
+"Move files to the trash after playing": "Przenoś pliki do kosza po odtworzeniu",
+"A file on this computer that plays to its end goes to the Recycle Bin (Windows) or the Trash, and out of the library. Handy for episodes you only watch once. Undo puts it back; it also stays in the Recycle Bin or Trash until you empty it. Streams and links are never touched.": "Plik na tym komputerze odtworzony do końca trafia do Kosza i znika z biblioteki. Przydatne przy odcinkach oglądanych tylko raz. Cofnij przywraca go; zostaje też w Koszu, dopóki go nie opróżnisz. Strumienie i linki nigdy nie są ruszane."
 }

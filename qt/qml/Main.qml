@@ -1148,6 +1148,23 @@ C.ApplicationWindow {
         T { id: osdText; anchors.centerIn: parent; color: "#ffffff" }
         Timer { id: osdTimer; interval: 1500; onTriggered: osdBox.opacity = 0 }
       }
+      Rectangle {   // #172: "Moved to the Recycle Bin" with Undo; goes after 10 s
+        id: trashBar
+        readonly property var t: pb.trashed
+        anchors.horizontalCenter: parent.horizontalCenter; y: 16
+        width: trashRow.implicitWidth + 24; height: 44; radius: 22; color: "#e6000000"
+        visible: !!t; z: 7
+        onTChanged: if (t) trashT.restart()
+        Timer { id: trashT; interval: 10000; onTriggered: pb.trashed = null }
+        Row {
+          id: trashRow
+          anchors.centerIn: parent; spacing: 10
+          T { anchors.verticalCenter: parent.verticalCenter; color: "#ffffff"; width: Math.min(implicitWidth, 420); elide: Text.ElideMiddle
+              text: trashBar.t ? qsTr("%1 moved to the %2").arg(trashBar.t.name).arg(pb.trashName) : "" }
+          Button { anchors.verticalCenter: parent.verticalCenter; compact: true; kind: "primary"; text: qsTr("Undo"); onClicked: pb.undoTrash() }
+          IconButton { anchors.verticalCenter: parent.verticalCenter; name: "x"; tip: qsTr("Close"); onClicked: pb.trashed = null }
+        }
+      }
       Rectangle {   // #79: "Continue from 12:34?" when Resume is set to Ask (like VLC's own bar); goes after 10 s
         id: resumeBar
         readonly property real at: pb.resumeOffer
@@ -1229,6 +1246,7 @@ C.ApplicationWindow {
           { label: qsTr("Global settings…"), icon: "general", kbd: "Ctrl + P", action: () => openSettings() },
           { label: qsTr("Media information"), icon: "info", kbd: "Ctrl + I", action: () => mediaInfo(), disabled: !it },
           { label: qsTr("Statistics"), icon: "info", checked: statsOn, action: () => statsOn = !statsOn, disabled: !it },   // #171
+          { label: qsTr("Move to the trash after playing"), checked: !!Settings.values.trashAfter, action: () => Settings.set("trashAfter", !Settings.values.trashAfter) },   // #172
           { label: qsTr("Keyboard shortcuts"), icon: "keyboard", kbd: "F1", action: shortcuts }].concat() },
       { label: qsTr("Playlist"), icon: "playlist", sub: () => [
           { label: qsTr("Show queue"), icon: "queue", kbd: "Q", action: toggleQueue },
@@ -1253,6 +1271,7 @@ C.ApplicationWindow {
       { label: qsTr("Media information"), icon: "info", kbd: "Ctrl + I", action: mediaInfo, disabled: !current },
       { label: qsTr("Statistics"), icon: "info", checked: statsOn, action: () => statsOn = !statsOn, disabled: !current },   // #171
       { label: qsTr("Compress or convert…"), icon: "download", action: () => convertDialog(current), disabled: !current || current.remote },   // #150
+      { label: qsTr("Move to the %1").arg(pb.trashName), icon: "trash", danger: true, action: () => pb.trashCurrent(), disabled: !current || !pb.canTrash(current.src) },   // #172
       { sep: true },
       { label: qsTr("Settings…"), icon: "settings", kbd: "Ctrl + P", action: () => openSettings() },
       { label: qsTr("Keyboard shortcuts"), icon: "keyboard", kbd: "F1", action: shortcuts },

@@ -183,6 +183,42 @@ QtObject {
     if (t > d * 0.95) library.setWatched([it.src], true);
     library.setPosition(it.src, Settings.values.resume && t > 5 && t < d - 5 ? Math.floor(t) : 0);
   }
+  // ---------- #172: a file played to its end (or by the menu) into the Recycle Bin / Trash, with Undo ----------
+  readonly property string trashName: Qt.platform.os === "windows" ? qsTr("Recycle Bin") : qsTr("Trash")
+  property var trashed: null           // { src, where, name }: the last one, for Undo
+  property var trashQueue: []          // [{ src, tries }]: waiting for the player to let go of the file
+  function canTrash(src) { return !!src && !/^[a-z][a-z0-9+.-]+:\/\//i.test(src) && System.fileSize(src) > 0; }
+  function trashLater(src) { trashQueue = trashQueue.filter(x => x.src !== src).concat([{ src: src, tries: 0 }]); trashTimer.restart(); }
+  function trashCurrent() {   // the menu: stop it, then into the trash
+    if (!it || !canTrash(it.src)) return osd(qsTr("Only files on this computer can go to the %1").arg(trashName));
+    const src = it.src;
+    stop();
+    trashLater(src);
+  }
+  property Timer trashTimer: Timer {
+    interval: 400
+    onTriggered: {
+      const left = [];
+      for (const x of pb.trashQueue) {
+        if (pb.it && pb.it.src === x.src && pb.player.playing) continue;   // (playing it again, Repeat all with one file: it stays)
+        const where = System.moveToTrash(x.src);
+        if (where) {
+          pb.library.remove([x.src]);
+          pb.trashed = { src: x.src, where: where, name: x.src.split(/[\\/]/).pop() };
+          System.testLog("trashed " + x.src);
+        } else if (++x.tries < 12) left.push(x);
+        else pb.osd(qsTr("Could not move %1 to the %2").arg(x.src.split(/[\\/]/).pop()).arg(pb.trashName));
+      }
+      pb.trashQueue = left;
+      if (left.length) restart();
+    }
+  }
+  function undoTrash() {
+    const t = trashed; trashed = null;
+    if (!t) return;
+    if (System.restoreFromTrash(t.where, t.src)) { ctl.rescan(); osd(qsTr("%1 is back").arg(t.name)); }
+    else osd(qsTr("Could not put %1 back. It is still in the %2.").arg(t.name).arg(trashName));
+  }
   property Timer saver: Timer { interval: 5000; repeat: true; running: pb.player && pb.player.playing; onTriggered: pb.savePos() }
   property Connections events: Connections {
     target: pb.player
@@ -191,8 +227,13 @@ QtObject {
       if (pb.it.channel) return pb.osd(qsTr("%1 has stopped broadcasting").arg(pb.it.name));   // #165: never on to the next channel by itself
       pb.library.setPosition(pb.it.src, 0); pb.library.setWatched([pb.it.src], true);
       if (pb.ab.b !== null) { pb.seekTo(pb.ab.a); pb.player.play(); return; }   // B at the very end
-      if (Settings.values.repeat === "one") { pb.seekTo(0); pb.player.play(); }
-      else if (Settings.values.autoNext || Settings.values.repeat === "all") pb.step(1, true);
+      if (Settings.values.repeat === "one") { pb.seekTo(0); pb.player.play(); return; }
+      const done = pb.it.src;
+      if (Settings.values.autoNext || Settings.values.repeat === "all") pb.step(1, true);
+      if (Settings.values.trashAfter && pb.canTrash(done)) {   // #172 (nothing after it: stopped, so the player lets go of the file)
+        if (pb.it && pb.it.src === done) pb.stop();
+        pb.trashLater(done);
+      }
     }
     function onFailed() { pb.osd(pb.it && pb.it.channel ? qsTr("%1 can't be played now. It may be off the air, or not available in your country.").arg(pb.it.name) : qsTr("Cannot play this file")); }
     function onStateChanged() { if (!pb.player.playing && pb.player.active) pb.savePos(); }

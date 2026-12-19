@@ -828,5 +828,17 @@
 "Choose a subtitle file first": "Elige primero un archivo de subtítulos",
 "Syncing subtitles: listening…": "Sincronizando subtítulos: escuchando…",
 "Couldn't find where the subtitles belong: too little speech here": "No se encontró dónde van los subtítulos: poca voz aquí",
-"Subtitles synced: %1 s": "Subtítulos sincronizados: %1 s"
+"Subtitles synced: %1 s": "Subtítulos sincronizados: %1 s",
+"Recycle Bin": "Papelera de reciclaje",
+"Trash": "Papelera",
+"Only files on this computer can go to the %1": "Solo los archivos de este equipo pueden ir a la %1",
+"Could not move %1 to the %2": "No se pudo mover %1 a la %2",
+"%1 is back": "%1 ha vuelto",
+"Could not put %1 back. It is still in the %2.": "No se pudo restaurar %1. Sigue en la %2.",
+"Move to the %1": "Mover a la %1",
+"Move to the trash after playing": "Mover a la papelera al terminar",
+"%1 moved to the %2": "%1 movido a la %2",
+"Undo": "Deshacer",
+"Move files to the trash after playing": "Mover los archivos a la papelera al terminar",
+"A file on this computer that plays to its end goes to the Recycle Bin (Windows) or the Trash, and out of the library. Handy for episodes you only watch once. Undo puts it back; it also stays in the Recycle Bin or Trash until you empty it. Streams and links are never touched.": "Un archivo de este equipo que se reproduce hasta el final va a la Papelera y sale de la biblioteca. Útil para episodios que solo ves una vez. Deshacer lo devuelve; además queda en la Papelera hasta que la vacíes. Las transmisiones y los enlaces nunca se tocan."
 }

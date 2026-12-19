@@ -71,6 +71,7 @@
   "repeat": "off",
   "shuffle": false,
   "autoNext": true,
+  "trashAfter": false,
   "volume": 0.8,
   "aspect": "",
   "deinterlace": "auto",
