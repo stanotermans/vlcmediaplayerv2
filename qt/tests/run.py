@@ -875,16 +875,18 @@ def ten_bit(c):   # #164: 10-bit video (HDR) reaches the picture as 10-bit (P010
     c.ok(tb.get('valid') and 40 <= (tb.get('t') or 0) <= 48 and 264 <= (tb.get('h') or 0) <= 280, f'black bars in a 10-bit picture: top {tb.get("t")}, height {tb.get("h")}')
 
 @test
-def hw_decode(c):   # #159: hardware decoding asked for by name (Windows: D3D11VA, or DXVA2), Off: the processor; the graphics card preference
-    win = sys.platform == 'win32'
+def hw_decode(c):   # #159: hardware decoding asked for by name (Windows: D3D11VA, or DXVA2), Off: the processor; the graphics card preference; #171: Linux: Automatic is the processor, VA-API on request
+    win = sys.platform == 'win32'; lin = sys.platform.startswith('linux')
     fake = os.path.join(OUT, c.name, 'not-vela.exe').replace(os.sep, '/')
     c.vals, _ = run(c.name, PLAY('video.mp4', 1500) + ['log:"auto=" + en.options(current.src).filter(o => /avcodec-hw/.test(o)).join(",")',
                     'set:hwDecode="dxva2"', 'log:"dxva2=" + en.options(current.src).filter(o => /avcodec-hw/.test(o)).join(",")',
+                    'set:hwDecode="vaapi"', 'log:"vaapi=" + en.options(current.src).filter(o => /avcodec-hw/.test(o)).join(",")',
                     'set:hwDecode="off"', 'wait:1200', 'log:"off=" + en.options(current.src).filter(o => /avcodec-hw/.test(o)).join(",")', 'log:"playing=" + player.playing',
                     f'log:"g0=" + System.gpuPreference({json.dumps(fake)})', f'log:"set=" + System.setGpuPreference(2, {json.dumps(fake)})', f'log:"g2=" + System.gpuPreference({json.dumps(fake)})',
                     f'log:"del=" + System.setGpuPreference(0, {json.dumps(fake)})', f'log:"g3=" + System.gpuPreference({json.dumps(fake)})'])
-    c.ok(c.get('auto') == (':avcodec-hw=d3d11va' if win else ''), f'Automatic: {c.get("auto")!r}')
-    c.ok(c.get('dxva2') == (':avcodec-hw=dxva2' if win else ''), f'DXVA2: {c.get("dxva2")!r}')
+    c.ok(c.get('auto') == (':avcodec-hw=d3d11va' if win else ':avcodec-hw=none' if lin else ''), f'Automatic: {c.get("auto")!r}')
+    c.ok(c.get('dxva2') == (':avcodec-hw=dxva2' if win else ':avcodec-hw=none' if lin else ''), f'DXVA2: {c.get("dxva2")!r}')
+    if lin: c.ok(c.get('vaapi') == ':avcodec-hw=vaapi', f'VA-API: {c.get("vaapi")!r}')
     c.ok(c.get('off') == ':avcodec-hw=none' and c.get('playing') == 'true', f'Off: {c.get("off")!r}, playing again: {c.get("playing")}')
     if win: c.ok((c.get('g0'), c.get('set'), c.get('g2'), c.get('del'), c.get('g3')) == ('0', 'true', '2', 'true', '0'), f'graphics card preference: {c.get("g0")} {c.get("set")} {c.get("g2")} {c.get("del")} {c.get("g3")}')
 
