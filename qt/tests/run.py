@@ -383,33 +383,34 @@ def sub_sync_offset(c):   # #163: auto-sync works out the delay that lays the su
         l = 1.2 + (i * 7 % 5) * 0.4; cues.append({'s': round(t, 2), 'e': round(t + l, 2), 'h': 'x'}); t += l + 0.6 + (i * 3 % 4) * 0.7
     late = [{'s': q['s'] + 2.3, 'e': q['e'] + 2.5} for q in cues]
     early = [{'s': q['s'] - 4.15, 'e': q['e'] - 4.15} for q in cues]
+    long = [{'s': q['s'] + 1.5, 'e': q['e'] + 1.5 + 1.0} for q in cues]   # (speech a second longer than each line: the starts decide)
     q = lambda v: json.dumps(v, separators=(',', ':'))
     c.vals, _ = run(c.name, ['wait:500', f'log:"late=" + sb.syncOffset({q(cues)}, {q(late)}, 0, 70)', f'log:"early=" + sb.syncOffset({q(cues)}, {q(early)}, 0, 70)',
-                             f'log:"none=" + sb.syncOffset({q(cues)}, [{{"s":10,"e":11}}], 0, 70)'])
-    c.eq('late', '2.3'); c.eq('early', '-4.15'); c.eq('none', 'null')
+                             f'log:"none=" + sb.syncOffset({q(cues)}, [{{"s":10,"e":11}}], 0, 70)', f'log:"long=" + sb.syncOffset({q(cues)}, {q(long)}, 0, 70)'])
+    c.eq('late', '2.3'); c.eq('early', '-4.15'); c.eq('none', 'null'); c.eq('long', '1.5')
 
 @test
-def sub_sync(c):   # #163: with Whisper (tiny model): a subtitle file 1.5 s too early for a speech sample is synced by one click
+def sub_sync(c):   # #163: with Whisper (tiny model): a subtitle file 1.5 s too late for a speech sample is synced by one click
     f = os.path.join(A.media, 'extra', 'speech.wav')
     models = os.environ.get('VLCR_WHISPER_MODELS', '')
     if not models: return c.ok(True, 'no Whisper model given (VLCR_WHISPER_MODELS): skipped')
     if not os.path.exists(f) or not os.path.exists(os.path.join(models, 'ggml-tiny.bin')):
         return c.ok(not os.environ.get('CI'), f'no extra/speech.wav or no tiny model in {models}')
-    # (what Whisper hears in the sample: its lines from live_subs, here 1.5 s earlier)
-    srt = os.path.join(OUT, c.name, 'early.srt'); os.makedirs(os.path.dirname(srt), exist_ok=True)
+    # (what Whisper hears in the sample: its lines from live_subs, here 1.5 s later)
+    srt = os.path.join(OUT, c.name, 'late.srt'); os.makedirs(os.path.dirname(srt), exist_ok=True)
     c.vals, _ = run(c.name, ['set:liveModel="tiny"', 'set:liveLang="en"', f'playfile:{f}', 'wait:2500', 'pause', 'seek:0', 'wait:300', 'log:(sb.startLive(), "live")',
                              'until:180000:!!sb.cues && sb.cues.length >= 2 && sb.live.doneUntil >= 10', 'log:"lines=" + JSON.stringify((sb.cues || []).map(x => [x.s, x.e]))', 'log:(sb.toggleLive(), "off")'],
                     extra_env=dict({'VLCR_WHISPER_MODELS': models}, **({'VLCR_WHISPER_CPU': '1'} if os.environ.get('CI') and sys.platform == 'darwin' else {})))
     lines = json.loads(c.get('lines') or '[]')
     if len(lines) < 2: return c.ok(False, f'Whisper heard too little: {lines}')
     def ts(x): x = max(0.0, x); return f'{int(x // 3600):02}:{int(x % 3600 // 60):02}:{int(x % 60):02},{int(round(x % 1 * 1000)) % 1000:03}'
-    open(srt, 'w', encoding='utf-8').write(''.join(f'{i + 1}\n{ts(a - 1.5)} --> {ts(b - 1.5)}\nline {i + 1}\n\n' for i, (a, b) in enumerate(lines)))
+    open(srt, 'w', encoding='utf-8').write(''.join(f'{i + 1}\n{ts(a + 1.5)} --> {ts(b + 1.5)}\nline {i + 1}\n\n' for i, (a, b) in enumerate(lines)))
     c.vals, _ = run(c.name, ['set:liveModel="tiny"', 'set:liveLang="en"', f'playfile:{f}', 'wait:2500', 'pause', 'seek:0', 'wait:300', f'log:(sb.addFile({js(srt)}, true), "added")', 'until:5000:sb.canSync',
                              'log:(sb.autoSync(), "sync=" + sb.syncing)', 'until:180000:!sb.syncing', 'log:"delay=" + sb.delay.toFixed(2)'],
                     extra_env=dict({'VLCR_WHISPER_MODELS': models}, **({'VLCR_WHISPER_CPU': '1'} if os.environ.get('CI') and sys.platform == 'darwin' else {})))
     c.eq('sync', 'true')
     d = float(c.get('delay') or 0)
-    c.ok(abs(d - 1.5) <= 0.35, f'the delay found: {d} (want 1.5)')
+    c.ok(abs(d + 1.5) <= 0.35, f'the delay found: {d} (want -1.5)')
 
 @test
 def live_subs(c):   # #132: live subtitles: Whisper (tiny model) writes what is said in a speech sample as a subtitle track (paused: it works ahead), which can be saved as .srt

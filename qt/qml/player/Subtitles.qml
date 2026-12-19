@@ -204,8 +204,10 @@ QtObject {
     syncTimer.restart();
     osd(qsTr("Syncing subtitles: listening…"));
   }
-  // the delay that lays the cues (shown at s + delay) best over the speech Whisper heard: the most time with both, in steps
-  // of 0.05 s up to a minute either way. null when nothing stands out (too little speech, or no subtitles there).
+  // the delay that lays the cues (shown at s + delay) best over the speech Whisper heard, in steps of 0.05 s up to a minute
+  // either way: the most subtitle time with speech, less half the subtitle time without. Where several delays do that
+  // as well (a line shorter than the speech under it), the one where lines start as someone starts to speak. null when
+  // nothing stands out (too little speech, or no subtitles there).
   function syncOffset(cues, segs, from, to, sp) {
     sp = sp || 1;
     const speech = segs.filter(g => g.e > g.s).map(g => [g.s, g.e]);
@@ -214,19 +216,31 @@ QtObject {
     const near = cues.map(c => [c.s / sp, c.e / sp]).filter(c => c[1] > from - 70 && c[0] < to + 70);
     if (!near.length) return null;
     function overlap(d) {
-      let sum = 0;
+      let sum = 0, shown = 0;
       for (const c of near) {
         const a = c[0] + d, b = c[1] + d;
         if (b <= from || a >= to) continue;
+        shown += Math.min(b, to) - Math.max(a, from);
         for (const g of speech) { const x = Math.max(a, g[0]), y = Math.min(b, g[1]); if (y > x) sum += y - x; }
       }
-      return sum;
+      return [sum, sum - 0.5 * Math.max(0, shown - sum)];
     }
-    let best = 0, bestD = 0; const all = [];
-    for (let i = -1200; i <= 1200; i++) { const d = i * 0.05, v = overlap(d); all.push(v); if (v > best) { best = v; bestD = d; } }
-    all.sort((a, b) => a - b);
-    const typical = all[Math.floor(all.length / 2)];
-    return best >= talk * 0.35 && best >= typical * 1.5 + 1 ? Math.round(bestD * 20) / 20 : null;
+    function onsets(d) {   // how far the lines' starts are from where speech starts (at most 2 s each)
+      let cost = 0;
+      for (const c of near) {
+        const a = c[0] + d; if (a < from || a >= to) continue;
+        let m = 2; for (const g of speech) m = Math.min(m, Math.abs(a - g[0])); cost += m;
+      }
+      return cost;
+    }
+    const all = [];
+    let best = -1e9;
+    for (let i = -1200; i <= 1200; i++) { const d = i * 0.05, v = overlap(d); all.push({ d: d, over: v[0], score: v[1] }); if (v[1] > best) best = v[1]; }
+    const top = all.filter(x => x.score >= best - Math.max(0.05, Math.abs(best) * 0.01));
+    let pick = top[0], pickCost = 1e9;
+    for (const x of top) { const k = onsets(x.d); if (k < pickCost - 1e-9) { pick = x; pickCost = k; } }
+    const typical = all.map(x => x.over).sort((a, b) => a - b)[Math.floor(all.length / 2)];
+    return pick.over >= talk * 0.35 && pick.over >= typical * 1.5 + 1 ? Math.round(pick.d * 20) / 20 : null;
   }
   function finishSync() {
     if (!syncing) return;
