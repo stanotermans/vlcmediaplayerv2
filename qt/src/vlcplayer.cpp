@@ -50,6 +50,10 @@ struct title_desc { int64_t duration; char *name; unsigned flags; };   // libvlc
 // libvlc_media_track_t and libvlc_video_track_t (libVLC 3), for the pixel aspect ratio and 360° video (#78)
 struct video_track { unsigned height, width, sar_num, sar_den, fr_num, fr_den; int orientation, projection; float yaw, pitch, roll, fov; };
 struct media_track { uint32_t codec, fourcc; int id; int type; int profile, level; void *detail; unsigned bitrate; char *language, *description; };
+struct media_stats {   // libvlc_media_stats_t (libVLC 3), for the statistics panel (#171)
+  int read_bytes; float input_bitrate; int demux_read_bytes; float demux_bitrate; int demux_corrupted, demux_discontinuity;
+  int decoded_video, decoded_audio, displayed_pictures, lost_pictures, played_abuffers, lost_abuffers, sent_packets, sent_bytes; float send_bitrate;
+};
 static struct {
   libvlc_instance_t *(*new_)(int, const char *const *);
   const char *(*get_version)();
@@ -97,6 +101,7 @@ static struct {
   int (*get_title)(libvlc_media_player_t *);
   void (*set_title)(libvlc_media_player_t *, int);
   void (*log_set)(libvlc_instance_t *, void (*)(void *, int, const void *, const char *, va_list), void *);
+  int (*media_get_stats)(libvlc_media_t *, media_stats *);
 } vlc;
 // the log (Settings → General → Save a log)
 static std::mutex logLock;
@@ -186,7 +191,7 @@ static libvlc_instance_t *startLib(const QStringList &startArgs, bool quiet, QSt
   LOAD(audio_get_track_description, "libvlc_audio_get_track_description") LOAD(audio_get_track, "libvlc_audio_get_track")
   LOAD(audio_set_track, "libvlc_audio_set_track") LOAD(track_description_list_release, "libvlc_track_description_list_release")
   LOAD(video_get_spu_description, "libvlc_video_get_spu_description") LOAD(video_set_spu, "libvlc_video_set_spu") LOAD(video_set_spu_delay, "libvlc_video_set_spu_delay")
-  LOAD(mp_get_media, "libvlc_media_player_get_media") LOAD(media_tracks_get, "libvlc_media_tracks_get") LOAD(media_tracks_release, "libvlc_media_tracks_release")
+  LOAD(media_get_stats, "libvlc_media_get_stats") LOAD(mp_get_media, "libvlc_media_player_get_media") LOAD(media_tracks_get, "libvlc_media_tracks_get") LOAD(media_tracks_release, "libvlc_media_tracks_release")
   LOAD(mp_new_from_media, "libvlc_media_player_new_from_media") LOAD(mp_release, "libvlc_media_player_release")
   LOAD(mp_play, "libvlc_media_player_play") LOAD(mp_set_pause, "libvlc_media_player_set_pause") LOAD(mp_stop, "libvlc_media_player_stop")
   LOAD(mp_get_time, "libvlc_media_player_get_time") LOAD(mp_set_time, "libvlc_media_player_set_time")
@@ -225,7 +230,7 @@ static libvlc_instance_t *startLib(const QStringList &startArgs, bool quiet, QSt
   }
 #endif
   // --quiet also keeps libVLC's messages from the log; with the log on they are wanted
-  QList<QByteArray> keep = { "--no-video-title-show", "--no-sub-autodetect-file", quiet ? "--quiet" : "--verbose=2", "--no-osd", "--no-snapshot-preview", "--no-stats", "--no-lua" };
+  QList<QByteArray> keep = { "--no-video-title-show", "--no-sub-autodetect-file", quiet ? "--quiet" : "--verbose=2", "--no-osd", "--no-snapshot-preview", "--no-lua" };   // (#171: with libVLC's statistics, as VLC: the statistics panel)
 #ifdef _WIN32
   // #142: libVLC's plugin cache (plugins/plugins.dat) only counts when every plugin's size and time match what it lists.
   // The installer gives the files new times, so libVLC ignored it and loaded all ~300 plugin DLLs at every start: after
@@ -418,7 +423,7 @@ void VlcPlayer::open(const QString &src, qint64 startMs, const QStringList &opti
   }
   for (const QString &o : opts) vlc.media_add_option(m, o.toUtf8().constData());
   auto *mp = vlc.mp_new_from_media(m); vlc.media_release(m);
-  m_mp = mp; m_frames = 0; m_state = 0; m_last = QVideoFrame();
+  m_mp = mp; m_frames = 0; m_toWindow = 0; m_skipped = 0; m_state = 0; m_last = QVideoFrame();
   m_ideal = m_period = m_prevIdeal = 0; m_arrive = 0; m_target = 0; m_steady = 0;   // (#140: libVLC has stopped this file)
   { std::lock_guard<std::mutex> g(m_lock); m_due.clear(); m_fresh = false; m_fmtFit = QSize(); }
   m_handed = 0;
@@ -867,12 +872,44 @@ QVariantMap VlcPlayer::autoCrop() const {
   return { { "t", side(m_bars.top(), f.height(), p.height()) }, { "b", side(f.height() - 1 - m_bars.bottom(), f.height(), p.height()) },
            { "l", side(m_bars.left(), f.width(), p.width()) }, { "r", side(f.width() - 1 - m_bars.right(), f.width(), p.width()) } };
 }
+// #171: what the statistics panel shows: libVLC's counts (decoded, shown and lost frames, damaged data, the input's rate)
+// and Vela's (frames libVLC handed over, those that went to the window and those left out), the frames' format and size,
+// and whether the screen's refreshes are known. The panel works out the rates from two of these a second apart.
+QVariantMap VlcPlayer::stats() const {
+  QVariantMap m{ { "fromVlc", m_frames.load() }, { "toWindow", m_toWindow.load() }, { "skipped", m_skipped.load() },
+                 { "chroma", QString::fromLatin1(g_chromaIn).trimmed() }, { "frame", QString("%1 × %2").arg(m_frameSize.width()).arg(m_frameSize.height()) } };
+  qint64 last = 0, vp = 0;
+  if (VSync::grid(&last, &vp) && vp > 0 && !qEnvironmentVariableIsSet("VLCR_NO_PACE")) m["hz"] = 1e9 / double(vp);
+  auto *mp = MP(m_mp);
+  if (!mp) return m;
+  if (libvlc_media_t *md = vlc.mp_get_media(mp)) {
+    media_stats s{};
+    if (vlc.media_get_stats(md, &s)) {
+      m["decoded"] = s.decoded_video; m["displayed"] = s.displayed_pictures; m["lost"] = s.lost_pictures;
+      m["corrupted"] = s.demux_corrupted; m["discontinuity"] = s.demux_discontinuity; m["lostAudio"] = s.lost_abuffers;
+      m["inputKbps"] = double(s.input_bitrate) * 8000.0; m["readBytes"] = s.read_bytes;   // (libVLC's rate: bytes per millisecond)
+    }
+    media_track **t = nullptr; const unsigned n = vlc.media_tracks_get(md, &t);
+    for (unsigned i = 0; i < n; i++) if (t[i]->type == 1 && t[i]->detail) {
+      const auto *v = static_cast<video_track *>(t[i]->detail);
+      char cc[5] = {}; std::memcpy(cc, &t[i]->codec, 4);
+      m["codec"] = QString::fromLatin1(cc).trimmed();
+      if (v->fr_den) m["fps"] = double(v->fr_num) / v->fr_den;
+      break;
+    }
+    if (t) vlc.media_tracks_release(t, n);
+    vlc.media_release(md);
+  }
+  return m;
+}
+
 QVariantMap VlcPlayer::testBars() const {
   const QRect c = m_last.isValid() ? contentOf(m_last) : QRect();
   QVariantMap m{ { "valid", !c.isNull() }, { "t", c.top() }, { "l", c.left() }, { "w", c.width() }, { "h", c.height() } };
   m["asked"] = QString("%1x%2 lines %3 pitch %4").arg(g_fmtIn.width()).arg(g_fmtIn.height()).arg(g_fmtLines.width()).arg(g_fmtLines.height());
   m["chroma"] = QString::fromLatin1(g_chromaIn);
-  m["viewport"] = QString("%1x%2").arg(m_format.viewport().width()).arg(m_format.viewport().height());
+  const QRect shownPart = m_last.isValid() ? m_last.surfaceFormat().viewport() : m_format.viewport();   // (the frame on screen's own)
+  m["viewport"] = QString("%1x%2").arg(shownPart.width()).arg(shownPart.height());
   QVideoFrame fr(m_last);
   if (fr.isValid() && fr.map(QVideoFrame::ReadOnly)) {   // (the raw picture: its format, line length and some Y values)
     m["fmt"] = int(fr.pixelFormat()); m["size"] = QString("%1x%2").arg(fr.width()).arg(fr.height());
@@ -969,7 +1006,7 @@ void *VlcPlayer::onLock(void *opaque, void **planes) {
     p->data = QByteArray(bytes, Qt::Uninitialized);
     self->m_pool.push_back(p);
   }
-  p->size = self->m_format.frameSize();
+  p->size = self->m_format.frameSize(); p->fit = self->m_fmtFit;
   for (int i = 0; i < 3; i++) { p->stride[i] = self->m_stride[i]; p->lines[i] = self->m_lines[i]; }
   uchar *at = reinterpret_cast<uchar *>(p->data.data());
   for (int i = 0; i < 3; i++) { planes[i] = at; at += qsizetype(p->stride[i]) * p->lines[i]; }
@@ -1060,11 +1097,20 @@ void VlcPlayer::deliver(bool picture) {
         p = m_due.front().p; m_due.pop_front(); took++;
       }
     }
+    if (took > 1) m_skipped += took - 1;   // (#171: for the statistics)
     waiting = !m_due.empty();
     if (g_paceClock.isValid() && had) { char b[120]; snprintf(b, sizeof b, "deliver pic=%d had=%d took=%d paced=%d", int(picture), had, took, int(paced)); paceNote(b, 0); }
     f = m_format;
   }
-  if (p && m_mp && p->size == f.frameSize()) { if (!paced) m_handed = now; show(QVideoFrame(std::make_unique<PictureBuffer>(p, f))); }
+  if (p && m_mp && p->size == f.frameSize()) {
+    // #167: the part of the frame that is the picture, the frame's own: poll() sets it on the format up to 50 ms later, so
+    // at a stream's switch to another quality a frame showed with the other quality's part for a moment
+    const QSize v = f.viewport().size();
+    if (p->fit.isValid() && (std::abs(p->fit.width() - v.width()) > 1 || std::abs(p->fit.height() - v.height()) > 1)) f.setViewport(QRect(QPoint(), p->fit));
+    if (!paced) m_handed = now;
+    m_toWindow++;
+    show(QVideoFrame(std::make_unique<PictureBuffer>(p, f)));
+  }
   if (waiting && !m_drawing.load() && w) w->update();     // (start drawing at every refresh: see onSwap)
 }
 

@@ -377,6 +377,41 @@ def max_volume(c):   # #139: the maximum volume holds for the bar, the keys and 
     c.eq('bar', '0.8 80'); c.eq('key', '0.8 80'); c.ok((c.get('boost') or '').endswith(' 80'), f'with the boost still at most 80: {c.get("boost")}'); c.eq('free', '1 100')
 
 @test
+def sub_sync_offset(c):   # #163: auto-sync works out the delay that lays the subtitles over the speech (subtitles 2.3 s early: +2.3), and gives up without speech
+    cues, t = [], 3.0
+    for i in range(25):
+        l = 1.2 + (i * 7 % 5) * 0.4; cues.append({'s': round(t, 2), 'e': round(t + l, 2), 'h': 'x'}); t += l + 0.6 + (i * 3 % 4) * 0.7
+    late = [{'s': q['s'] + 2.3, 'e': q['e'] + 2.5} for q in cues]
+    early = [{'s': q['s'] - 4.15, 'e': q['e'] - 4.15} for q in cues]
+    q = lambda v: json.dumps(v, separators=(',', ':'))
+    c.vals, _ = run(c.name, ['wait:500', f'log:"late=" + sb.syncOffset({q(cues)}, {q(late)}, 0, 70)', f'log:"early=" + sb.syncOffset({q(cues)}, {q(early)}, 0, 70)',
+                             f'log:"none=" + sb.syncOffset({q(cues)}, [{{"s":10,"e":11}}], 0, 70)'])
+    c.eq('late', '2.3'); c.eq('early', '-4.15'); c.eq('none', 'null')
+
+@test
+def sub_sync(c):   # #163: with Whisper (tiny model): a subtitle file 1.5 s too early for a speech sample is synced by one click
+    f = os.path.join(A.media, 'extra', 'speech.wav')
+    models = os.environ.get('VLCR_WHISPER_MODELS', '')
+    if not models: return c.ok(True, 'no Whisper model given (VLCR_WHISPER_MODELS): skipped')
+    if not os.path.exists(f) or not os.path.exists(os.path.join(models, 'ggml-tiny.bin')):
+        return c.ok(not os.environ.get('CI'), f'no extra/speech.wav or no tiny model in {models}')
+    # (what Whisper hears in the sample: its lines from live_subs, here 1.5 s earlier)
+    srt = os.path.join(OUT, c.name, 'early.srt'); os.makedirs(os.path.dirname(srt), exist_ok=True)
+    c.vals, _ = run(c.name, ['set:liveModel="tiny"', 'set:liveLang="en"', f'playfile:{f}', 'wait:2500', 'pause', 'seek:0', 'wait:300', 'log:(sb.startLive(), "live")',
+                             'until:180000:!!sb.cues && sb.cues.length >= 2 && sb.live.doneUntil >= 10', 'log:"lines=" + JSON.stringify((sb.cues || []).map(x => [x.s, x.e]))', 'log:(sb.toggleLive(), "off")'],
+                    extra_env=dict({'VLCR_WHISPER_MODELS': models}, **({'VLCR_WHISPER_CPU': '1'} if os.environ.get('CI') and sys.platform == 'darwin' else {})))
+    lines = json.loads(c.get('lines') or '[]')
+    if len(lines) < 2: return c.ok(False, f'Whisper heard too little: {lines}')
+    def ts(x): x = max(0.0, x); return f'{int(x // 3600):02}:{int(x % 3600 // 60):02}:{int(x % 60):02},{int(round(x % 1 * 1000)) % 1000:03}'
+    open(srt, 'w', encoding='utf-8').write(''.join(f'{i + 1}\n{ts(a - 1.5)} --> {ts(b - 1.5)}\nline {i + 1}\n\n' for i, (a, b) in enumerate(lines)))
+    c.vals, _ = run(c.name, ['set:liveModel="tiny"', 'set:liveLang="en"', f'playfile:{f}', 'wait:2500', 'pause', 'seek:0', 'wait:300', f'log:(sb.addFile({js(srt)}, true), "added")', 'until:5000:sb.canSync',
+                             'log:(sb.autoSync(), "sync=" + sb.syncing)', 'until:180000:!sb.syncing', 'log:"delay=" + sb.delay.toFixed(2)'],
+                    extra_env=dict({'VLCR_WHISPER_MODELS': models}, **({'VLCR_WHISPER_CPU': '1'} if os.environ.get('CI') and sys.platform == 'darwin' else {})))
+    c.eq('sync', 'true')
+    d = float(c.get('delay') or 0)
+    c.ok(abs(d - 1.5) <= 0.35, f'the delay found: {d} (want 1.5)')
+
+@test
 def live_subs(c):   # #132: live subtitles: Whisper (tiny model) writes what is said in a speech sample as a subtitle track (paused: it works ahead), which can be saved as .srt
     f = os.path.join(A.media, 'extra', 'speech.wav')
     models = os.environ.get('VLCR_WHISPER_MODELS', '')
@@ -591,18 +626,44 @@ def fs_native_max(c):   # #148: Windows' own maximise (the title bar's button, w
     c.ok(cc[:3] == ['false', 'false', 'false'], f'back to the normal window: {c.get("c")}')
     if w0 < sw * 0.85: c.ok(abs(int(cc[3]) - w0) < 40, f'with its own width ({w0}): {c.get("c")}')
 
-@test
-def abr_size(c):   # #167: a stream that goes to a higher quality while it plays shows the whole picture, not its top left corner
-    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+def make_abr():   # an HLS stream in two qualities (320x180 and 1280x720), in the test web folder
     d = os.path.join(A.media, 'web', 'abr'); os.makedirs(d, exist_ok=True)
     for n, size, rate in (('lo', '320x180', '150k'), ('hi', '1280x720', '2500k')):
         subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', f'testsrc2=size={size}:rate=25:duration=40', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-b:v', rate, '-maxrate', rate,
                         '-bufsize', rate, '-g', '50', '-keyint_min', '50', '-sc_threshold', '0', '-hls_time', '2', '-hls_list_size', '0', '-f', 'hls', os.path.join(d, n + '.m3u8')], check=True)
     open(os.path.join(d, 'master.m3u8'), 'w').write('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=200000,RESOLUTION=320x180\nlo.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720\nhi.m3u8\n')
-    c.vals, _ = run(c.name, [f'playfile:{WEB}/abr/master.m3u8', 'until:20000:player.testBars().size === "1280x720"', 'wait:800',
-                    'log:"frame=" + player.testBars().size', 'log:"shown=" + player.testBars().viewport + " " + player.videoSize.width + "x" + player.videoSize.height'])
+    return d
+
+@test
+def quality_menu(c):   # #167: the quality badge of a stream in several qualities: Auto and its qualities; one chosen plays at that quality
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = make_abr()
+    Q = '(function q(o) { return o.objectName === "qualityBadge" ? o : Array.from(o.children).map(q).find(x => x) || null })(win.contentItem)'
+    c.vals, _ = run(c.name, [f'playfile:{WEB}/abr/master.m3u8', 'until:20000:player.testBars().size === "1280x720"', f'log:({Q}.openMenu(), "open")', f'until:5000:!!{Q}.menuNow',
+                    f'log:"items=" + {Q}.menuNow.list.map(i => i.header ? "[" + i.header + "]" : i.label + (i.checked ? "*" : "")).join(",")',
+                    f'log:({Q}.menuNow.activate({Q}.menuNow.list[3], null), "low")', 'until:15000:player.testBars().size === "320x180"', 'wait:1500',
+                    'log:"low=" + player.testBars().size + " " + en.streamQuality(current.src) + " " + en.options(current.src).filter(o => /adaptive-(maxheight|logic)/.test(o)).join(",")',
+                    f'log:({Q}.openMenu(), "again")', f'until:5000:!!{Q}.menuNow && {Q}.menuNow.visible', f'log:"items2=" + {Q}.menuNow.list.map(i => i.header ? "[" + i.header + "]" : i.label + (i.checked ? "*" : "")).join(",")',
+                    f'log:({Q}.menuNow.activate({Q}.menuNow.list[1], null), "auto")', 'until:15000:player.testBars().size === "1280x720"', 'log:"auto=" + player.testBars().size + " " + en.streamQuality(current.src)'])
+    shutil.rmtree(d, ignore_errors=True)
+    c.eq('items', '[Quality],Auto*,720p,180p'); c.eq('low', '320x180 180 :adaptive-maxheight=180,:adaptive-logic=highest')
+    c.eq('items2', '[Quality],Auto,720p,180p*'); c.eq('auto', '1280x720 0')
+
+@test
+def abr_size(c):   # #167: a stream that goes to a higher quality while it plays shows the whole picture, not its top left corner
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = make_abr()
+    # (every 100 ms while it plays and goes to the other quality: the frames' size, the part of them shown, the picture's shape; v3.2.42 still
+    # showed the top left corner for a second or two at the switch)
+    look = ['log:"s=" + player.testBars().size + " " + player.testBars().viewport + " " + player.videoSize.width + "x" + player.videoSize.height', 'wait:100']
+    c.vals, _ = run(c.name, [f'playfile:{WEB}/abr/master.m3u8'] + look * 90 + ['log:"frame=" + player.testBars().size', 'log:"shown=" + player.testBars().viewport + " " + player.videoSize.width + "x" + player.videoSize.height'])
     shutil.rmtree(d, ignore_errors=True)   # (the other tests count what is in the media folder)
     c.eq('frame', '1280x720'); c.eq('shown', '1280x720 1280x720')
+    ss = [x.split() for x in c.vals.get('s', []) if not x.startswith('undefined')]
+    bad = [' '.join(x) for x in ss if len(x) == 3 and x[0] != x[1]]
+    c.ok(len(ss) > 60 and not bad, f'{len(ss)} looks, the part shown not the frame\'s size (its top left corner, or black around it): {bad[:8]}')
+    late = [' '.join(x) for x in ss if len(x) == 3 and x[0] != x[2]]
+    c.ok(len(late) <= 1, f'the picture\'s shape follows within a look: {late[:8]}')
 
 @test
 def text_menu(c):   # #170: the right-click menu of a text field, and a copied link filled in under Open network stream
@@ -634,6 +695,16 @@ def convert_steady(c):   # #150: the convert window gets no shorter with another
     c.vals, _ = run(c.name, ['view:videos', 'wait:1200', 'log:(convertDialog(vis.find(i => /video/.test(i.src))), "open")', 'wait:900', h] + [x for m in ('size', 'video', 'audio', 'resolution') for x in (f'log:(convertJobs[0].mode = "{m}", "m")', 'wait:300', h)]
         + ['log:(convertJobs[0].close(), "shut")', 'wait:300'])
     hs = c.vals.get('h', []); c.ok(len(hs) == 5 and len(set(hs)) == 1 and int(hs[0].split()[0]) > 250, f'one height in every tab: {hs}')
+
+@test
+def convert_info(c):   # #150: an ⓘ in the convert window floats over the window: one at a time, and the window keeps its height
+    h = 'log:"h=" + Math.round(convertJobs[0].implicitHeight) + " " + Math.round(convertJobs[0].ctl.height)'
+    rows = 'convertJobs[0].infoRows()'
+    c.vals, _ = run(c.name, ['view:videos', 'wait:1200', 'log:(convertDialog(vis.find(i => /video/.test(i.src))), "open")', 'wait:900', 'log:(convertJobs[0].mode = "video", "m")', 'wait:400', h,
+        f'log:"rows=" + {rows}.length', f'log:({rows}[0].infoOpen = true, "one")', 'wait:300', h, f'log:({rows}[1].infoOpen = true, "two")', 'wait:300', h,
+        f'log:"open=" + {rows}.map(r => r.infoOpen).join(" ")', f'log:({rows}[1].infoOpen = false, "shut")', 'log:(convertJobs[0].close(), "close")', 'wait:300'])
+    hs = c.vals.get('h', []); c.ok(len(hs) == 3 and len(set(hs)) == 1, f'one height with an ⓘ open: {hs}')
+    c.ok(int(c.get('rows') or 0) >= 2, f'rows with an ⓘ: {c.get("rows")}'); c.eq('open', 'false true')
 
 @test
 def tv_side(c):   # #167: the channels in the side panel while one plays, and the section's name in the title bar goes back to it
@@ -838,6 +909,13 @@ def frame_pacing(c):   # #140: frames land on the screen's refreshes evenly (24 
     if abs(want - round(want)) < 0.05:
         even = cnt[round(want)] / max(1, len(gaps))
         c.ok(even >= 0.9, f'{round(want)} refreshes each for {even:.0%} of the frames (before #140: about 75-88 % at 144 Hz)')
+
+@test
+def stats_panel(c):   # #171: the statistics panel: libVLC's counts (decoded, shown) and Vela's (to the window, left out), per second
+    c.vals, _ = run(c.name, PLAY('video.mp4', 1200) + ['log:(statsOn = true, "on")', 'wait:2600',
+        'log:"panel=" + statsPanel.visible + " " + statsPanel.rows.length', 'log:"s=" + ["decoded", "displayed", "toWindow"].map(k => player.stats()[k] > 0).join(" ")',
+        'log:"rate=" + (statsPanel.rate.toWindow > 5)', 'log:(statsOn = false, "off")', 'wait:200', 'log:"gone=" + statsPanel.visible'])
+    c.eq('panel', 'true 10'); c.eq('s', 'true true true'); c.eq('rate', 'true'); c.eq('gone', 'false')
 
 @test
 def unpaced_frames(c):   # #171: where the screen's refreshes aren't known (Linux, macOS) every frame still reaches the screen: one each picture, not the newest of those that came

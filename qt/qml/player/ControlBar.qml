@@ -58,7 +58,28 @@ Rectangle {
       Accessible.role: Accessible.StaticText; Accessible.name: qsTr("Video quality %1").arg(label)
       T { id: ql; anchors.centerIn: parent; text: quality.label; color: qa.containsMouse ? Theme.text : Theme.muted; px: 11; font.features: { "tnum": 1 } }
       MouseArea { id: qa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                  onClicked: root.ctl.osd(qsTr("Video: %1 × %2").arg(quality.sz.width).arg(quality.sz.height)) }
+                  onClicked: quality.openMenu() }
+      Tip { text: quality.choosable ? qsTr("Quality") : qsTr("Video: %1 × %2").arg(quality.sz.width).arg(quality.sz.height); show: qa.containsMouse }
+      // #167: a stream's quality: Auto, or one of those its playlist offers (a link through yt-dlp: the usual heights). A file: its size.
+      readonly property var cur: root.ctl.current
+      readonly property bool web: !!cur && root.pb.webLink(cur)
+      readonly property bool choosable: !!cur && cur.remote && (web || /^https?:\/\/[^?#]*\.m3u8/i.test(cur.src))
+      property var menuNow: null                       // (testing: the menu that is open)
+      function openMenu() {
+        if (!choosable) return root.ctl.osd(qsTr("Video: %1 × %2").arg(sz.width).arg(sz.height));
+        const src = cur.src, p = quality.mapToItem(null, 0, 0);
+        root.ctl.en.readQualities(src, hs => {
+          if (!root.ctl.current || root.ctl.current.src !== src) return;
+          if (web && !hs.length) hs = [2160, 1440, 1080, 720, 480, 360];
+          if (!hs.length) return root.ctl.osd(qsTr("This stream has one quality: %1 × %2").arg(sz.width).arg(sz.height));
+          const now = root.ctl.en.streamQuality(src);
+          const items = [{ header: qsTr("Quality") },
+                         { label: qsTr("Auto"), checked: !now, action: () => root.ctl.en.setStreamQuality(src, 0) }]
+                        .concat(hs.map(h => ({ label: h >= 2160 ? "4K (" + h + "p)" : h + "p", checked: now === h,
+                                               action: () => { root.ctl.en.setStreamQuality(src, h); root.ctl.osd(qsTr("Quality: %1").arg(h + "p")); } })));
+          menuNow = root.ctl.menu(items, p.x - 40, p.y - 12 - 34 * items.length);
+        });
+      }
     }
     T {   // #69: a click switches between the length and the time left ("-00:53"), like VLC; the choice is kept
       visible: root.c.time !== false; width: root.compact ? 56 : 70; horizontalAlignment: Text.AlignHCenter; anchors.verticalCenter: parent.verticalCenter

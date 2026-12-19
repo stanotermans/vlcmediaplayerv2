@@ -138,6 +138,7 @@ public:
   bool autoCropOn() const { return m_cropOn; }
   void setAutoCropOn(bool on);
   Q_INVOKABLE QVariantMap testBars() const;   // testing: what the last frame alone shows
+  Q_INVOKABLE QVariantMap stats() const;      // #171: libVLC's counts and Vela's own, for the statistics panel
 signals:
   void autoCropChanged();
   void videoSinkChanged();
@@ -221,12 +222,13 @@ private:
   QSize m_videoSize, m_frameSize;
   QString m_version, m_error;
   std::atomic<int> m_frames{0};
+  std::atomic<int> m_toWindow{0}, m_skipped{0};   // #171: frames handed to the window, and left out (a newer one came first)
   // Pictures libVLC writes into. A picture is used again only when nothing holds it any more: not libVLC (the ring of
   // the last SLOTS it asked for), not the frame that waits to be shown and not a frame on the screen (#112: with a
   // fixed ring a picture could be written while the renderer was still reading it, when the interface was busy for
   // a moment; that stopped the app). Only the newest picture waits to be shown, so a busy interface holds one.
 public:
-  struct Picture { QByteArray data; QSize size; int stride[3] = {}; int lines[3] = {}; };
+  struct Picture { QByteArray data; QSize size; QSize fit; int stride[3] = {}; int lines[3] = {}; };   // fit: the picture in it (#167)
 private:
   static constexpr int SLOTS = 6;
   std::mutex m_lock;

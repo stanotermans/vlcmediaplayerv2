@@ -60,6 +60,32 @@ QtObject {
   property var srcOpts: ({})
   // #156: what yt-dlp said a video site's link needs (its sound stream, user agent, referrer), by the page's link
   property var webOpts: ({})
+  // #167: the quality chosen in the quality badge for a stream (its height; 0: Auto), while Vela runs, and the qualities an
+  // HLS stream offers (its master playlist's RESOLUTION=, read once), by the stream's link
+  property var streamQ: ({})
+  property var qualityList: ({})
+  function streamQuality(src) { return Number(streamQ[src]) || 0; }
+  // (a link to a playlist of qualities only: anything else may be a live stream that never ends)
+  function readQualities(src, then) {
+    if (qualityList[src] !== undefined || !/^https?:\/\/[^?#]*\.m3u8/i.test(src)) return then(qualityList[src] || []);
+    const x = new XMLHttpRequest();
+    x.onreadystatechange = () => {
+      if (x.readyState !== XMLHttpRequest.DONE) return;
+      const hs = [], re = /#EXT-X-STREAM-INF:[^\n]*?RESOLUTION=(\d+)x(\d+)/g, t = String(x.responseText || "");
+      for (let m = re.exec(t); m; m = re.exec(t)) { const h = Number(m[2]); if (h > 0 && hs.indexOf(h) < 0) hs.push(h); }   // (no matchAll in QML)
+      hs.sort((a, b) => b - a);
+      const l = Object.assign({}, qualityList); l[src] = hs; qualityList = l;
+      then(hs);
+    };
+    x.open("GET", src); x.send();
+  }
+  // a quality for what plays: opened again from where it is (a link through yt-dlp: asked again at that height)
+  function setStreamQuality(src, h) {
+    const q = Object.assign({}, streamQ); if (h > 0) q[src] = h; else delete q[src]; streamQ = q;
+    const pb = ctl.pb;
+    if (pb.webLink(ctl.current)) return pb.openWeb(ctl.current, ctl.player.time / 1000);
+    ctl.player.reopen(options(src));
+  }
   function addSrcOpts(map) {
     const x = Object.assign({}, srcOpts)
     for (const src in map) { x[src] = map[src].opts || []; if (map[src].title) ctl.library.rename(src, map[src].title); }
@@ -102,8 +128,10 @@ QtObject {
     const al = ctl.subs ? ctl.subs.langCodes(Settings.values.audioLang || "").map(c => c.slice(0, 2)) : [];
     if (al.length) o.push(":audio-language=" + al.join(","));
     // #127: streams in several qualities (HLS / DASH, YouTube) never above the chosen height
-    const mq = Number(Settings.values.maxQuality) || 0;
-    if (mq > 0) o.push(":adaptive-maxheight=" + mq, ":preferred-resolution=" + mq);
+    const mq = Number(Settings.values.maxQuality) || 0, sq = streamQuality(src);
+    // #167: a quality chosen in the badge: the best up to that height, and no lower while the connection allows
+    if (sq > 0) o.push(":adaptive-maxheight=" + sq, ":preferred-resolution=" + sq, ":adaptive-logic=highest");
+    else if (mq > 0) o.push(":adaptive-maxheight=" + mq, ":preferred-resolution=" + mq);
     // #141: the network buffer (Settings → Playback), in seconds. HLS and DASH streams (.m3u8, .mpd) go through VLC's
     // adaptive-streaming module, which keeps its own buffer (15 s behind a live stream, up to 30 s ahead) and does not
     // follow network-caching: 30 and 60 s stretch that buffer too. (Before the extra options, so those still win.)

@@ -568,6 +568,7 @@ C.ApplicationWindow {
     });
   }
   property bool pipOpen: false
+  property bool statsOn: false   // #171: the statistics panel
   function togglePip() {
     if (!current || current.type === "audio") return osd(qsTr("Picture-in-picture not available"));
     if (pipOpen) { pip.remember(); pip.close(); return; }
@@ -702,6 +703,7 @@ C.ApplicationWindow {
       sb.liveIndex >= 0 && (sb.tracks[sb.liveIndex].cues || []).length ? { label: qsTr("Save live subtitles as .srt…"), icon: "download", action: saveLiveSrt } : null,
       { label: qsTr("Live subtitle settings…"), icon: "settings", action: () => openSettings("subtitles") },
       { header: qsTr("Timing") },
+      { label: sb.syncing ? qsTr("Syncing… (click to stop)") : qsTr("Sync automatically"), icon: "subtitle", kbd: "Shift+G", action: () => sb.autoSync(), disabled: !sb.canSync && !sb.syncing },   // #163
       sb.lyrics ? { label: qsTr("Show lyrics"), checked: !sb.lyricsHidden, kbd: "Y", action: () => sb.toggleLyrics() } : null,
       { label: qsTr("Delay −0.1 s"), kbd: "G", action: () => sb.nudge(-0.1) },
       { label: qsTr("Delay +0.1 s"), kbd: "H", action: () => sb.nudge(0.1) }
@@ -1108,6 +1110,7 @@ C.ApplicationWindow {
       PlayerView { id: playerView; ctl: win; anchors.fill: parent; visible: win.inPlayer
                    anchors.rightMargin: queuePanel.open && !win.fsMode && Settings.values.queueBeside ? queuePanel.width + 24 : 0 }   // (#110: the queue lies over the video as in the design, or stands next to it)
       PhoneControls { id: phoneControls; ctl: win; anchors.fill: parent; visible: win.phone && win.inPlayer; z: 3 }
+      StatsPanel { id: statsPanel; ctl: win; visible: win.statsOn && win.inPlayer && !!win.current; x: 16; y: 16; z: 4 }   // #171
       MiniPlayer {
         id: mini
         ctl: win
@@ -1225,6 +1228,7 @@ C.ApplicationWindow {
           { label: qsTr("Quick settings"), icon: "settings", action: () => quick.toggle() },
           { label: qsTr("Global settings…"), icon: "general", kbd: "Ctrl + P", action: () => openSettings() },
           { label: qsTr("Media information"), icon: "info", kbd: "Ctrl + I", action: () => mediaInfo(), disabled: !it },
+          { label: qsTr("Statistics"), icon: "info", checked: statsOn, action: () => statsOn = !statsOn, disabled: !it },   // #171
           { label: qsTr("Keyboard shortcuts"), icon: "keyboard", kbd: "F1", action: shortcuts }].concat() },
       { label: qsTr("Playlist"), icon: "playlist", sub: () => [
           { label: qsTr("Show queue"), icon: "queue", kbd: "Q", action: toggleQueue },
@@ -1247,6 +1251,7 @@ C.ApplicationWindow {
       { label: player.recording ? qsTr("Stop recording") : qsTr("Record"), icon: "record", kbd: "R", action: () => en.toggleRecord(), disabled: !current },
       { label: qsTr("Picture-in-picture"), icon: "pip", action: togglePip, disabled: !current },
       { label: qsTr("Media information"), icon: "info", kbd: "Ctrl + I", action: mediaInfo, disabled: !current },
+      { label: qsTr("Statistics"), icon: "info", checked: statsOn, action: () => statsOn = !statsOn, disabled: !current },   // #171
       { label: qsTr("Compress or convert…"), icon: "download", action: () => convertDialog(current), disabled: !current || current.remote },   // #150
       { sep: true },
       { label: qsTr("Settings…"), icon: "settings", kbd: "Ctrl + P", action: () => openSettings() },

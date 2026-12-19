@@ -87,6 +87,11 @@ DialogBox {
   }
   function hideToBackground() { if (ctl.standalone) return ctl.minimizeWin(); inBackground = true; close(); ctl.osd(qsTr("Still working in the background: %1").arg(fileName)); }
 
+  function infoRows(it) {   // testing: the rows with an ⓘ that show now
+    let out = [];
+    for (const c of (it || dlg.contentItem).children) { if (c.popover === true && c.visible) out.push(c); out = out.concat(infoRows(c)); }
+    return out;
+  }
   // #150: the window only gets taller, never shorter, and the buttons stay at the bottom: it jumped with every tab and (i)
   property real most: 0
   Column {
@@ -114,22 +119,22 @@ DialogBox {
                                                      : qsTr("Under this size, for upload limits (Discord, WhatsApp, e-mail). The quality and resolution follow from the size and the length."))
               : dlg.mode === "video" ? qsTr("The same picture in another video format.")
               : dlg.audioOnly ? qsTr("The same sound in another audio format.") : qsTr("Only the sound, as an audio file.") }
-      SettingRow { label: "Resolution"; shown: dlg.mode === "resolution"
+      SettingRow { popover: true; label: "Resolution"; shown: dlg.mode === "resolution"
                    info: "How many lines high the new video is. 1080p and 720p look sharp on a laptop or TV; 480p and 360p are fine on a phone and in chats; 240p and 144p are only for the smallest files (the picture gets blurry). The size after each is an estimate, from a short trial of this video."
                    Select { options: dlg.heights; value: dlg.toHeight; onPicked: v => dlg.toHeight = v } }
-      SettingRow { label: "Size (MB)"; shown: dlg.mode === "size"
+      SettingRow { popover: true; label: "Size (MB)"; shown: dlg.mode === "size"
                    info: "The new file stays just under this size. The smaller the size and the longer the video, the lower the quality: a few minutes fit well in 10 MB, a whole film needs a few hundred."
                    TextField { id: sizeField; width: 90; text: "10"; placeholder: "10" } }
-      SettingRow { label: "Format"; shown: dlg.mode === "resolution" || dlg.mode === "video" || (dlg.mode === "size" && !dlg.audioOnly)
+      SettingRow { popover: true; label: "Format"; shown: dlg.mode === "resolution" || dlg.mode === "video" || (dlg.mode === "size" && !dlg.audioOnly)
                    info: "MP4 plays everywhere (phones, browsers, chats, TVs): the safe choice. MKV keeps more inside (several audio and subtitle tracks) and suits players on a computer. MOV is Apple's own: for iPhone, iMovie and Final Cut."
                    Select { options: dlg.videoFormats; value: dlg.vFormat; onPicked: v => dlg.vFormat = v } }
-      SettingRow { label: "Frame rate"; shown: !dlg.audioOnly && (dlg.mode === "video" || dlg.mode === "resolution")
+      SettingRow { popover: true; label: "Frame rate"; shown: !dlg.audioOnly && (dlg.mode === "video" || dlg.mode === "resolution")
                    info: "Pictures per second. As it is keeps the original (best). 24 and 25 suit films and series, 30 most phone videos, 60 games and sport (smooth, but a bigger file). A lower rate than the original makes the file a little smaller."
                    Select { options: [[0, qsTr("As it is")], [24, "24"], [25, "25"], [30, "30"], [60, "60"]]; value: dlg.fps; onPicked: v => dlg.fps = v } }
-      SettingRow { label: "Format"; shown: dlg.mode === "audio"
+      SettingRow { popover: true; label: "Format"; shown: dlg.mode === "audio"
                    info: "MP3 plays everywhere. M4A (AAC) sounds a little better at the same size (Apple devices). FLAC keeps every detail but is several times bigger. WAV is uncompressed: the biggest, for editing."
                    Select { options: dlg.audioFormats; value: dlg.aFormat; onPicked: v => dlg.aFormat = v } }
-      SettingRow { label: "Format"; shown: dlg.mode === "size" && dlg.audioOnly
+      SettingRow { popover: true; label: "Format"; shown: dlg.mode === "size" && dlg.audioOnly
                    info: "MP3 plays everywhere. M4A (AAC) sounds a little better at the same size."
                    Select { options: dlg.sizeAudioFormats; value: dlg.sFormat; onPicked: v => dlg.sFormat = v } }
     }

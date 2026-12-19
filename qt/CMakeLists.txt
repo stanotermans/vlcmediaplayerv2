@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(velaplayer VERSION 3.2.43 LANGUAGES C CXX)
+project(velaplayer VERSION 3.2.44 LANGUAGES C CXX)
 if(APPLE)
   enable_language(OBJC OBJCXX)   # (here: whisper.cpp's Metal code needs them, and languages must be enabled at the top)
 endif()
@@ -44,7 +44,7 @@ qt_add_qml_module(vlcr
     qml/dialogs/Ask.qml qml/dialogs/NewPlaylist.qml qml/dialogs/Convert.qml qml/dialogs/Network.qml qml/dialogs/AddChannels.qml qml/dialogs/MediaInfo.qml qml/dialogs/Bookmarks.qml qml/dialogs/SearchSubs.qml
     qml/controls/T.qml qml/controls/Icon.qml qml/controls/IconButton.qml qml/controls/Button.qml
     qml/controls/Toggle.qml qml/controls/Segmented.qml qml/controls/Swatches.qml qml/controls/Slider.qml
-    qml/controls/Tip.qml qml/controls/EditMenu.qml
+    qml/controls/Tip.qml qml/controls/EditMenu.qml qml/player/StatsPanel.qml
     qml/controls/TextField.qml qml/controls/Select.qml qml/controls/ColorField.qml
     qml/controls/SettingRow.qml qml/controls/Section.qml qml/controls/Note.qml qml/controls/Collapse.qml
     qml/controls/MenuBackground.qml qml/controls/MenuItem.qml qml/controls/ContextMenu.qml

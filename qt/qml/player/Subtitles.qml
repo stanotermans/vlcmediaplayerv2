@@ -183,6 +183,70 @@ QtObject {
     }
   }
 
+  // ---------- #163: subtitles in sync with one click: Whisper listens to a minute from here (on this computer), and the
+  // subtitle file is moved to where speech is. Only when there is speech, not what is said, is compared, so subtitles in
+  // another language than the film's work too. ----------
+  property LiveSubs syncer: LiveSubs {}
+  property var syncSegs: []
+  property real syncFrom: 0
+  property bool syncing: false
+  readonly property real syncListen: 60          // seconds of sound to listen to
+  readonly property bool canSync: active >= 0 && !!tracks[active] && !tracks[active].live && !tracks[active].bitmap && (tracks[active].cues || []).length > 0
+  function autoSync() {
+    if (syncing) { syncer.stop(); syncing = false; return osd(qsTr("Subtitle sync stopped")); }
+    if (!it) return osd(qsTr("Play something first"));
+    if (!canSync) return osd(qsTr("Choose a subtitle file first"));
+    if (!syncer.available) return osd(syncer.unavailableReason);
+    if (!syncer.hasModel(liveModel)) { osd(qsTr("Download a model for live subtitles first")); ctl.openSettings("subtitles"); return; }
+    syncSegs = []; syncFrom = player.time / 1000; syncing = true;
+    syncer.start(it.src, syncFrom, liveModel, Settings.values.liveLang || "auto", false);
+    syncer.setPosition(syncFrom);
+    syncTimer.restart();
+    osd(qsTr("Syncing subtitles: listening…"));
+  }
+  // the delay that lays the cues (shown at s + delay) best over the speech Whisper heard: the most time with both, in steps
+  // of 0.05 s up to a minute either way. null when nothing stands out (too little speech, or no subtitles there).
+  function syncOffset(cues, segs, from, to, sp) {
+    sp = sp || 1;
+    const speech = segs.filter(g => g.e > g.s).map(g => [g.s, g.e]);
+    const talk = speech.reduce((a, g) => a + g[1] - g[0], 0);
+    if (talk < 5) return null;
+    const near = cues.map(c => [c.s / sp, c.e / sp]).filter(c => c[1] > from - 70 && c[0] < to + 70);
+    if (!near.length) return null;
+    function overlap(d) {
+      let sum = 0;
+      for (const c of near) {
+        const a = c[0] + d, b = c[1] + d;
+        if (b <= from || a >= to) continue;
+        for (const g of speech) { const x = Math.max(a, g[0]), y = Math.min(b, g[1]); if (y > x) sum += y - x; }
+      }
+      return sum;
+    }
+    let best = 0, bestD = 0; const all = [];
+    for (let i = -1200; i <= 1200; i++) { const d = i * 0.05, v = overlap(d); all.push(v); if (v > best) { best = v; bestD = d; } }
+    all.sort((a, b) => a - b);
+    const typical = all[Math.floor(all.length / 2)];
+    return best >= talk * 0.35 && best >= typical * 1.5 + 1 ? Math.round(bestD * 20) / 20 : null;
+  }
+  function finishSync() {
+    if (!syncing) return;
+    syncer.stop(); syncing = false; syncTimer.stop();
+    const d = canSync ? syncOffset(tracks[active].cues, syncSegs, syncFrom, Math.max(syncFrom + 1, syncer.doneUntil), speed) : null;
+    if (d === null) return osd(qsTr("Couldn't find where the subtitles belong: too little speech here"));
+    delay = d;
+    osd(qsTr("Subtitles synced: %1 s").arg((d > 0 ? "+" : "") + d.toFixed(2)));
+  }
+  property Timer syncTimer: Timer { interval: 180000; onTriggered: sb.finishSync() }   // (a slow computer: what was heard by then)
+  property Connections syncLines: Connections {
+    target: sb.syncer
+    function onSegments(list) { if (sb.syncing) sb.syncSegs = sb.syncSegs.concat(list); }
+    function onProgressChanged() {   // a minute heard, or the end of the file
+      const end = sb.player.length > 0 ? sb.player.length / 1000 - 0.5 : 1e9;
+      if (sb.syncing && sb.syncer.doneUntil >= Math.min(sb.syncFrom + sb.syncListen, end)) sb.finishSync();
+    }
+    function onError(text) { if (sb.syncing) { sb.syncing = false; sb.syncTimer.stop(); sb.osd(text); } }
+  }
+
   // what to show now
   readonly property var cues: active >= 0 && tracks[active] && tracks[active].cues ? tracks[active].cues : null
   readonly property string now: {

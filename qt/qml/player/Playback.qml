@@ -84,7 +84,7 @@ QtObject {
     if (!YtDlp.installed) return askYtDlp(() => { if (it && it.src === i.src) openWeb(i, at); });
     webWaiting = i.src; webAt = at;
     osd(qsTr("Getting the video…"));
-    YtDlp.resolve(i.src, Number(Settings.values.maxQuality) || 0);
+    YtDlp.resolve(i.src, ctl.en.streamQuality(i.src) || Number(Settings.values.maxQuality) || 0);   // (#167: the badge's choice first)
   }
   // the first time: yt-dlp is a program of its own, downloaded only when the user agrees
   function askYtDlp(then) {
@@ -344,6 +344,7 @@ QtObject {
     ["audio", "Cycle audio track", ["b"], () => cycleAudio()],
     ["subMinus", "Subtitle delay −", ["g"], () => ctl.sb.nudge(-0.1)],
     ["subPlus", "Subtitle delay +", ["h"], () => ctl.sb.nudge(0.1)],
+    ["subSync", "Sync subtitles automatically", ["G"], () => ctl.sb.autoSync()],   // #163
     ["snapshot", "Snapshot", ["S"], () => snapshot()],
     ["record", "Record", ["r", "R"], () => ctl.en.toggleRecord()],
     ["slower", "Slower", ["["], () => setSpeed(speed - 0.25)],
