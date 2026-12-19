@@ -157,6 +157,7 @@
   "maxVolume": 200,
   "netBuffer": 0,
   "webLinks": "known",
+  "ytCookies": "",
   "audioLang": "",
   "subAuto": true,
   "subLang": "",

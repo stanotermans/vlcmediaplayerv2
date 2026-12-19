@@ -25,6 +25,10 @@ Column {
         Button { visible: YtDlp.installed && !YtDlp.state; text: qsTr("Update now"); kind: "ghost"; onClicked: YtDlp.update(true) }
         Button { visible: YtDlp.installed && !YtDlp.state; text: qsTr("Remove"); kind: "ghost"; onClicked: YtDlp.remove() }
       } }
+    SettingRow { label: "Sign in with the cookies of"   // #173
+                 info: "For videos that need you to be signed in: age-restricted videos on YouTube, and videos on Twitter/X or Facebook. yt-dlp uses the cookies of the browser you choose, where you are signed in to that site. It reads them on this computer; nothing is sent anywhere else. Firefox works best: on Windows, Chrome, Edge and Brave lock their cookies while they are open."
+                 Select { options: [["", qsTr("Off")], ["firefox", "Firefox"], ["chrome", "Chrome"], ["edge", "Edge"], ["brave", "Brave"], ["opera", "Opera"], ["vivaldi", "Vivaldi"]].concat(Qt.platform.os === "osx" ? [["safari", "Safari"]] : [])
+                          value: Settings.values.ytCookies || ""; onPicked: v => Settings.set("ytCookies", v) } }
   }
   Section {
     title: "Streams"

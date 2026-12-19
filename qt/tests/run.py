@@ -698,6 +698,16 @@ def convert_steady(c):   # #150: the convert window gets no shorter with another
     hs = c.vals.get('h', []); c.ok(len(hs) == 5 and len(set(hs)) == 1 and int(hs[0].split()[0]) > 250, f'one height in every tab: {hs}')
 
 @test
+def yt_cookies(c):   # #173: yt-dlp signs in with a browser's cookies when chosen (Settings → Network), only a known browser, and never by default
+    a = 'YtDlp.resolveArgs("https://x.com/i/status/1", 720, {}).join(" ")'
+    c.vals, _ = run(c.name, ['wait:500', 'log:"default=" + JSON.stringify(Settings.values.ytCookies)', 'log:"off=" + ' + a.format('""'), 'log:"ff=" + ' + a.format('"firefox"'),
+                             'log:"bad=" + ' + a.format('"firefox --exec calc"')])
+    c.eq('default', '""')
+    c.ok('cookies' not in c.get('off'), f'no cookies by default: {c.get("off")}')
+    c.ok('--cookies-from-browser firefox -- https://x.com/i/status/1' in c.get('ff'), f'with Firefox: {c.get("ff")}')
+    c.ok('cookies' not in c.get('bad') and 'calc' not in c.get('bad').replace('https', ''), f'only a known browser: {c.get("bad")}')
+
+@test
 def trash_after(c):   # #172: a file played to its end goes to the trash (here a folder of the test's own) and out of the library; Undo puts it back; a stream is never touched; the menu's Move to the trash
     d = os.path.join(OUT, c.name); trash = os.path.join(d, 'trash'); shutil.rmtree(d, ignore_errors=True); os.makedirs(trash)
     f = os.path.join(d, 'episode.mp4'); shutil.copy(os.path.join(MEDIA, 'video.mp4'), f)

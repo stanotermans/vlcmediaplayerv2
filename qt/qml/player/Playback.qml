@@ -84,7 +84,7 @@ QtObject {
     if (!YtDlp.installed) return askYtDlp(() => { if (it && it.src === i.src) openWeb(i, at); });
     webWaiting = i.src; webAt = at;
     osd(qsTr("Getting the video…"));
-    YtDlp.resolve(i.src, ctl.en.streamQuality(i.src) || Number(Settings.values.maxQuality) || 0);   // (#167: the badge's choice first)
+    YtDlp.resolve(i.src, ctl.en.streamQuality(i.src) || Number(Settings.values.maxQuality) || 0, Settings.values.ytCookies || "");   // (#167: the badge's choice first; #173: signed in)
   }
   // the first time: yt-dlp is a program of its own, downloaded only when the user agrees
   function askYtDlp(then) {

@@ -34,7 +34,9 @@ public:
   Q_INVOKABLE void update(bool force = false);    // (at most once a week unless forced)
   Q_INVOKABLE bool remove();
   // → resolved(url, { ok, url, audio, title, duration, live, userAgent, referrer, error }). maxHeight 0: no limit
-  Q_INVOKABLE void resolve(const QString &url, int maxHeight);
+  // cookiesFrom (#173): a browser whose cookies yt-dlp signs in with ("firefox", "chrome" …; "": none)
+  Q_INVOKABLE void resolve(const QString &url, int maxHeight, const QString &cookiesFrom = QString());
+  Q_INVOKABLE QStringList resolveArgs(const QString &url, int maxHeight, const QString &cookiesFrom = QString()) const;   // (testing too)
   Q_INVOKABLE QString program() const;
 signals:
   void changed();
