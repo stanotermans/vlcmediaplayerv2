@@ -1,192 +1,494 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vela Player · Download</title>
-<meta name="description" content="Vela Player: the media player built from Juxtopposed's redesign of VLC, playing with libVLC. Download for Windows, macOS and Linux.">
-<meta property="og:title" content="Vela Player">
-<meta property="og:description" content="The number 1 best build with the design of Juxtopposed. Download for Windows, macOS and Linux.">
-<meta property="og:image" content="https://stanotermans.github.io/vlcmediaplayerv2/screenshots/library.png">
+<title>Vela Player · VLC, reimagined</title>
+<meta name="description" content="Vela Player: a native desktop media player with VLC's engine inside and the design of Juxtopposed. Free for Windows, macOS and Linux.">
 <link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
 <style>
-:root{--accent:#f28c1b;--bg:#0f0f0f;--panel:#1a1a1a;--panel2:#242424;--line:#2a2a2a;--text:#ececec;--muted:#9a9a9a;--dim:#666}
-*{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--text);font:16px/1.6 "Segoe UI",system-ui,-apple-system,sans-serif}
-a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
-.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
-header{padding:22px 0;display:flex;align-items:center;gap:12px}
-header .logo{width:28px;height:28px}
-header b{font-weight:600}
-header nav{margin-left:auto;display:flex;gap:22px;font-size:14px}
-header nav a{color:var(--muted)}header nav a:hover{color:var(--text);text-decoration:none}
-.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center;padding:50px 0 70px}
-.hero h1{font-size:clamp(34px,5vw,54px);line-height:1.08;font-weight:600;letter-spacing:-.02em}
-.hero h1 span{color:var(--accent)}
-.hero p.lead{color:var(--muted);font-size:18px;margin:18px 0 30px;max-width:520px}
-.dl{display:inline-flex;align-items:center;gap:14px;background:var(--accent);color:#1a1a1a;font-weight:700;padding:15px 26px;border-radius:10px;font-size:17px;box-shadow:0 10px 30px #f28c1b33;transition:transform .15s}
-.dl:hover{text-decoration:none;transform:translateY(-1px)}
-.dl small{display:block;font-weight:500;font-size:12px;opacity:.75}
-.dl svg{width:22px;height:22px}
-.sub{margin-top:14px;font-size:14px;color:var(--muted)}
-.sub a{color:var(--text);border-bottom:1px solid var(--dim)}
-.shot{border-radius:12px;border:1px solid var(--line);box-shadow:0 30px 80px #000c;width:100%;display:block;background:#1a1a1a;aspect-ratio:16/10;object-fit:cover}
-section{padding:60px 0;border-top:1px solid var(--line)}
-h2{font-size:28px;font-weight:600;margin-bottom:8px}
-.muted{color:var(--muted)}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px}
-.card h3{display:flex;align-items:center;gap:10px;font-size:18px;margin-bottom:14px}
-.card h3 svg{width:22px;height:22px;color:var(--accent)}
-.opt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:8px;background:var(--panel2);margin-top:8px;color:var(--text)}
-.opt:hover{text-decoration:none;outline:1px solid var(--accent)}
-.opt span{font-size:14px}.opt small{color:var(--muted);font-size:12px;white-space:nowrap}
-.opt.na{opacity:.5;pointer-events:none}
-.card .note{font-size:13px;color:var(--muted);margin-top:12px}
-.feat{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px}
-.feat div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
-.feat b{display:block;margin-bottom:6px}
-.feat p{color:var(--muted);font-size:14px}
-.shots{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:28px}
-.shots figure{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.shots img{width:100%;display:block;aspect-ratio:16/10;object-fit:cover}
-.shots figcaption{padding:10px 14px;font-size:14px;color:var(--muted)}
-.credit{display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:center}
-.yt{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#000}
-.yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.unsupported{margin-top:22px;font-size:14px;color:var(--muted)}
-code{background:var(--panel2);padding:2px 6px;border-radius:5px;font-size:13px}
-code.cmd{display:block;margin-top:6px;padding:6px 8px;word-break:break-all;user-select:all}
-footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--dim);font-size:13px}
-.status{font-size:13px;color:var(--muted);margin-top:16px}
-@media (max-width:860px){.hero,.credit,.shots{grid-template-columns:1fr}.grid,.feat{grid-template-columns:1fr}header nav{display:none}}
+/*
+VOICE   Apple-style product launch: quiet, confident, cinematic, few words, lots of black.
+IDEA    A keynote reveal: each section is one "slide" that lights up as you scroll past it.
+PICTURE The app itself: real screenshots that tilt, zoom and slide into place, lit by an orange glow.
+COLOUR  Near-black #0b0b0c fields edge to edge, graphite #161618 bands, one orange #f28c1b accent; dark in both themes.
+TYPE    Inter Tight 700 display, tight tracking, Inter for text. LAYOUT centred hero, alternating splits, bento grid, three download columns.
+*/
+:root{color-scheme:dark;--bg:#0b0b0c;--bg2:#161618;--card:#1c1c1f;--ink:#f5f5f7;--mut:#a1a1a6;--dim:#6e6e73;--line:#2a2a2e;--acc:#f28c1b;--acc2:#ffb347;--acc3:#e8541a;
+  --grad:linear-gradient(100deg,var(--acc2) 0%,var(--acc) 45%,var(--acc3) 100%)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:700;letter-spacing:-.035em;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(36px,5.6vw,72px)}
+h3{font-size:21px;letter-spacing:-.015em;line-height:1.2}
+p{margin:0}
+.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mut{color:var(--mut)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(5vw,20px)}
+.band{padding:clamp(80px,12vw,160px) 0}
+.alt{background:var(--bg2)}
+.lead{font-size:clamp(18px,2vw,22px);color:var(--mut);max-width:620px;margin-top:22px;text-wrap:pretty}
+.center{text-align:center}.center .lead{margin-inline:auto}
+
+/* nav */
+nav{position:sticky;top:0;z-index:20;background:rgba(11,11,12,.72);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(255,255,255,.06)}
+nav .wrap{display:flex;align-items:center;gap:28px;height:56px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font:600 16px "Inter Tight",Inter,sans-serif;letter-spacing:-.01em}
+.logo img{width:26px;height:26px}
+.logo small{color:var(--dim);font:400 13px Inter,sans-serif}
+.links{display:flex;align-items:center;gap:24px;margin-left:auto;font-size:14px}
+.links .pill{color:#1a0e04}
+.links a{text-decoration:none;color:var(--mut);transition:color .2s}.links a:hover{color:var(--ink)}
+.pill{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:#1a0e04;text-decoration:none;font-weight:600;font-size:14px;padding:8px 16px;border-radius:999px;transition:transform .2s,background .2s}
+.pill:hover{background:var(--acc2);transform:translateY(-1px)}
+.pill:focus-visible,.btn:focus-visible,.opt:focus-visible,.copy:focus-visible,a:focus-visible{outline:2px solid var(--acc2);outline-offset:3px}
+
+/* hero */
+.hero{position:relative;padding:clamp(48px,7vw,88px) 0 0;text-align:center;overflow:hidden}
+.hero::before{content:"";position:absolute;left:50%;top:-180px;width:1100px;height:900px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(242,140,27,.34),rgba(242,140,27,.07) 55%,transparent);pointer-events:none}
+.hero>*{position:relative}
+.hicon{width:clamp(84px,9vw,112px);height:auto;filter:drop-shadow(0 24px 60px rgba(242,140,27,.35))}
+.hero h1{font-size:clamp(56px,9vw,120px);letter-spacing:-.05em;margin-top:22px}
+.tag{font:700 clamp(28px,4.4vw,56px)/1.1 "Inter Tight",sans-serif;letter-spacing:-.035em;margin-top:10px;padding-bottom:6px}
+.hero .lead{margin:24px auto 0}
+.cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:36px}
+.btn{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;padding:10px 30px;border-radius:999px;text-decoration:none;font-weight:600;font-size:17px;line-height:1.2;transition:transform .2s,background .2s,border-color .2s}
+.btn small{font-weight:400;font-size:13px;opacity:.75}
+.btn.main{background:var(--acc);color:#1a0e04}.btn.main:hover{background:var(--acc2);transform:translateY(-2px)}
+.btn.ghost{border:1.5px solid var(--line);color:var(--ink)}.btn.ghost:hover{border-color:var(--mut)}
+#status{font-size:14px;color:var(--dim);margin-top:18px;min-height:22px}
+.stage{perspective:1600px;margin:clamp(40px,5vw,64px) auto 0;max-width:1120px;padding:0 max(4vw,16px)}
+.stage img{width:100%;height:auto;display:block;border-radius:clamp(10px,1.4vw,20px);border:1px solid rgba(255,255,255,.1);box-shadow:0 50px 120px rgba(0,0,0,.7);transform-origin:50% 0;
+  transform:rotateX(calc((1 - var(--p,1)) * 32deg)) scale(calc(.86 + var(--p,1) * .14));will-change:transform}
+
+/* statement */
+.say{font:700 clamp(34px,5.4vw,68px)/1.12 "Inter Tight",sans-serif;letter-spacing:-.035em;max-width:1050px;text-wrap:balance}
+.say span{color:var(--ink);opacity:.16;transition:opacity .35s}
+.say span.on{opacity:1}
+.say span.o.on{color:var(--acc)}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:12px;margin-top:44px}
+.chips span{font:700 clamp(18px,2.2vw,26px) "Inter Tight",sans-serif;letter-spacing:-.02em;padding:12px 24px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg2)}
+.chips span.hi{border-color:var(--acc);color:var(--acc)}
+
+/* split */
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,6vw,88px);align-items:center}
+.split.rev{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.split.rev .shot{order:-1}
+.shot img{width:100%;height:auto;display:block;border-radius:16px;border:1px solid rgba(255,255,255,.1);box-shadow:0 40px 100px rgba(0,0,0,.6)}
+.bleed{margin-right:calc(-1 * max(5vw,20px))}
+.bleed img{border-radius:16px 0 0 16px}
+.zoom img{transform:scale(calc(.9 + var(--p,1) * .1));opacity:calc(.3 + var(--p,1) * .7)}
+
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin-top:56px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:32px;grid-column:span 2;display:flex;flex-direction:column;gap:10px}
+.card.w3{grid-column:span 3}
+.card p{color:var(--mut);font-size:16px}
+.card .ico{width:44px;height:44px;border-radius:12px;background:rgba(242,140,27,.12);display:grid;place-items:center;margin-bottom:8px}
+.card .ico svg{width:24px;height:24px;stroke:var(--acc);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.card img{width:100%;border-radius:12px;margin-top:auto;border:1px solid var(--line)}
+
+/* themes */
+.duo{position:relative;max-width:1000px;margin:56px auto 0;aspect-ratio:1440/900;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.1);box-shadow:0 50px 120px rgba(0,0,0,.6)}
+.duo img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.duo .lt{clip-path:circle(calc(var(--p,1) * 120%) at 88% 92%)}
+.dots{display:flex;gap:12px;justify-content:center;margin-top:36px;flex-wrap:wrap}
+.dots i{width:30px;height:30px;border-radius:50%;display:block}
+
+/* downloads */
+.os{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:56px}
+.col{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:10px}
+.col h3{font-size:28px;margin-bottom:8px}
+.opt{display:flex;flex-direction:column;padding:14px 18px;border-radius:14px;background:var(--bg2);border:1px solid var(--line);text-decoration:none;transition:border-color .2s,transform .2s}
+.opt:hover{border-color:var(--acc);transform:translateY(-1px)}
+.opt b{font-weight:600;font-size:16px}.opt small{color:var(--mut);font-size:13px}
+.opt.na{opacity:.45}
+.tip{font-size:14px;color:var(--mut);margin-top:auto;padding-top:8px}
+.cmd{display:flex;gap:10px;align-items:center;margin-top:28px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 12px 12px 20px}
+.cmd code{flex:1;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);overflow-wrap:anywhere}
+.copy{flex:none;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
+.copy:hover{border-color:var(--acc)}
+.notes{margin-top:22px;font-size:14px;color:var(--dim);display:grid;gap:6px}
+
+/* design credit */
+.credit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,6vw,80px);align-items:center}
+.credit .links2{display:flex;gap:12px;flex-wrap:wrap;margin-top:32px}
+
+/* end */
+.end{position:relative;overflow:hidden;text-align:center;background:linear-gradient(120deg,#ffb347,#f28c1b 45%,#e8541a);color:#1a0e04}
+.end h2{font-size:clamp(44px,8vw,104px)}
+.end img{width:96px;height:auto;margin-bottom:28px;filter:drop-shadow(0 20px 40px rgba(80,30,0,.35))}
+.end .btn.main{background:#1a0e04;color:var(--ink);margin-top:36px}.end .btn.main:hover{background:#2a1708}
+footer{padding:48px 0 64px;font-size:13px;color:var(--dim);border-top:1px solid var(--line)}
+footer p+p{margin-top:8px}
+footer a{color:var(--mut)}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(36px);filter:blur(8px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1),filter .9s;transition-delay:calc(var(--d,0) * 90ms)}
+.rv.in{opacity:1;transform:none;filter:none}
+.pop{opacity:0;transform:scale(.6);transition:opacity .6s,transform .6s cubic-bezier(.2,.9,.3,1.3);transition-delay:calc(var(--d,0) * 60ms)}
+.in .pop,.pop.in{opacity:1;transform:none}
+
+
+/* language + colour viewers */
+.seg{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px;width:max-content;max-width:100%;margin:36px auto 0}
+.seg button{min-height:40px;padding:0 16px;border-radius:999px;border:0;background:transparent;color:var(--mut);font:500 15px Inter,sans-serif;cursor:pointer;transition:background .2s,color .2s}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-selected=true]{background:var(--ink);color:#0b0b0c}
+.seg button:focus-visible,.swatches button:focus-visible,.strip button:focus-visible,.nav-btn:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.langs{border-radius:22px}
+.controls{display:flex;flex-direction:column;align-items:center;gap:0}
+.controls .seg{margin-top:18px}.controls .seg:first-child{margin-top:36px}
+.swatches{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:22px}
+.swatches button{width:40px;height:40px;border-radius:50%;border:3px solid transparent;cursor:pointer;background-clip:padding-box;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15);transition:transform .2s}
+.swatches button:hover{transform:scale(1.1)}
+.swatches button[aria-checked=true]{border-color:var(--ink)}
+.viewer{margin:36px auto 0;max-width:1100px}
+.frame{position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.1);box-shadow:0 50px 120px rgba(0,0,0,.6);background:#111;aspect-ratio:1800/1100}
+.frame img{display:block;width:100%;height:100%;object-fit:cover;transition:opacity .25s}
+.frame img.fade{opacity:.35}
+figcaption{text-align:center;color:var(--mut);font-size:15px;margin-top:16px;min-height:24px}
+.strip-wrap{display:flex;align-items:center;gap:10px;max-width:1100px;margin:22px auto 0}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px;flex:1;scrollbar-width:thin}
+.strip button{flex:none;scroll-snap-align:start;width:150px;padding:0;border:2px solid transparent;border-radius:10px;background:none;cursor:pointer;color:var(--mut);font:500 13px Inter,sans-serif;text-align:center}
+.strip button img{display:block;width:100%;aspect-ratio:1800/1100;object-fit:cover;border-radius:8px;opacity:.6;transition:opacity .2s}
+.strip button span{display:block;padding:6px 0 2px}
+.strip button:hover img,.strip button[aria-current=true] img{opacity:1}
+.strip button[aria-current=true]{border-color:var(--acc);color:var(--ink)}
+.nav-btn{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:24px;line-height:1;cursor:pointer}
+.nav-btn:hover{border-color:var(--mut)}
+kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;padding:1px 6px;border-radius:6px;border:1px solid var(--line);background:var(--bg2);color:var(--ink)}
+.card.big{padding:36px}.card.big h3{font-size:26px}
+.new{align-self:flex-start;font-size:12px;font-weight:600;color:#1a0e04;background:var(--acc);border-radius:999px;padding:3px 10px;margin-bottom:6px}
+@media (max-width:600px){.strip-wrap .nav-btn{display:none}.strip button{width:120px}.seg button{padding:0 12px;font-size:14px}}
+
+@media (max-width:900px){
+  .links a:not(.pill){display:none}
+  .split,.split.rev,.credit{grid-template-columns:minmax(0,1fr)}
+  .split.rev .shot{order:0}
+  .bleed{margin-right:0}.bleed img{border-radius:16px}
+  .bento{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.card,.card.w3{grid-column:span 1}
+  .os{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:600px){.bento{grid-template-columns:minmax(0,1fr)}.logo small{display:none}.cmd{flex-direction:column;align-items:stretch}}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .rv,.pop{opacity:1;transform:none;filter:none;transition:none}
+  .stage img,.zoom img{transform:none;opacity:1}.duo .lt{clip-path:none}
+  .say span{opacity:1}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <img class="logo" src="icon.png" alt="">
-    <b>Vela Player <span class="muted" style="font-weight:400">· formerly VLC Redesign</span></b>
-    <nav><a href="#downloads">Downloads</a><a href="#features">Features</a><a href="#design">Design</a><a href="https://github.com/stanotermans/vlcmediaplayerv2">GitHub</a></nav>
-  </header>
 
-  <div class="hero">
+<nav><div class="wrap">
+  <a class="logo" href="#top"><img src="icon.png" alt="">Vela Player <small>formerly VLC Redesign</small></a>
+  <div class="links">
+    <a href="#features">Features</a><a href="#languages">Languages</a><a href="#colors">Colors</a><a href="#downloads">Downloads</a>
+    <a href="https://github.com/stanotermans/vlcmediaplayerv2">GitHub</a>
+    <a class="pill" href="#downloads">Download</a>
+  </div>
+</div></nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <img class="hicon rv" src="icon.png" alt="Vela Player app icon">
+    <h1 class="rv" style="--d:1">Vela Player</h1>
+    <p class="tag grad rv" style="--d:2">VLC, reimagined.</p>
+    <p class="lead rv" style="--d:3">The design of Juxtopposed, made real. A native app that plays with VLC’s own engine, with a library, live subtitles, lyrics, an equalizer and 10 accent colors.</p>
+    <div class="cta rv" style="--d:4">
+      <a class="btn main" id="mainDl" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><span id="mainLabel">Download latest version</span><small id="mainSmall">Windows · macOS · Linux</small></a>
+      <a class="btn ghost" href="#downloads">Other system?</a>
+    </div>
+    <p id="status" class="rv" style="--d:5"></p>
+  </div>
+  <div class="stage" data-p><img src="shots/hero/player.webp" alt="Vela Player playing a video with subtitles and the quick settings panel open" width="1800" height="1100"></div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <p class="say" id="say">The power of VLC. Finally, a design to match. VLC plays everything, but its interface hasn’t changed in years. Vela keeps the engine and brings the interface up to date.</p>
+  </div>
+</section>
+
+<section class="band alt" id="features">
+  <div class="wrap">
+    <h2 class="rv">If VLC plays it,<br><span class="grad">Vela plays it.</span></h2>
+    <p class="lead rv" style="--d:1">Vela plays through libVLC, the engine of VLC media player itself. So the formats, discs and audio setups you rely on keep working.</p>
+    <div class="chips rv" style="--d:2">
+      <span class="pop" style="--d:1">MP4</span><span class="pop" style="--d:2">MKV</span><span class="pop" style="--d:3">AVI</span><span class="pop" style="--d:4">MOV</span><span class="pop" style="--d:5">WMV</span><span class="pop" style="--d:6">FLAC</span><span class="pop" style="--d:7">AC3 / DTS</span>
+      <span class="pop hi" style="--d:8">DVD menus</span><span class="pop hi" style="--d:9">Image subtitles</span><span class="pop hi" style="--d:10">Surround &amp; passthrough</span>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap split">
     <div>
-      <h1>VLC, <span>reimagined</span>.</h1>
-      <p class="lead">The <b>number 1 best build</b> with the design of Juxtopposed. Version 3 is native (Qt) and plays with <b>VLC's own engine</b> (libVLC), with a library, playlists, subtitles, an equalizer and accent colors.</p>
-      <a class="dl" id="mainDl" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M4 20h16"/></svg>
-        <span><span id="mainLabel">Download</span><small id="mainSmall">latest version</small></span>
-      </a>
-      <p class="sub">Other system? <a href="#downloads">All downloads</a> · <a href="https://github.com/stanotermans/vlcmediaplayerv2/releases">All versions</a></p>
-      <p class="status" id="status"></p>
+      <h2 class="rv">Your library.<br><span class="grad">Beautifully organized.</span></h2>
+      <p class="lead rv" style="--d:1">Browse your media folders with breadcrumbs, see what you’ve already watched, and continue where you left off.</p>
     </div>
-    <img class="shot" src="screenshots/library.png" alt="The app's library view">
+    <div class="shot bleed rv" style="--d:2"><img src="shots/hero/home.webp" alt="Vela Player home screen with recently added music and videos" width="1800" height="1100"></div>
   </div>
-</div>
+</section>
 
-<section id="downloads"><div class="wrap">
-  <h2>Downloads</h2>
-  <p class="muted">Pick your operating system. All files come from the <a href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest">latest release</a> on GitHub. Available in English, Dutch, German, French, Spanish, Italian, Portuguese and Polish.</p>
-  <div class="grid">
-    <div class="card">
-      <h3><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5l7.5-1v7H3zm0 13l7.5 1v-7H3zm8.5 1.2L21 21v-8.5h-9.5zm0-15.4v7.2H21V3z"/></svg>Windows</h3>
-      <a class="opt" data-asset="Setup-.*\.exe$"><span>Installer (recommended)</span><small>Windows 10/11</small></a>
-      <a class="opt" data-asset="Portable-.*\.(zip|exe)$"><span>Portable</span><small>no install</small></a>
-      <p class="note">If the SmartScreen dialog appears, click <i>More info</i> → <i>Run anyway</i>.</p>
-    </div>
-    <div class="card">
-      <h3><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.8-2-1.6-.2-3.1.9-3.9.9s-2-.9-3.4-.9c-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8 2.2-1.3 3.1-2.5c1-1.4 1.4-2.8 1.4-2.9-.1 0-2.6-1-2.6-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.2.1 2.4-.6 3.1-1.5z"/></svg>macOS</h3>
-      <a class="opt" data-asset="mac-arm64\.dmg$"><span>Apple Silicon</span><small>M1 – M4</small></a>
-      <a class="opt" data-asset="mac-x64\.dmg$"><span>Intel</span><small>older Macs</small></a>
-      <p class="note">First launch: right-click the app → <i>Open</i>. The app is not signed by Apple.</p>
-    </div>
-    <div class="card">
-      <h3><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c-2 0-3.3 1.8-3.3 4.4 0 1.6.4 2.3-.3 3.6-.8 1.4-2.9 3.6-2.9 6.6 0 .9.3 1.6.8 2.2-.5.3-1.3.4-1.6.9-.4.7.4 1.6 1.6 1.8 1.4.2 2.4-.3 3.3-.3h4.8c.9 0 1.9.5 3.3.3 1.2-.2 2-1.1 1.6-1.8-.3-.5-1.1-.6-1.6-.9.5-.6.8-1.3.8-2.2 0-3-2.1-5.2-2.9-6.6-.7-1.3-.3-2-.3-3.6C15.3 3.8 14 2 12 2z"/></svg>Linux</h3>
-      <a class="opt" data-asset="\.deb$"><span>Debian · Ubuntu · Mint</span><small>.deb</small></a>
-      <a class="opt" data-asset="\.rpm$"><span>Fedora · openSUSE · RHEL</span><small>.rpm</small></a>
-      <a class="opt" data-asset="\.(pkg\.tar\.zst|pacman)$"><span>Arch · Manjaro</span><small>.pkg.tar.zst</small></a>
-      <a class="opt" data-asset="\.flatpak$"><span>Flatpak</span><small>any distribution</small></a>
-      <a class="opt" data-asset="\.AppImage$"><span>Any distribution</span><small>AppImage</small></a>
-      <a class="opt" data-asset="\.tar\.gz$"><span>Archive</span><small>.tar.gz</small></a>
-      <p class="note">Flatpak with automatic updates: <code class="cmd">flatpak install https://stanotermans.github.io/vlcmediaplayerv2/flatpak/vela-player.flatpakref</code></p>
-      <p class="note">Chrome OS: turn on the Linux development environment and open the <code>.deb</code> file.</p>
+<section class="band alt" id="more">
+  <div class="wrap">
+    <h2 class="rv center">Everything you expect.<br><span class="grad">And then some.</span></h2>
+    <p class="lead rv center" style="--d:1">The tools power users rely on, plus everything new in version 3.2.</p>
+    <div class="bento">
+      <div class="card w3 big rv"><span class="new">New in 3.2</span><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 13h4M13 13h4M7 16h7"/></svg></div><h3>Live subtitles</h3><p>Subtitles for any video, made on your own computer with Whisper, in about 100 languages. Save them as .srt. <kbd>Shift</kbd>+<kbd>V</kbd></p></div>
+      <div class="card w3 big rv" style="--d:1"><span class="new">New in 3.2</span><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg></div><h3>Read subtitles aloud</h3><p>Hear the subtitles in your system’s voices, with the video’s sound turned down while it speaks. <kbd>T</kbd></p></div>
+      <div class="card rv"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 20V10M9 20V4M14 20v-7M19 20V8"/></svg></div><h3>Audio effects</h3><p>10-band equalizer with presets, compressor, reverb, stereo widener, volume boost and a maximum volume that protects laptop speakers.</p></div>
+      <div class="card rv" style="--d:1"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></div><h3>Video effects</h3><p>Sharp upscaling, original size (1:1), black bars removed automatically, filters with your own presets, crop, rotate and mirror.</p></div>
+      <div class="card rv" style="--d:2"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg></div><h3>360° video</h3><p>Look around in 360° videos by dragging, and zoom with the scroll wheel.</p></div>
+      <div class="card rv"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7M17 15l4 3-4 3z"/></svg></div><h3>Playlists &amp; queue</h3><p>Playlists to import and export, and a queue that can sit beside the video.</p></div>
+      <div class="card rv" style="--d:1"><div class="ico"><svg viewBox="0 0 24 24"><path d="M5 4v16M19 4v16M5 12h14"/></svg></div><h3>Subtitles, your way</h3><p>Embedded and external .srt, .ass and .vtt, online subtitles from OpenSubtitles, and delay, font and color settings.</p></div>
+      <div class="card rv" style="--d:2"><div class="ico"><svg viewBox="0 0 24 24"><path d="M2 12h3l2-6 4 12 3-9 2 3h6"/></svg></div><h3>Streams &amp; more</h3><p>Network streams with a buffer you set, recording, snapshots, MIDI, media keys and built-in updates.</p></div>
     </div>
   </div>
-  <p class="unsupported">Not available: iOS, Apple TV, Android and Windows Phone (version 3 is a desktop app made with Qt). FreeBSD/OpenBSD users can <a href="https://github.com/stanotermans/vlcmediaplayerv2#bsd">run it from source</a>.</p>
-</div></section>
+</section>
 
-<section id="features"><div class="wrap">
-  <h2>Features</h2>
-  <div class="feat">
-    <div><b>VLC's engine inside</b><p>Plays through libVLC, the engine of VLC media player itself: MP4, MKV, AVI, MOV, WMV, FLAC, AC3/DTS and more, DVD menus, image subtitles, surround and passthrough to your receiver.</p></div>
-    <div><b>Library with folders</b><p>Browse your media folders with breadcrumbs, see what you've already watched, and continue where you left off.</p></div>
-    <div><b>Subtitles</b><p>Embedded and external .srt/.ass/.vtt subtitles, with delay, speed, font and color settings.</p></div>
-    <div><b>Audio effects</b><p>10-band equalizer with presets, compressor, reverb, stereo widener and volume boost.</p></div>
-    <div><b>Video effects</b><p>Brightness, contrast, gamma, sharpen, film grain, sepia, crop, rotate and mirror.</p></div>
-    <div><b>Your colors, your language</b><p>Light, dark or system theme with 9 accent colors, in 8 languages. Plus playlists, network streams, recording and snapshots.</p></div>
+<section class="band">
+  <div class="wrap split rev">
+    <div>
+      <h2 class="rv">See it<br><span class="grad">before you seek.</span></h2>
+      <p class="lead rv" style="--d:1">Hover over the timeline for a preview of every moment. Jump between chapters, set bookmarks, repeat a part with A-B repeat, or hold for 2× speed.</p>
+    </div>
+    <div class="shot zoom" data-p><img src="shots/hero/seek-preview.webp" alt="A preview frame above the timeline while hovering over it" width="1800" height="1100"></div>
   </div>
-  <h3 id="browser">Videos from your browser</h3>
-  <p>With the browser extension <a href="https://github.com/andy-portmen/open-in-vlc">Open in VLC</a> set to Vela Player, a video on a web page plays in Vela. If a site embeds the video from another site in a frame (Dailymotion on anime sites, match videos on sports sites) and the link doesn't play, an extension that shows the frame's own address, such as <a href="https://github.com/CarlosAMolina/checkIframe">checkIframe</a> or Iframe Quicklink, finds the original link, and that one plays.</p>
-  <div class="shots">
-    <figure><img src="screenshots/onboarding.png" alt="Onboarding" loading="lazy"><figcaption>Onboarding: pick your theme and accent color</figcaption></figure>
-    <figure><img src="screenshots/player.png" alt="Player with quick settings" loading="lazy"><figcaption>Player with quick settings</figcaption></figure>
-    <figure><img src="screenshots/settings.png" alt="Settings window" loading="lazy"><figcaption>Settings: 10-band equalizer</figcaption></figure>
-    <figure><img src="screenshots/light.png" alt="Light mode" loading="lazy"><figcaption>Light mode with a blue accent</figcaption></figure>
-  </div>
-</div></section>
+</section>
 
-<section id="design"><div class="wrap credit">
-  <div>
-    <h2>Design by Juxtopposed</h2>
-    <p class="muted" style="margin:10px 0 18px">The entire design of this app (the library, the player, the onboarding and the settings) comes from <a href="https://www.youtube.com/@juxtopposed">Juxtopposed</a>, from the video <a href="https://www.youtube.com/watch?v=ERFeOgqk324">"I Redesigned VLC After 25 Years"</a>. The design was shared publicly as a <a href="https://www.figma.com/design/7fsD7tE4rIOTEfaLAAQiDY/VLC-Redesign--Community-">Figma community file</a>. This app is a working version of that design.</p>
-    <p class="muted">Watch the video to see how the design came together. 🎨</p>
+<section class="band alt">
+  <div class="wrap split">
+    <div>
+      <h2 class="rv">Music,<br><span class="grad">with the words.</span></h2>
+      <p class="lead rv" style="--d:1">Synced lyrics from .lrc files scroll along with the song. Switch between the cover and the lyrics with <kbd>Y</kbd>, and see the waveform in the timeline.</p>
+    </div>
+    <div class="shot bleed rv" style="--d:2"><img src="shots/hero/lyrics.webp" alt="Synced lyrics scrolling over a blurred album cover" width="1800" height="1100"></div>
   </div>
-  <div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/ERFeOgqk324" title="I Redesigned VLC After 25 Years – Juxtopposed" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
-</div></section>
+</section>
+
+<section class="band" id="languages">
+  <div class="wrap">
+    <h2 class="rv center">Speaks <span class="grad">your language.</span></h2>
+    <p class="lead rv center" style="--d:1">Vela is available in 8 languages. Pick one to see every screen in it.</p>
+    <div class="seg langs rv" role="tablist" aria-label="Interface language" id="langTabs" style="--d:2"></div>
+    <figure class="viewer rv" style="--d:2">
+      <div class="frame"><img id="langImg" src="shots/lang/en/home.webp" alt="" width="1440" height="880"></div>
+      <figcaption id="langCap"></figcaption>
+    </figure>
+    <div class="strip-wrap">
+      <button class="nav-btn" type="button" id="stripPrev" aria-label="Previous screen">‹</button>
+      <div class="strip" id="strip"></div>
+      <button class="nav-btn" type="button" id="stripNext" aria-label="Next screen">›</button>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="colors">
+  <div class="wrap">
+    <h2 class="rv center">Dark. Black. Light. <span class="grad">Yours.</span></h2>
+    <p class="lead rv center" style="--d:1">Three themes, including true AMOLED black, and 10 accent colors that follow you through the whole app, even the logo.</p>
+    <div class="controls rv" style="--d:2">
+      <div class="seg" role="tablist" aria-label="Theme" id="themeTabs"></div>
+      <div class="swatches" role="radiogroup" aria-label="Accent color" id="swatches"></div>
+      <div class="seg" role="tablist" aria-label="Screen" id="viewTabs"></div>
+    </div>
+    <figure class="viewer rv" style="--d:3">
+      <div class="frame"><img id="colorImg" src="shots/color/dark/orange-home.webp" alt="" width="1440" height="880"></div>
+      <figcaption id="colorCap"></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band" id="downloads">
+  <div class="wrap">
+    <h2 class="rv">Wherever you work.</h2>
+    <p class="lead rv" style="--d:1">Pick your operating system. All files come from the <a href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest">latest release</a> on GitHub.</p>
+    <div class="os">
+      <div class="col rv"><h3>Windows</h3>
+        <a class="opt" data-asset="Setup-.*\.exe$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>Installer (recommended)</b><small>Windows 10/11</small></a>
+        <a class="opt" data-asset="Portable-.*\.(zip|exe)$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>Portable</b><small>no install</small></a>
+        <p class="tip">If the SmartScreen dialog appears, click More info → Run anyway.</p></div>
+      <div class="col rv" style="--d:1"><h3>macOS</h3>
+        <a class="opt" data-asset="mac-arm64\.dmg$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>Apple Silicon</b><small>M1 – M4</small></a>
+        <a class="opt" data-asset="mac-x64\.dmg$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>Intel</b><small>older Macs</small></a>
+        <p class="tip">First launch: right-click the app → Open. The app is not signed by Apple.</p></div>
+      <div class="col rv" style="--d:2"><h3>Linux</h3>
+        <a class="opt" data-asset="\.deb$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>Debian · Ubuntu · Mint</b><small>.deb</small></a>
+        <a class="opt" data-asset="\.rpm$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>Fedora · openSUSE · RHEL</b><small>.rpm</small></a>
+        <a class="opt" data-asset="\.(pkg\.tar\.zst|pacman)$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>Arch · Manjaro</b><small>.pkg.tar.zst</small></a>
+        <a class="opt" data-asset="\.flatpak$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>Flatpak</b><small>any distribution</small></a>
+        <a class="opt" data-asset="\.AppImage$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>AppImage</b><small>any distribution</small></a>
+        <a class="opt" data-asset="\.tar\.gz$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>Archive</b><small>.tar.gz</small></a></div>
+    </div>
+    <div class="cmd rv"><code id="fp">flatpak install https://stanotermans.github.io/vlcmediaplayerv2/flatpak/vela-player.flatpakref</code><button class="copy" id="copyFp" type="button">Copy</button></div>
+    <div class="notes">
+      <p>Flatpak installs with automatic updates. Chrome OS: turn on the Linux development environment and open the .deb file.</p>
+      <p>Android is on its way to Google Play. Not available for iOS, Apple TV and Windows Phone. FreeBSD/OpenBSD users can <a href="https://github.com/stanotermans/vlcmediaplayerv2#bsd">run it from source</a>. <a href="https://github.com/stanotermans/vlcmediaplayerv2/releases">All versions</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="design">
+  <div class="wrap credit">
+    <div>
+      <h2 class="rv">Design by <span class="grad">Juxtopposed.</span></h2>
+      <p class="lead rv" style="--d:1">The entire design of this app, from the library and the player to the onboarding and the settings, comes from <a href="https://www.youtube.com/@juxtopposed">Juxtopposed</a>’s video “I Redesigned VLC After 25 Years”. It was shared publicly as a Figma community file. Vela Player is a working version of that design.</p>
+      <div class="links2 rv" style="--d:2">
+        <a class="btn ghost" href="https://www.youtube.com/watch?v=ERFeOgqk324">Watch the video</a>
+        <a class="btn ghost" href="https://www.figma.com/design/7fsD7tE4rIOTEfaLAAQiDY/VLC-Redesign--Community-">Figma file</a>
+      </div>
+    </div>
+    <div class="shot rv" style="--d:2"><img src="shots/hero/onboarding.webp" alt="Onboarding screen where you choose your language" width="1800" height="1100"></div>
+  </div>
+</section>
+
+<section class="band end">
+  <div class="wrap">
+    <img class="rv" src="icon.png" alt="">
+    <h2 class="rv" style="--d:1">Download Vela Player.</h2>
+    <p class="rv" style="--d:2;font-size:20px;font-weight:600;margin-top:16px">Free for Windows, macOS and Linux.</p>
+    <a class="btn main rv" style="--d:3" href="#downloads">Get it now</a>
+  </div>
+</section>
 
 <footer><div class="wrap">
-  Vela Player was called VLC Redesign up to version 3.0.7. Not made by, affiliated with or endorsed by VideoLAN; "VLC" is a trademark of VideoLAN.
-  Design © Juxtopposed. Code: MIT license. Plays with <a href="https://www.videolan.org/vlc/libvlc.html">libVLC</a> by VideoLAN; also uses <a href="https://ffmpeg.org">FFmpeg</a> and, for the interface, <a href="https://www.qt.io">Qt</a>.<br>
-  Windows code signing: free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a> · <a href="https://github.com/stanotermans/vlcmediaplayerv2/blob/main/CODE_SIGNING.md">Code signing policy</a>.
+  <p>Vela Player was called VLC Redesign up to version 3.0.7. Not made by, affiliated with or endorsed by VideoLAN; “VLC” is a trademark of VideoLAN.</p>
+  <p>Design © Juxtopposed. Code: MIT license. Plays with <a href="https://www.videolan.org/vlc/libvlc.html">libVLC</a> by VideoLAN; also uses <a href="https://ffmpeg.org">FFmpeg</a> and, for the interface, <a href="https://www.qt.io">Qt</a>.</p>
+  <p>Windows code signing: free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a> · <a href="https://github.com/stanotermans/vlcmediaplayerv2/blob/main/CODE_SIGNING.md">Code signing policy</a>.</p>
 </div></footer>
 
 <script>
-(async () => {
-  const REPO = 'stanotermans/vlcmediaplayerv2';
-  const RELEASES = `https://github.com/${REPO}/releases/latest`;
-  const ua = navigator.userAgent, plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
-  const os = /android/i.test(ua) ? 'android' : /iphone|ipad|ipod/i.test(ua) ? 'ios' : /win/i.test(plat) ? 'windows' : /mac/i.test(plat) ? 'mac' : /linux|x11|cros/i.test(plat + ua) ? 'linux' : 'other';
-  const status = document.getElementById('status');
+{
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Latest release from the GitHub API (falls back to the releases page if the API is unavailable or rate-limited)
-  let release = null;
-  try { const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } }); if (r.ok) release = await r.json(); } catch {}
-  const assets = release ? release.assets || [] : [];
-  const find = re => assets.find(a => new RegExp(re).test(a.name));
+  // reveal on scroll
+  const revealer = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revealer.unobserve(e.target); } }), { threshold: .15, rootMargin: '0px 0px -8% 0px' });
+  document.querySelectorAll('.rv').forEach(el => reduce ? el.classList.add('in') : revealer.observe(el));
 
-  document.querySelectorAll('.opt[data-asset]').forEach(o => {
-    const a = find(o.dataset.asset);
-    if (a) { o.href = a.browser_download_url; o.querySelector('small').textContent += ' · ' + Math.round(a.size / 1048576) + ' MB'; }
-    else { o.href = RELEASES; if (release) o.classList.add('na'); }
+  // statement: split into words, light them up with scroll
+  const say = document.getElementById('say');
+  const words = say.textContent.trim().split(/\s+/);
+  const firstSentenceEnd = 4, secondEnd = 9;  // "The power of VLC." / "Finally, a design to match."
+  say.innerHTML = words.map((w, i) => `<span class="${i >= firstSentenceEnd && i < secondEnd ? 'o' : ''}">${w.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`).join(' ');
+  const spans = [...say.children];
+
+  // scroll-driven progress (--p from 0 to 1 while the element enters the viewport)
+  const prog = [...document.querySelectorAll('[data-p]')];
+  let ticking = false;
+  function onScroll() {
+    ticking = false;
+    const vh = innerHeight;
+    prog.forEach(el => {
+      const r = el.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, (vh - r.top) / (vh * .75)));
+      el.style.setProperty('--p', p.toFixed(3));
+    });
+    const r = say.getBoundingClientRect();
+    const sp = Math.min(1, Math.max(0, (vh * .85 - r.top) / (r.height + vh * .35)));
+    const lit = Math.round(sp * spans.length);
+    spans.forEach((s, i) => s.classList.toggle('on', i < lit));
+  }
+  if (reduce) spans.forEach(s => s.classList.add('on'));
+  else {
+    addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+    addEventListener('resize', onScroll);
+    onScroll();
+  }
+
+
+  // language and colour viewers
+  {
+    const LANGS = [['en','English'],['nl','Nederlands'],['de','Deutsch'],['fr','Français'],['es','Español'],['it','Italiano'],['pt','Português'],['pl','Polski']];
+    const SCREENS = [['home','Home'],['library','Videos'],['series','Series'],['music','Music'],['album','Album'],['player','Player with subtitles'],['quick','Quick settings'],['menu','Menu'],['lyrics','Lyrics'],['cover','Cover'],['settings','Settings'],['subtitles','Subtitle settings'],['onboarding','Onboarding'],['themes','Theme and color'],['shortcuts','Keyboard shortcuts']];
+    const THEMES = [['dark','Dark'],['amoled','AMOLED black'],['light','Light']];
+    const COLORS = [['orange','Orange','#f28c1b'],['red','Red','#ff0033'],['brick','Brick','#d4472f'],['gold','Gold','#b08f27'],['green','Green','#24a148'],['teal','Teal','#1f9bb5'],['blue','Blue','#2f62d6'],['purple','Purple','#8b3cf0'],['pink','Pink','#e0479e'],['silver','Silver','#b8b8b8']];
+    const VIEWS = [['home','Home'],['library','Videos'],['quick','Quick settings'],['settings','Settings']];
+    const st = { lang: 'en', screen: 0, theme: 'dark', color: 'orange', view: 'home' };
+    try { const l = (navigator.language || 'en').slice(0, 2).toLowerCase(); if (LANGS.some(x => x[0] === l)) st.lang = l; } catch {}
+    const $ = id => document.getElementById(id);
+    function swap(img, src, alt) {
+      if (img.getAttribute('src') === src) return;
+      img.classList.add('fade');
+      const pre = new Image(); pre.onload = pre.onerror = () => { img.src = src; img.alt = alt; img.classList.remove('fade'); }; pre.src = src;
+    }
+    function tabs(el, items, cur, onPick) {
+      el.innerHTML = items.map(([k, label]) => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === cur}">${label}</button>`).join('');
+      el.onclick = e => { const b = e.target.closest('button'); if (b) onPick(b.dataset.k); };
+      el.onkeydown = e => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const i = items.findIndex(x => x[0] === cur), n = items[(i + (e.key === 'ArrowRight' ? 1 : items.length - 1)) % items.length][0]; onPick(n); el.querySelector(`[data-k="${n}"]`).focus(); };
+    }
+    function drawLang() {
+      tabs($('langTabs'), LANGS, st.lang, k => { st.lang = k; drawLang(); });
+      const [k, label] = SCREENS[st.screen], langName = LANGS.find(x => x[0] === st.lang)[1];
+      swap($('langImg'), `shots/lang/${st.lang}/${k}.webp`, `Vela Player ${label.toLowerCase()} screen in ${langName}`);
+      $('langCap').textContent = `${label} · ${langName}`;
+      const strip = $('strip');
+      strip.innerHTML = SCREENS.map(([sk, sl], i) => `<button type="button" data-i="${i}" aria-current="${i === st.screen}"><img src="shots/lang/${st.lang}/${sk}.webp" alt="" loading="lazy" width="150" height="92"><span>${sl}</span></button>`).join('');
+    }
+    $('strip').onclick = e => { const b = e.target.closest('button'); if (b) { st.screen = +b.dataset.i; drawLang(); } };
+    const step = d => { st.screen = (st.screen + d + SCREENS.length) % SCREENS.length; drawLang(); const b = $('strip').children[st.screen]; if (b) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); };
+    $('stripPrev').onclick = () => step(-1); $('stripNext').onclick = () => step(1);
+    function drawColor() {
+      tabs($('themeTabs'), THEMES, st.theme, k => { st.theme = k; drawColor(); });
+      tabs($('viewTabs'), VIEWS, st.view, k => { st.view = k; drawColor(); });
+      const sw = $('swatches');
+      sw.innerHTML = COLORS.map(([k, label, hex]) => `<button type="button" role="radio" data-k="${k}" aria-checked="${k === st.color}" aria-label="${label}" title="${label}" style="background:${hex}"></button>`).join('');
+      sw.onclick = e => { const b = e.target.closest('button'); if (b) { st.color = b.dataset.k; drawColor(); } };
+      const c = COLORS.find(x => x[0] === st.color), t = THEMES.find(x => x[0] === st.theme)[1], v = VIEWS.find(x => x[0] === st.view)[1];
+      swap($('colorImg'), `shots/color/${st.theme}/${st.color}-${st.view}.webp`, `Vela Player ${v.toLowerCase()} in the ${t} theme with ${c[1].toLowerCase()} accent`);
+      $('colorCap').textContent = `${t} · ${c[1]} · ${v}`;
+    }
+    drawLang(); drawColor();
+  }
+
+  // copy flatpak command
+  const copyBtn = document.getElementById('copyFp');
+  copyBtn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(document.getElementById('fp').textContent); copyBtn.textContent = 'Copied'; }
+    catch { copyBtn.textContent = 'Select and copy'; }
+    setTimeout(() => copyBtn.textContent = 'Copy', 2000);
   });
 
-  status.textContent = release
-    ? `Latest version: ${release.tag_name} · released ${new Date(release.published_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`
-    : 'All downloads are on the GitHub releases page.';
-
-  const main = { windows: ['Setup-.*\\.exe$', 'Download for Windows'], mac: ['mac-arm64\\.dmg$', 'Download for macOS'], linux: ['\\.AppImage$', 'Download for Linux'] }[os];
-  const label = document.getElementById('mainLabel'), small = document.getElementById('mainSmall'), btn = document.getElementById('mainDl');
-  if (main) {
-    label.textContent = main[1];
-    const a = find(main[0]);
-    if (a) { btn.href = a.browser_download_url; small.textContent = a.name; }
-    if (os === 'mac') small.textContent = 'Apple Silicon · Intel version below';
-  } else if (os === 'android' || os === 'ios') {
-    label.textContent = 'Desktop only'; small.textContent = 'Windows, macOS and Linux'; btn.href = '#downloads';
-  }
-})();
+  // downloads: latest release from the GitHub API, falls back to the releases page
+  (async () => {
+    const REPO = 'stanotermans/vlcmediaplayerv2';
+    const RELEASES = `https://github.com/${REPO}/releases/latest`;
+    const ua = navigator.userAgent, plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+    const os = /android/i.test(ua) ? 'android' : /iphone|ipad|ipod/i.test(ua) ? 'ios' : /win/i.test(plat) ? 'windows' : /mac/i.test(plat) ? 'mac' : /linux|x11|cros/i.test(plat + ua) ? 'linux' : 'other';
+    const status = document.getElementById('status');
+    let release = null;
+    try { const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } }); if (r.ok) release = await r.json(); } catch {}
+    const assets = release ? release.assets || [] : [];
+    const find = re => assets.find(a => new RegExp(re).test(a.name));
+    document.querySelectorAll('.opt[data-asset]').forEach(o => {
+      const a = find(o.dataset.asset);
+      if (a) { o.href = a.browser_download_url; o.querySelector('small').textContent += ' · ' + Math.round(a.size / 1048576) + ' MB'; }
+      else { o.href = RELEASES; if (release) o.classList.add('na'); }
+    });
+    status.textContent = release
+      ? `Latest version: ${release.tag_name} · released ${new Date(release.published_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`
+      : 'All downloads are on the GitHub releases page.';
+    const main = { windows: ['Setup-.*\\.exe$', 'Download for Windows'], mac: ['mac-arm64\\.dmg$', 'Download for macOS'], linux: ['\\.AppImage$', 'Download for Linux'] }[os];
+    const label = document.getElementById('mainLabel'), small = document.getElementById('mainSmall'), btn = document.getElementById('mainDl');
+    if (main) {
+      label.textContent = main[1];
+      const a = find(main[0]);
+      if (a) { btn.href = a.browser_download_url; small.textContent = a.name; }
+      if (os === 'mac') small.textContent = 'Apple Silicon · Intel version below';
+    } else if (os === 'android' || os === 'ios') {
+      label.textContent = 'Desktop only'; small.textContent = 'Windows, macOS and Linux'; btn.href = '#downloads';
+    }
+  })();
+}
 </script>
 </body>
 </html>
