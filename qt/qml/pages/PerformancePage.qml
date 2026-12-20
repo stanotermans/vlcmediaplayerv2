@@ -12,7 +12,7 @@ Column {
                  Select { width: 220; path: "hwDecode"
                           options: Qt.platform.os === "windows" ? [["auto", "Automatic"], ["d3d11va", "Direct3D 11"], ["dxva2", "DXVA2"], ["off", "Off"]]
                                  : Qt.platform.os === "linux" ? [["auto", "Automatic"], ["vaapi", "VA-API"], ["off", "Off"]] : [["auto", "Automatic"], ["off", "Off"]] } }
-    SettingRow { shown: Qt.platform.os === "windows"; label: "Graphics card"
+    SettingRow { shown: Qt.platform.os === "windows" && !System.store; label: "Graphics card"   // (the Store version: Windows keeps a package's registry to itself, so the choice would not reach Windows)
                  info: "On a computer with two graphics cards (a laptop with built-in and gaming graphics): which one Vela uses. Power saving keeps the battery going longer, High performance handles the heaviest videos. This is Windows' own setting for Vela (Settings → System → Display → Graphics) and applies after Vela is restarted."
                  Select { width: 220; options: [[0, "Let Windows decide"], [1, "Power saving"], [2, "High performance"]]; value: System.gpuPreference()
                           onPicked: v => { if (System.setGpuPreference(v)) { value = v; ctl && ctl.osd && ctl.osd(qsTr("Applies after a restart of Vela")); } } } }

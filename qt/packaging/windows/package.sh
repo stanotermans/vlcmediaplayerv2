@@ -2,7 +2,8 @@
 # Packages Vela Player for Windows (run from Git Bash after "build.bat", in a shell with the Visual Studio
 # environment, e.g. the GitHub Actions job):
 #   qt/packaging/windows/package.sh <ffmpeg.exe> [out dir]
-# → <out>/Vela-Player-Setup-<version>-x64.exe (installer, needs NSIS) and Vela-Player-Portable-<version>-x64.zip.
+# → <out>/Vela-Player-Setup-<version>-x64.exe (installer, needs NSIS), Vela-Player-Portable-<version>-x64.zip and
+#   Vela-Player-<version>-x64.msix (for the Microsoft Store, needs makeappx from the Windows SDK).
 # The app folder: the program, Qt's files (windeployqt), libVLC (app/vendor/vlc, from app/scripts/fetch-vlc.js),
 # the slim FFmpeg, the FluidR3 Mono SoundFont, keys.json (OpenSubtitles, from a secret) and the C++ runtime.
 set -euo pipefail
@@ -61,4 +62,18 @@ touch "$APP/portable"
 ( cd deploy && rm -f "$OUT/Vela-Player-Portable-$VERSION-x64.zip" && (command -v 7z >/dev/null && 7z a -tzip -mx=7 "$(cygpath -w "$OUT")\\Vela-Player-Portable-$VERSION-x64.zip" "Vela Player" >/dev/null \
   || powershell -NoProfile -Command "Compress-Archive -Path 'Vela Player' -DestinationPath '$(cygpath -w "$OUT")\\Vela-Player-Portable-$VERSION-x64.zip'") )
 rm "$APP/portable"
+
+# Microsoft Store: the same folder as an MSIX package (packaging/windows/msix: the manifest with the Store's identity, the
+# tiles). Not signed: the Store signs it. Not for the release page (it only installs from the Store).
+MAKEAPPX=$(command -v makeappx || ls "/c/Program Files (x86)/Windows Kits/10/bin/"10.*/x64/makeappx.exe 2>/dev/null | tail -1 || true)
+if [ -n "$MAKEAPPX" ]; then
+  MSIX=deploy/msix; rm -rf "$MSIX"; cp -rp "$APP" "$MSIX"
+  sed "s/@VERSION@/$VERSION/" packaging/windows/msix/AppxManifest.xml > "$MSIX/AppxManifest.xml"
+  cp -r packaging/windows/msix/Tiles "$MSIX/"
+  "$MAKEAPPX" pack -o -d "$(cygpath -w "$MSIX")" -p "$(cygpath -w "$OUT")\\Vela-Player-$VERSION-x64.msix" | tail -3
+  rm -rf "$MSIX"
+else
+  echo "makeappx not found: no MSIX"
+  [ -z "${CI:-}" ] || exit 1
+fi
 ls -la "$OUT"

@@ -57,6 +57,7 @@
 #include <roapi.h>
 #include <windows.media.h>
 #include <systemmediatransportcontrolsinterop.h>
+#include <appmodel.h>
 using namespace Microsoft::WRL;
 using namespace Microsoft::WRL::Wrappers;
 using namespace ABI::Windows::Media;
@@ -64,6 +65,7 @@ using namespace ABI::Windows::Foundation;
 #endif
 
 static const char *REPO = "stanotermans/vlcmediaplayerv2";
+static const char *STORE_ID = "9NZVNDBJ7Q6W";   // Vela Player in the Microsoft Store
 System *System::instance = nullptr;
 // (testing: VLCR_SERVER gives the tests their own name, away from a Vela that the user has open)
 static QString serverName() { if (qEnvironmentVariableIsSet("VLCR_SERVER")) return qEnvironmentVariable("VLCR_SERVER");
@@ -286,12 +288,28 @@ QString System::vlcTrackLabel(const QString &name) const {
 QString System::changelog() const { QFile f(":/qt/qml/VLCR/CHANGELOG.md"); return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString(); }
 // the portable Windows version has a file "portable" next to the program (and keeps its data there)
 bool System::portable() const { return QFile::exists(QCoreApplication::applicationDirPath() + "/portable"); }
+// the Microsoft Store version runs as an MSIX package: Windows installs and updates it (VLCR_STORE=1: acts as one, for the tests)
+bool System::store() const {
+  if (qEnvironmentVariableIsSet("VLCR_STORE")) return qEnvironmentVariableIntValue("VLCR_STORE") != 0;
+#ifdef Q_OS_WIN
+  static const bool packaged = [] { UINT32 n = 0; return GetCurrentPackageFullName(&n, nullptr) != APPMODEL_ERROR_NO_PACKAGE; }();
+  return packaged;
+#else
+  return false;
+#endif
+}
 
 // ---------- "Set as default player" ----------
 // Windows: apps may not make themselves the default, so open Settings → Default apps, right on Vela Player when the
 // installer registered it. Linux: set it with xdg-mime for every type the app's menu entry lists. macOS: no API.
 QString System::setDefaultPlayer() {
 #ifdef Q_OS_WIN
+  // (the Store version: Settings opens right on its package, by its app id)
+  wchar_t aumid[APPLICATION_USER_MODEL_ID_MAX_LENGTH] = {}; UINT32 len = APPLICATION_USER_MODEL_ID_MAX_LENGTH;
+  if (store() && GetCurrentApplicationUserModelId(&len, aumid) == ERROR_SUCCESS) {
+    QDesktopServices::openUrl(QUrl("ms-settings:defaultapps?registeredAUMID=" + QString(QUrl::toPercentEncoding(QString::fromWCharArray(aumid)))));
+    return tr("Windows Settings is open. Choose “Set default” at the top (Windows 11), or pick Vela Player for each file type you want.");
+  }
   auto has = [](const char *root) { return QSettings(QString(root) + "\\Software\\RegisteredApplications", QSettings::NativeFormat).contains("Vela Player"); };
   const QString where = has("HKEY_CURRENT_USER") ? "registeredAppUser" : has("HKEY_LOCAL_MACHINE") ? "registeredAppMachine" : "";
   QDesktopServices::openUrl(QUrl("ms-settings:defaultapps" + (where.isEmpty() ? QString() : "?" + where + "=VLC%20Redesign")));
@@ -342,13 +360,14 @@ void System::checkUpdates(bool manual) {
     auto find = [&](const QRegularExpression &re) { for (const auto &a : j["assets"].toArray()) if (re.match(a.toObject()["name"].toString()).hasMatch()) return a.toObject(); return QJsonObject(); };
     QJsonObject asset; QString mode = "page";
 #ifdef Q_OS_WIN
-    asset = portable() ? find(QRegularExpression("Portable-.*\\.(exe|zip)$")) : find(QRegularExpression("Setup-.*x64\\.exe$")); mode = portable() ? "download" : "install";
+    if (store()) mode = "store";   // (the Store updates it: the button opens its page there)
+    else { asset = portable() ? find(QRegularExpression("Portable-.*\\.(exe|zip)$")) : find(QRegularExpression("Setup-.*x64\\.exe$")); mode = portable() ? "download" : "install"; }
 #elif defined(Q_OS_MACOS)
     asset = find(QRegularExpression(QString("mac-%1\\.dmg$").arg(QSysInfo::currentCpuArchitecture() == "arm64" ? "arm64" : "x64"))); mode = "download";
 #else
     if (qEnvironmentVariableIsSet("APPIMAGE")) { asset = find(QRegularExpression("\\.AppImage$")); mode = "install"; }
 #endif
-    if (asset.isEmpty()) mode = "page";
+    if (asset.isEmpty() && mode != "store") mode = "page";
     QVariantMap info{ { "current", version() }, { "latest", latest }, { "newer", cmpVer(latest, version()) > 0 }, { "url", j["html_url"].toString() }, { "mode", mode } };
     if (!asset.isEmpty()) info["asset"] = QVariantMap{ { "name", asset["name"].toString() }, { "url", asset["browser_download_url"].toString() }, { "size", asset["size"].toDouble() } };
     m_update["info"] = info;
@@ -358,6 +377,7 @@ void System::checkUpdates(bool manual) {
 void System::installUpdate() {
   const QVariantMap info = m_update["info"].toMap();
   const QVariantMap asset = info["asset"].toMap();
+  if (info["mode"].toString() == "store") { QDesktopServices::openUrl(QUrl(QString("ms-windows-store://pdp/?productid=%1").arg(STORE_ID))); setUpdate("page"); return; }
   if (asset.isEmpty()) { QDesktopServices::openUrl(QUrl(info["url"].toString())); setUpdate("page"); return; }
   const QUrl u(asset["url"].toString());
   if (u.scheme() != "https" || u.host() != "github.com" || !u.path().startsWith(QString("/%1/releases/download/").arg(REPO))) { setUpdate("error", "Unexpected download URL"); return; }

@@ -16,6 +16,7 @@ class System : public QObject {
   // one object, made in main() before QML (the context property "System")
   Q_PROPERTY(QString version READ version CONSTANT)
   Q_PROPERTY(bool portable READ portable CONSTANT)
+  Q_PROPERTY(bool store READ store CONSTANT)   // the Microsoft Store version (an MSIX package: the Store updates it)
   Q_PROPERTY(QVariantMap update READ update NOTIFY updateChanged)   // { state, info, error, progress }
   // Android (#53): allowed to read the videos and music (elsewhere always); the folders the library starts with there
   Q_PROPERTY(bool mediaAccess READ mediaAccess NOTIFY mediaAccessChanged)
@@ -50,6 +51,7 @@ public:
   Q_INVOKABLE QString fileTrackLabel(const QString &path) const;   // a subtitle file: the language its name gives (film.en.srt, film.English.forced.srt)
   Q_INVOKABLE QString vlcTrackLabel(const QString &name) const;   // libVLC's "Title - [Language]" the same way
   bool portable() const;
+  bool store() const;
   QVariantMap update() const { return m_update; }
 
   Q_INVOKABLE QStringList startPaths() const { return m_startPaths; }

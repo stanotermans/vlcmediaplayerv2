@@ -698,6 +698,15 @@ def convert_steady(c):   # #150: the convert window gets no shorter with another
     hs = c.vals.get('h', []); c.ok(len(hs) == 5 and len(set(hs)) == 1 and int(hs[0].split()[0]) > 250, f'one height in every tab: {hs}')
 
 @test
+def store_mode(c):   # the Microsoft Store version (an MSIX package; VLCR_STORE=1 acts as one): the Store updates it, so no update check of its own
+    vals = {}
+    for v in ('1', '0'):
+        c.vals, _ = run(c.name, ['wait:800', 'log:"s=" + System.store + " " + selfUpdates'], extra_env={'VLCR_STORE': v})
+        vals[v] = c.get('s')
+    c.ok(vals['1'] == 'true false', f'the Store version checks for no updates itself: {vals["1"]}')
+    c.ok(vals['0'] == 'false true', f'the other versions do: {vals["0"]}')
+
+@test
 def yt_cookies(c):   # #173: yt-dlp signs in with a browser's cookies when chosen (Settings → Network), only a known browser, and never by default
     a = 'YtDlp.resolveArgs("https://x.com/i/status/1", 720, {}).join(" ")'
     c.vals, _ = run(c.name, ['wait:500', 'log:"default=" + JSON.stringify(Settings.values.ytCookies)', 'log:"off=" + ' + a.format('""'), 'log:"ff=" + ' + a.format('"firefox"'),

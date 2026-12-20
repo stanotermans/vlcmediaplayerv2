@@ -12,7 +12,7 @@ Column {
     Image { width: 64; height: 64; sourceSize: Qt.size(128, 128); anchors.verticalCenter: parent.verticalCenter; source: Qt.resolvedUrl("../../assets/icon.png") }   // the app icon
     Column { anchors.verticalCenter: parent.verticalCenter; spacing: 2
       T { text: "Vela Player"; px: 22; font.weight: Font.DemiBold; color: Theme.text }
-      T { text: qsTr("Version %1").arg(System.version) + (System.portable ? " · portable" : "") + " · " + page.platform + " · Qt " + qtVersion + " · libVLC " + page.ctl.player.version; color: Theme.muted } }
+      T { text: qsTr("Version %1").arg(System.version) + (System.portable ? " · portable" : System.store ? " · Microsoft Store" : "") + " · " + page.platform + " · Qt " + qtVersion + " · libVLC " + page.ctl.player.version; color: Theme.muted } }
   }
   Rectangle {   // .about-note
     width: parent.width; height: an.implicitHeight + 20; radius: 8; color: Theme.panel2
@@ -22,7 +22,7 @@ Column {
   Section {
     visible: !Theme.mobile   // (a phone: the store updates the app)
     title: "Updates"
-    SettingRow { label: "Check for updates automatically"; Toggle { path: "autoUpdate" } }
+    SettingRow { shown: !System.store; label: "Check for updates automatically"; Toggle { path: "autoUpdate" } }
     T {   // .upd-status
       readonly property var u: System.update
       readonly property var info: u.info || {}
@@ -37,7 +37,7 @@ Column {
       Button { text: qsTr("Check for updates"); kind: "ghost"; onClicked: System.checkUpdates(true) }
       Button { text: qsTr("What's new"); kind: "ghost"; onClicked: page.ctl.dialog("dialogs/WhatsNew.qml", { since: "" }) }
       Button { visible: System.update.state === "available"; kind: "primary"
-               text: (System.update.info || {}).mode === "install" ? qsTr("Install update") : (System.update.info || {}).mode === "download" ? qsTr("Download update") : qsTr("Open download page")
+               text: (System.update.info || {}).mode === "store" ? qsTr("Open the Microsoft Store") : (System.update.info || {}).mode === "install" ? qsTr("Install update") : (System.update.info || {}).mode === "download" ? qsTr("Download update") : qsTr("Open download page")
                onClicked: System.installUpdate() } }
   }
   Section {

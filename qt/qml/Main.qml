@@ -726,6 +726,7 @@ C.ApplicationWindow {
   }
   Connections { target: player; function onStateChanged() { System.mediaState(!win.current ? "closed" : player.playing ? "playing" : player.active ? "paused" : "stopped", player.time / 1000, player.length / 1000); } }
   onCurrentChanged: if (current) { const i = library.item(current.src); System.mediaInfo(current.name.replace(/\.[^.]+$/, ""), i.artist || "", i.album || "", current.type === "audio"); } else System.mediaState("closed")
+  readonly property bool selfUpdates: !Theme.mobile && !System.store   // (a phone, the Microsoft Store version: the store updates it)
   Timer { id: updateTimer; interval: 5000; onTriggered: { System.checkUpdates(false); Settings.set("lastUpdateCheck", Date.now()); } }
   WindowFrame { id: frame; maximizeButton: maxBtn; corner: win.corner; aspect: win.lockAspect; extra: Qt.size(win.width - playerView.width, win.height - playerView.height) }
   Component.onCompleted: {
@@ -779,7 +780,7 @@ C.ApplicationWindow {
       if (mc.status === Component.Ready) mc.createObject(win, { ctl: win }); else console.warn(mc.errorString());
     }
     if (opened.length) Qt.callLater(() => { en.addSrcOpts(System.startOptions()); queueList = null; addSources(opened); });   // (#128: with their VLC options)
-    if (Settings.values.autoUpdate !== false && !shotPath && !Theme.mobile) updateTimer.start();   // (a phone: the store updates it)
+    if (Settings.values.autoUpdate !== false && !shotPath && selfUpdates) updateTimer.start();
     sideHidden = !!Settings.values.sideHidden;   // #91
     if (startFolder) Settings.set("mediaFolders", [startFolder]);
     // Android (#53): the phone's own media folders, and Android's question for access to them
