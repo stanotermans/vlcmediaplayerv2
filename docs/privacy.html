@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vela Player · Privacy policy</title>
-<meta name="description" content="Privacy policy of Vela Player for Android, Windows, macOS and Linux.">
+<meta name="description" content="Privacy policy of Vela Player for Android, Windows (including the Microsoft Store), macOS and Linux.">
 <link rel="icon" href="icon.png">
 <style>
 :root{--accent:#f28c1b;--bg:#0f0f0f;--panel:#1a1a1a;--line:#2a2a2a;--text:#ececec;--muted:#9a9a9a}
@@ -25,7 +25,7 @@ ul{padding-left:22px}li{margin:6px 0}
 <div class="wrap">
   <header><img src="icon.png" alt=""><b>Vela Player</b><a href="./" style="margin-left:auto;font-size:14px">Home</a></header>
   <h1>Privacy policy</h1>
-  <p class="muted">Applies to Vela Player for Android (Google Play) and for Windows, macOS and Linux. Last updated: 30 October 2026.</p>
+  <p class="muted">Applies to Vela Player for Android (Google Play), Windows (the installer, the portable version and the Microsoft Store), macOS and Linux. Last updated: 20 December 2026.</p>
 
   <h2>In short</h2>
   <p>Vela Player plays the videos and music on your own device. It has no account, no advertising and no analytics,
@@ -35,7 +35,12 @@ ul{padding-left:22px}li{margin:6px 0}
   <ul>
     <li>Your library (the files in your media folders), playlists, bookmarks, where you left off and recently played.</li>
     <li>Your settings, and thumbnails of your videos.</li>
+    <li>Downloaded helpers: yt-dlp (for links to video sites) and Whisper's speech models (for live subtitles), when you
+        use those features.</li>
+    <li>Recordings and snapshots you make, saved in the folder you chose.</li>
   </ul>
+  <p><b>Live subtitles</b> and <b>Sync automatically</b> listen to the sound of the video with Whisper <i>on your device</i>:
+     the sound and the text are never sent anywhere.</p>
   <p>This is stored in the app's own storage and removed when you uninstall the app. On Android you can also clear it in
      Settings → Apps → Vela Player → Storage.</p>
 
@@ -45,7 +50,19 @@ ul{padding-left:22px}li{margin:6px 0}
 
   <h2>When the app uses the internet</h2>
   <ul>
-    <li><b>Streams and links you open</b> are loaded from the address you entered.</li>
+    <li><b>Streams and links you open</b> are loaded from the address you entered. Links to video sites such as YouTube
+        are opened with <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a>, which contacts that site.</li>
+    <li><b>yt-dlp itself</b> is downloaded from its releases on GitHub the first time you open such a link (and checked
+        against its published checksums), and kept up to date from there.</li>
+    <li><b>Signing in with your browser's cookies</b> (off unless you choose a browser in Settings → Network): yt-dlp reads
+        that browser's cookies on your device and sends them only to the site of the video you open, as the browser would.
+        Vela Player does not store or send them anywhere else.</li>
+    <li><b>Whisper's speech models</b> are downloaded from <a href="https://huggingface.co/ggerganov/whisper.cpp">Hugging Face</a>
+        when you first use live subtitles or Sync automatically.</li>
+    <li><b>TV channels and radio stations</b> come from the lists you add yourself, or from an extension you install
+        (for example iptv-org's lists of public TV channels or SomaFM); they are loaded from those addresses.</li>
+    <li><b>Extensions</b>: Settings → Extensions loads the list of extensions, and the ones you install, from this project
+        on GitHub. Extensions contain no program code.</li>
     <li><b>Subtitles from OpenSubtitles</b> (only when you search for them): the app sends the file's name or title and a
         hash of the video file (a number computed from its contents, not the file itself) to
         <a href="https://www.opensubtitles.com/en/privacy">OpenSubtitles</a>. If you log in to your OpenSubtitles account,
@@ -56,9 +73,12 @@ ul{padding-left:22px}li{margin:6px 0}
         personal details) to our purchase check at <code>vela-verify.stanotermans.workers.dev</code> (Cloudflare), which
         asks Google about that purchase and answers "bought" or "not bought". The purchase code is not stored or used
         for anything else. This only happens when Pro is bought or restored, and about once a week after that.</li>
-    <li><b>Update check</b> (Windows, macOS and Linux only; on Android Google Play updates the app): the app asks GitHub
-        for the latest version number. You can turn this off in Settings → About.</li>
+    <li><b>Update check</b> (Windows, macOS and Linux): the app asks GitHub for the latest version number. You can turn
+        this off in Settings → About. The Google Play and Microsoft Store versions do not do this: the store updates them.</li>
   </ul>
+
+  <p>Each of these services has its own privacy policy. Like any website, they see your IP address when the app
+     contacts them. Vela Player sends no account, device ID or usage data with these requests.</p>
 
   <h2>Children</h2>
   <p>Vela Player is a general media player and is not directed at children. It does not knowingly collect any data from
