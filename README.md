@@ -108,7 +108,7 @@ chmod +x vela-player-*.AppImage && ./vela-player-*.AppImage   # any distribution
 
 The app is not code-signed (that requires a paid certificate), so your system shows a warning the first time:
 
-- **Windows:** if the blue SmartScreen dialog appears, click *More info* → *Run anyway*. Windows releases are being set up for code signing via SignPath (see the [code signing policy](CODE_SIGNING.md)); even signed, a new release can trigger SmartScreen until it has built up reputation.
+- **Windows:** if the blue SmartScreen dialog appears, click *More info* → *Run anyway*. The version from the [Microsoft Store](https://apps.microsoft.com/detail/9NZVNDBJ7Q6W) is signed by Microsoft and doesn't show this warning.
 - **macOS:** right-click the app → *Open* → *Open*. Or in Terminal:
   ```bash
   xattr -dr com.apple.quarantine "/Applications/Vela Player.app"
@@ -220,7 +220,7 @@ Vela Player 3 is built with Qt 6.8 and libVLC 3. How to build it for Windows, ma
 - [Contributing guide](CONTRIBUTING.md): bug reports, ideas, translations and code
 - [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Security policy](SECURITY.md): report vulnerabilities privately
-- [Code signing policy](CODE_SIGNING.md): free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+- [Code signing](CODE_SIGNING.md): which downloads are signed, and how to check that a file is real
 - [Accessibility](ACCESSIBILITY.md): what's supported, known limitations and how to report barriers
 
 ## 📄 License

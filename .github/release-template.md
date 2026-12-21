@@ -28,6 +28,4 @@ The design is by **[Juxtopposed](https://www.youtube.com/@juxtopposed)** from th
 ([Figma file](https://www.figma.com/design/7fsD7tE4rIOTEfaLAAQiDY/VLC-Redesign--Community-)).
 
 ---
-Windows code signing: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) ([code signing policy](https://github.com/stanotermans/vlcmediaplayerv2/blob/main/CODE_SIGNING.md)).
-
 Version {{VERSION}} · Unofficial fan project, not affiliated with VideoLAN. "VLC" and the cone logo are trademarks of VideoLAN.
