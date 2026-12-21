@@ -82,22 +82,22 @@ On Windows, the easiest way is the **[Microsoft Store](https://apps.microsoft.co
 |---|---|
 | 🪟 **Windows 10 / 11** | **[Microsoft Store](https://apps.microsoft.com/detail/9NZVNDBJ7Q6W)** (updates by itself), `Vela-Player-Setup-<version>-x64.exe` (installer) or `Vela-Player-Portable-<version>-x64.zip` |
 | 🍎 **macOS** (Apple Silicon / Intel) | `Vela-Player-<version>-mac-arm64.dmg` / `…-mac-x64.dmg` |
-| 🐧 **Debian, Ubuntu, Linux Mint, Chrome OS** | `vela-player-<version>-amd64.deb` |
-| 🐧 **Fedora, openSUSE, Red Hat** | `vela-player-<version>-x86_64.rpm` |
+| 🐧 **Debian, Ubuntu, Linux Mint, Chrome OS** | `vela-player_<version>_amd64.deb` |
+| 🐧 **Fedora, openSUSE, Red Hat** | `vela-player-<version>-1.x86_64.rpm` |
 | 🐧 **Arch Linux, Manjaro** | `vela-player-<version>-1-x86_64.pkg.tar.zst` |
 | 🐧 **Any Linux with Flatpak** | `flatpak install https://stanotermans.github.io/vlcmediaplayerv2/flatpak/vela-player.flatpakref` (updates with `flatpak update`) or `Vela-Player-<version>-x86_64.flatpak` |
-| 🐧 **Any Linux** (Gentoo, Slackware, …) | `vela-player-<version>-x86_64.AppImage` or `.tar.gz` |
+| 🐧 **Any Linux** (Gentoo, Slackware, …) | `Vela-Player-<version>-x86_64.AppImage` or `vela-player-<version>-x64.tar.gz` |
 
 <details>
 <summary><b>Installing on Linux</b></summary>
 
 ```bash
-sudo apt install ./vela-player-*-amd64.deb        # Debian, Ubuntu, Mint, Chrome OS
-sudo dnf install ./vela-player-*-x86_64.rpm       # Fedora, Red Hat
-sudo zypper install ./vela-player-*-x86_64.rpm    # openSUSE
+sudo apt install ./vela-player_*_amd64.deb        # Debian, Ubuntu, Mint, Chrome OS
+sudo dnf install ./vela-player-*.x86_64.rpm       # Fedora, Red Hat
+sudo zypper install ./vela-player-*.x86_64.rpm    # openSUSE
 sudo pacman -U ./vela-player-*.pkg.tar.zst        # Arch, Manjaro
 flatpak install https://stanotermans.github.io/vlcmediaplayerv2/flatpak/vela-player.flatpakref   # any distribution with Flatpak; `flatpak update` brings new versions
-chmod +x vela-player-*.AppImage && ./vela-player-*.AppImage   # any distribution
+chmod +x Vela-Player-*.AppImage && ./Vela-Player-*.AppImage   # any distribution
 ```
 
 **Chrome OS:** turn on *Settings → About ChromeOS → Developers → Linux development environment*, then open the `.deb` file from the Files app.
