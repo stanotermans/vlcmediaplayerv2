@@ -1,3 +1,10 @@
+## 3.2.47
+- 💬 **Subtitle files that stayed empty** (#174): an .srt saved as UTF-16 (Notepad's *Unicode*), with doubled line ends or without numbers gave no lines, so nothing showed and *Sync automatically* stayed grey. Vela now reads .srt files itself. Lines also no longer end up on the wrong track when the video's own subtitle tracks are found a moment later, and a subtitle file no longer waits until a track has been read out of a large video.
+- 🔎 **OpenSubtitles says what went wrong** (#174): instead of only *Check your internet connection* you see the reason: the address was not found or the connection was refused (some internet providers block it), no answer in time, no secure connection, or the server's own error with its number.
+- ⬇️ **Whisper models: see the download** (#174): a progress bar with the MB so far and the speed. A dropped connection goes on where it was instead of starting over. The model in use has a check mark, and buttons you can't use now look that way.
+- 📋 **Menus fit the window** (#168, #174): a menu that is higher than the window gets a scrollbar, and a long subtitle name is cut off with … (point at it for the whole name). A menu is now as wide as its longest item, so translated labels no longer run into their keys. *Check for updates* is gone from the ⋯ menu; it is in *Settings → About*.
+- 🌍 **More of the app translated**: texts that were still in English are now in Dutch, German, French, Spanish, Italian, Portuguese and Polish too.
+
 ## 3.2.46
 - 🛍️ **On the way to the Microsoft Store**: the Windows build now also makes an MSIX package for the Microsoft Store, signed by Microsoft, so Windows trusts it without a warning. That version opens videos, music and playlists like the installer does (with *Compress or convert with Vela Player* in the right-click menu), and the Store keeps it up to date: *Check for updates* opens its page there. The installer and the portable version stay as they are.
 

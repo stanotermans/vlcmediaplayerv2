@@ -18,7 +18,7 @@ QtObject {
   property real speed: 1            // for subtitles made for another frame rate
   property real dur: 0              // extra seconds each cue stays
   property int req: 0
-  property var waiting: ({})        // req → track index
+  property var waiting: ({})        // req → { src, idx } of the track (#174: not its place in the list, which changes when the video's own tracks come in)
 
   // lyrics (.lrc)
   property var lyrics: null         // [{ t, text }]
@@ -99,7 +99,7 @@ QtObject {
     if (tr.live) return runLive();   // #132
     if (!tr.cues) {
       osd(qsTr("Loading subtitles…"));
-      const r = ++req, w = Object.assign({}, waiting); w[r] = i; waiting = w;
+      const r = ++req, w = Object.assign({}, waiting); w[r] = { src: tr.src, idx: tr.idx ?? null }; waiting = w;
       subs.load(r, tr.src, tr.idx === null || tr.idx === undefined ? -1 : tr.idx);
       return;
     }
@@ -108,10 +108,13 @@ QtObject {
   property Connections loads: Connections {
     target: sb.subs
     function onLoaded(r, text) {
-      const i = sb.waiting[r]; if (i === undefined) return;
-      const tr = sb.tracks[i]; if (!tr) return;
-      const list = sb.tracks.slice(); list[i] = Object.assign({}, tr, { cues: text ? sb.parseVTT(text) : [] }); sb.tracks = list;
-      if (sb.active === i) sb.osd(list[i].cues.length ? qsTr("Subtitles: %1").arg(tr.label) : qsTr("No subtitles found"));
+      const w = sb.waiting[r]; if (!w) return;
+      const mine = t => !t.live && t.src === w.src && (t.idx ?? null) === w.idx;
+      if (!sb.tracks.some(mine)) return;
+      const cues = text ? sb.parseVTT(text) : [];
+      sb.tracks = sb.tracks.map(t => mine(t) ? Object.assign({}, t, { cues: cues }) : t);
+      const tr = sb.tracks[sb.active];
+      if (tr && mine(tr)) sb.osd(cues.length ? qsTr("Subtitles: %1").arg(tr.label) : qsTr("No subtitles found"));
     }
   }
   function cycle() { if (!tracks.length) return osd(qsTr("No subtitles")); select(active + 1 >= tracks.length ? -1 : active + 1); }

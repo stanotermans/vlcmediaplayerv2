@@ -3,6 +3,8 @@
 // transcribes it a little ahead of playback, piece by piece; a seek outside what is done starts it there. The models
 // are downloaded once, from whisper.cpp's page on Hugging Face (checked against their SHA-1), into the data folder.
 #pragma once
+#include <QCryptographicHash>
+#include <QElapsedTimer>
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QPointer>
@@ -23,6 +25,11 @@ class LiveSubs : public QObject {
   Q_PROPERTY(QString unavailableReason READ unavailableReason CONSTANT)
   Q_PROPERTY(QString downloading READ downloading NOTIFY downloadChanged) // the model being downloaded ("" none)
   Q_PROPERTY(double progress READ progress NOTIFY downloadChanged)        // 0…1
+  // #174: the bytes so far and in all, bytes per second, and what it does: "connect", "load", "retry" (the connection dropped)
+  Q_PROPERTY(double gotBytes READ gotBytes NOTIFY downloadChanged)
+  Q_PROPERTY(double totalBytes READ totalBytes NOTIFY downloadChanged)
+  Q_PROPERTY(double speed READ speed NOTIFY downloadChanged)
+  Q_PROPERTY(QString downloadState READ downloadState NOTIFY downloadChanged)
   Q_PROPERTY(bool running READ running NOTIFY runningChanged)
   Q_PROPERTY(double doneUntil READ doneUntil NOTIFY progressChanged)      // seconds of the file transcribed (from where it started)
   Q_PROPERTY(int modelsVersion READ modelsVersion NOTIFY modelsChanged)   // changes when a model was added or removed
@@ -33,6 +40,10 @@ public:
   QString unavailableReason() const;
   QString downloading() const { return m_downloading; }
   double progress() const { return m_progress; }
+  double gotBytes() const { return double(m_got); }
+  double totalBytes() const { return double(m_total); }
+  double speed() const { return m_speed; }
+  QString downloadState() const { return m_state; }
   bool running() const { return m_running; }
   double doneUntil() const { return m_doneUntil.load(); }
   int modelsVersion() const { return m_modelsVersion; }
@@ -58,12 +69,22 @@ signals:
 private:
   void worker(QString src, double from, QString modelPath, QString lang, bool translate);
   void setRunning(bool on);
+  void fetch();                          // the download, from where the .part file ends
+  void endDownload(const QString &err, bool done);
   QString modelPath(const QString &id) const;
   QNetworkAccessManager m_net;
   QPointer<QNetworkReply> m_reply;
   std::unique_ptr<QFile> m_file;
   QString m_downloading;
-  double m_progress = 0;
+  double m_progress = 0, m_speed = 0;
+  qint64 m_got = 0, m_total = 0;
+  QString m_state;
+  std::unique_ptr<QCryptographicHash> m_hash;
+  QList<std::pair<qint64, qint64>> m_samples;   // (ms, bytes) of the last seconds, for the speed
+  QElapsedTimer m_clock;
+  qint64 m_told = 0;
+  int m_tries = 0;
+  bool m_cancel = false;
   int m_modelsVersion = 0;
   bool m_running = false;
   std::atomic<double> m_doneUntil{ 0 };  // (written by the worker)

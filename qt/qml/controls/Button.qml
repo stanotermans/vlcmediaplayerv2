@@ -14,6 +14,9 @@ Rectangle {
   implicitWidth: row.implicitWidth + (compact ? 24 : 32)
   implicitHeight: compact ? 30 : 32
   radius: Theme.radius
+  opacity: enabled ? 1 : 0.4   // #174: one that can't be used now looks it, and a press shows at once
+  scale: area.pressed ? 0.96 : 1
+  Behavior on scale { NumberAnimation { duration: 80 } }
   color: kind === "primary" ? (hovered ? Theme.accent2 : Theme.accent) : kind === "ghost" ? (hovered ? Theme.panel2 : "transparent") : hovered ? Theme.panel3 : Theme.panel2
   border.width: 1
   border.color: kind === "primary" ? Theme.accent : kind === "ghost" ? "transparent" : Theme.line

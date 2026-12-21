@@ -24,6 +24,7 @@ public:
   Q_INVOKABLE QString readLyrics(const QString &file) const;      // a .lrc file (at most 1 MB) as text
   Q_INVOKABLE void load(int req, const QString &src, int stream); // → loaded(req, webvtt); stream -1: src is a subtitle file
   Q_INVOKABLE static QString decodeText(const QByteArray &bytes, const QString &encoding);   // #158: UTF-8 when it is, else that code page
+  static QString srtToVtt(const QString &srt);   // #174: "" when there is no line with times
   Q_INVOKABLE QString testDecode(const QString &file) const;   // (testing)
   Q_INVOKABLE QStringList langCodes(const QString &text) const;   // "English, Nederlands, ger" → ["en", "nl", "de"]
   Q_INVOKABLE QString query(const QString &name) const;           // a search title from a file name
@@ -40,6 +41,7 @@ public:
   Q_INVOKABLE void download(int fileId, const QString &src, const QString &lang);            // → downloaded(result)
   Q_INVOKABLE void login(const QString &username, const QString &password);                  // → loggedIn(result)
   Q_INVOKABLE void logout();
+  Q_INVOKABLE QString errorText(const QVariantMap &r, const QVariantMap &texts) const;   // #174: the text for an { error }, with the reason
 signals:
   void encodingChanged();
   void loaded(int req, const QString &text);
@@ -50,6 +52,7 @@ signals:
 private:
   using Done = std::function<void(int status, const QVariant &json, const QString &message)>;
   void api(const QByteArray &method, const QString &route, const QVariantMap &body, Done done);
+  static QString networkReason(int code, const QString &text);
   QVariantMap error(int status, const QString &message, const QVariant &json) const;
   void saveSession() const;
   void dropSession(const QString &why);
@@ -58,4 +61,5 @@ private:
   QString m_key, m_token, m_user, m_base = "https://api.opensubtitles.com/api/v1";
   QNetworkAccessManager m_net;
   QThreadPool m_pool;
+  QThreadPool m_files;   // #174: subtitle files don't wait for tracks being read out of a large video
 };

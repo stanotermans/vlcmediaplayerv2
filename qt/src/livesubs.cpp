@@ -7,6 +7,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QNetworkReply>
+#include <QTimer>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -123,36 +124,70 @@ void LiveSubs::download(const QString &id) {
   QDir().mkpath(QFileInfo(modelPath(id)).absolutePath());
   m_file = std::make_unique<QFile>(modelPath(id) + ".part");
   if (!m_file->open(QIODevice::WriteOnly)) { emit error(tr("Cannot write to %1").arg(m_file->fileName())); m_file.reset(); return; }
-  auto hash = std::make_shared<QCryptographicHash>(QCryptographicHash::Sha1);
-  QNetworkRequest req(QUrl("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-" + id + ".bin"));
+  m_hash = std::make_unique<QCryptographicHash>(QCryptographicHash::Sha1);
+  m_downloading = id; m_progress = 0; m_got = 0; m_total = qint64(m->mb) * 1024 * 1024; m_speed = 0; m_state = "connect";
+  m_samples.clear(); m_clock.start(); m_told = 0; m_tries = 0; m_cancel = false;
+  emit downloadChanged();
+  fetch();
+}
+// #174: a dropped or silent connection goes on from where it was (a few times), instead of starting over
+void LiveSubs::fetch() {
+  static const QString base = qEnvironmentVariable("VLCR_WHISPER_URL", "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/");   // (testing)
+  QNetworkRequest req(QUrl(base + "ggml-" + m_downloading + ".bin"));
   req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
   req.setHeader(QNetworkRequest::UserAgentHeader, "Vela Player");
-  m_reply = m_net.get(req);
-  m_downloading = id; m_progress = 0; emit downloadChanged();
-  const qint64 expected = qint64(m->mb) * 1024 * 1024;
-  connect(m_reply, &QNetworkReply::readyRead, this, [this, hash]() {
-    if (!m_reply || !m_file) return;
-    const QByteArray b = m_reply->readAll(); hash->addData(b); m_file->write(b);
-  });
-  connect(m_reply, &QNetworkReply::downloadProgress, this, [this, expected](qint64 got, qint64 total) {
-    m_progress = double(got) / double(total > 0 ? total : expected); emit downloadChanged();
-  });
-  connect(m_reply, &QNetworkReply::finished, this, [this, id, hash, m]() {
-    QNetworkReply *r = m_reply; if (!r) return;
+  req.setRawHeader("Accept-Encoding", "identity");
+  req.setTransferTimeout(30000);
+  if (m_got > 0) req.setRawHeader("Range", "bytes=" + QByteArray::number(m_got) + "-");
+  QNetworkReply *r = m_reply = m_net.get(req);
+  auto take = [this, r]() {
+    const int status = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (!m_file || (status != 200 && status != 206)) return true;   // (an error page is not the model)
+    if (m_state != "load") {
+      if (status == 200 && m_got > 0) { m_file->resize(0); m_file->seek(0); m_hash->reset(); m_got = 0; m_samples.clear(); }   // (the server starts over)
+      const qint64 len = r->header(QNetworkRequest::ContentLengthHeader).toLongLong(); if (len > 0) m_total = m_got + len;
+      m_state = "load";
+    }
+    const QByteArray b = r->readAll(); if (b.isEmpty()) return true;
+    m_hash->addData(b); if (m_file->write(b) != b.size()) return false;
+    m_got += b.size(); m_tries = 0;
+    const qint64 now = m_clock.elapsed();
+    if (now - m_told < 200) return true;
+    m_told = now; m_samples << std::pair(now, m_got);
+    while (m_samples.size() > 2 && now - m_samples.first().first > 3000) m_samples.removeFirst();
+    const auto &f = m_samples.first(); if (now > f.first) m_speed = double(m_got - f.second) * 1000 / double(now - f.first);
+    m_progress = std::min(1.0, double(m_got) / double(std::max<qint64>(1, m_total))); emit downloadChanged();
+    return true;
+  };
+  connect(r, &QNetworkReply::readyRead, this, [this, r, take]() { if (!take()) { m_state = "full"; r->abort(); } });
+  connect(r, &QNetworkReply::finished, this, [this, r, take]() {
     r->deleteLater(); m_reply = nullptr;
-    QString err;
-    if (r->error() != QNetworkReply::NoError) err = r->error() == QNetworkReply::OperationCanceledError ? QString() : r->errorString();
-    else { const QByteArray b = r->readAll(); hash->addData(b); m_file->write(b); }
-    const QString part = m_file->fileName(); m_file->close(); m_file.reset();
-    if (err.isEmpty() && r->error() == QNetworkReply::NoError && hash->result().toHex() != QByteArray(m->sha1)) err = tr("The download was damaged (checksum)");
-    if (r->error() == QNetworkReply::NoError && err.isEmpty()) { QFile::remove(modelPath(id)); QFile::rename(part, modelPath(id)); }
-    else QFile::remove(part);
-    m_downloading.clear(); m_progress = 0; emit downloadChanged();
-    m_modelsVersion++; emit modelsChanged();
-    if (!err.isEmpty()) emit error(tr("Download failed: %1").arg(err));
+    if (m_cancel) return endDownload({}, false);
+    if (m_state == "full" || !take()) return endDownload(tr("Cannot write to %1").arg(m_file->fileName()), false);
+    const int status = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (r->error() == QNetworkReply::NoError && m_got >= m_total)
+      return m_hash->result().toHex() == QByteArray(findModel(m_downloading)->sha1) ? endDownload({}, true) : endDownload(tr("The download was damaged (checksum)"), false);
+    if ((status >= 400 && status < 500) || ++m_tries > 5)
+      return endDownload(r->error() == QNetworkReply::OperationCanceledError ? tr("The server did not answer in time") : r->error() == QNetworkReply::NoError ? tr("The connection was lost") : r->errorString(), false);
+    m_state = "retry"; m_speed = 0; m_samples.clear(); emit downloadChanged();
+    QTimer::singleShot(1000 * m_tries, this, [this]() { if (m_cancel) endDownload({}, false); else fetch(); });
   });
 }
-void LiveSubs::cancelDownload() { if (m_reply) m_reply->abort(); }
+void LiveSubs::endDownload(const QString &err, bool done) {
+  if (!m_file) return;
+  const QString part = m_file->fileName(), to = modelPath(m_downloading); m_file->close(); m_file.reset();
+  QString e = err;
+  if (done) { QFile::remove(to); if (!QFile::rename(part, to)) e = tr("Cannot write to %1").arg(to); }
+  if (!done || !e.isEmpty()) QFile::remove(part);
+  m_downloading.clear(); m_state.clear(); m_progress = 0; m_speed = 0; m_got = 0; m_total = 0; emit downloadChanged();
+  m_modelsVersion++; emit modelsChanged();
+  if (!e.isEmpty()) emit error(tr("Download failed: %1").arg(e));
+}
+void LiveSubs::cancelDownload() {
+  if (m_downloading.isEmpty()) return;
+  m_cancel = true;
+  if (m_reply) m_reply->abort(); else endDownload({}, false);
+}
 void LiveSubs::removeModel(const QString &id) { if (findModel(id)) { QFile::remove(modelPath(id)); m_modelsVersion++; emit modelsChanged(); } }
 
 void LiveSubs::setRunning(bool on) { if (m_running != on) { m_running = on; emit runningChanged(); } }

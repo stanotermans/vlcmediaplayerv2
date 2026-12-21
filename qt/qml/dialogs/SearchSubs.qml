@@ -23,10 +23,11 @@ DialogBox {
     login: qsTr("Log in with a free OpenSubtitles.com account to download subtitles."),
     expired: qsTr("Your OpenSubtitles login has ended. Log in again to download subtitles."),
     busy: qsTr("OpenSubtitles is busy right now. Try again in a moment."),
-    network: qsTr("Could not reach OpenSubtitles. Check your internet connection."),
+    network: qsTr("Could not reach OpenSubtitles."),
+    server: qsTr("OpenSubtitles answered with an error."),
     write: qsTr("Could not save the subtitle file.")
   })
-  function err(r) { return errors[r.error] || r.message || errors.network; }
+  function err(r) { return subs.errorText(r, errors); }
   function run() {
     if (!subs.online) { status = errors.nokey; return; }
     const codes = subs.langCodes(langs.text);

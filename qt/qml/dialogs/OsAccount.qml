@@ -12,11 +12,12 @@ Column {
   spacing: 8
   readonly property var errors: ({
     auth: qsTr("OpenSubtitles did not accept the login. Check your username and password."),
-    network: qsTr("Could not reach OpenSubtitles. Check your internet connection."),
+    network: qsTr("Could not reach OpenSubtitles."),
+    server: qsTr("OpenSubtitles answered with an error."),
     busy: qsTr("OpenSubtitles is busy right now. Try again in a moment.")
   })
   function login() { msg = qsTr("Logging in…"); subs.login(user.text.trim(), pass.text); }
-  Connections { target: root.subs; function onLoggedIn(r) { pass.text = ""; root.msg = r.error ? (root.errors[r.error] || r.message || root.errors.network) : ""; if (!r.error) root.changed(); } }
+  Connections { target: root.subs; function onLoggedIn(r) { pass.text = ""; root.msg = r.error ? root.subs.errorText(r, root.errors) : ""; if (!r.error) root.changed(); } }
   T { width: parent.width; px: 12.5; color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone; topPadding: 8
       text: !root.subs.online ? qsTr("Online subtitle search is not available in this build.")
           : root.subs.user ? qsTr("Logged in to OpenSubtitles as %1.").arg(root.subs.user)

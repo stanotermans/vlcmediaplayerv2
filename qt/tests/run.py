@@ -533,7 +533,7 @@ def plugin_cache(c):   # #142 (Windows): on the first start of a version libVLC 
     if os.path.exists(note): os.remove(note)
     before = os.path.getmtime(dat) if os.path.exists(dat) else 0
     time.sleep(1.2)
-    run(c.name, ['nowait', 'wait:2500'], extra_env={'VLCR_VLC': vlc})
+    run(c.name, ['nowait', 'wait:9000'], extra_env={'VLCR_VLC': vlc})   # (time for a virus scanner that checks each of the ~300 copied plugins)
     first = os.path.getmtime(dat) if os.path.exists(dat) else 0
     c.ok(os.path.exists(note) and first > before, f'the cache was rebuilt and noted (note: {os.path.exists(note)}, plugins.dat newer: {first > before})')
     run(c.name, ['nowait', 'wait:2500'], extra_env={'VLCR_VLC': vlc})
@@ -1488,6 +1488,61 @@ def migration(c):   # v2.x → v3: export-for-v3.json in v2.x's data folder
                     extra_env={'VLCR_NO_IMPORT': '', 'VLCR_V2_DATA': v2})
     c.eq('accent', '#22c55e'); c.eq('jump', 5); c.ok(c.get('engine') != 'ffmpeg', 'the Classic engine setting was taken over')
     c.eq('list', 'true'); c.has('pls', 'From v2'); c.eq('bm', 1)
+
+@test
+def srt_kinds(c):   # #174: .srt files as they come: UTF-16, doubled line ends, no numbers, no empty lines; all give their lines, so they can be synced
+    d = os.path.join(OUT, c.name); os.makedirs(d, exist_ok=True)
+    b = '1\n00:00:01,000 --> 00:00:04,000\nHello <i>there</i>\n\n2\n00:00:05,000 --> 00:00:08,000\nSecond\n42\n\n3\n00:00:09,000 --> 00:00:12,000\nThird\n'
+    w = b.replace('\n', '\r\n')
+    kinds = {'plain': b.encode(), 'crlf': w.encode(), 'utf16le': b'\xff\xfe' + w.encode('utf-16le'), 'utf16be': b'\xfe\xff' + w.encode('utf-16be'), 'utf16nomark': w.encode('utf-16le'),
+             'doubled': b.replace('\n', '\r\r\n').encode(), 'mac': b.replace('\n', '\r').encode(), 'twomarks': b'\xef\xbb\xbf' * 2 + w.encode(), 'noblank': b.replace('\n\n', '\n').encode(),
+             'nonumbers': re.sub(r'(?m)^[123]\n', '', b).encode(), 'dots': b.replace(',', '.').encode()}
+    steps = PLAY('video.mp4', 1500)
+    for k, x in kinds.items():
+        f = os.path.join(d, k + '.srt').replace(os.sep, '/'); open(f, 'wb').write(x)
+        steps += [f'subfile:{f}', 'until:5000:!!(sb.tracks[sb.active] || {}).cues', f'log:"{k}=" + sb.canSync + " " + JSON.stringify((sb.tracks[sb.active].cues || []).map(x => [x.s, x.e, x.h]))']
+    c.vals, _ = run(c.name, steps)
+    for k in kinds: c.eq(k, 'true [[1,4,"Hello <i>there</i>"],[5,8,"Second\\n42"],[9,12,"Third"]]')
+
+@test
+def srt_late_tracks(c):   # #174: the video's own tracks come in while the .srt next to it is read: its lines stay with the .srt
+    c.vals, _ = run(c.name, PLAY('video.mp4', 1500) + ['log:(sb.tracks = [Object.assign({}, sb.tracks[0], { cues: undefined })], sb.active = -1, sb.select(0), sb.tracks = [{ label: "own", src: "other.mkv", idx: 0 }].concat(sb.tracks), sb.active = 1, "go")',
+                    'wait:1500', 'log:"cues=" + sb.tracks.map(t => (t.cues || []).length).join(",")', 'log:"sync=" + sb.canSync'])
+    c.eq('cues', '0,2'); c.eq('sync', 'true')
+
+@test
+def menu_scroll(c):   # #168, #174: a menu higher than the window scrolls, a long name is cut off, and Check for updates is in Settings → About only
+    long = 'English — ' + 'Very.Long.Film.Name.' * 8 + 'en.srt'
+    M = 'win.testMenu'
+    c.vals, _ = run(c.name, ['size:900x420', 'wait:600', f'log:({M} = menu(subtitleMenu().concat([{{ label: {js(long)} }}]), 300, 60), "open")', 'wait:400',
+                    f'log:"fits=" + ({M}.y >= 0 && {M}.y + {M}.height <= win.height) + " " + {M}.scrolls + " " + ({M}.width <= 460)',
+                    'key:x', f'log:({M}.current = -1, {M}.reveal({M}.list.length - 1), "end=" + ({M}.view.contentY > 0 && {M}.view.atYEnd))', f'log:({M}.close(), "closed")',
+                    'size:1200x900', 'wait:500', f'log:({M} = menu([{{ label: "One" }}, {{ label: "Two" }}], 300, 60), "open")', 'wait:300', f'log:"small=" + {M}.scrolls', f'log:({M}.close(), "closed")',
+                    f'log:({M} = titleMenu(60, 40), "open")', 'wait:300', f'log:"updates=" + {M}.list.some(i => i.label === "Check for updates")'])
+    c.eq('fits', 'true true true'); c.eq('end', 'true'); c.eq('small', 'false'); c.eq('updates', 'false')
+
+@test
+def model_download(c):   # #174: a Whisper model: bytes and speed while it loads; a dropped connection goes on where it was; a wrong file is refused
+    size = 3 * 1024 * 1024; body = bytes(size); seen = []
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            r = self.headers.get('Range'); at = int(r[6:-1]) if r else 0; seen.append(at)
+            self.send_response(206 if r else 200); self.send_header('Content-Length', str(size - at)); self.end_headers()
+            end = size // 2 if len(seen) == 1 else size
+            try:
+                for i in range(at, end, 131072): self.wfile.write(body[i:min(end, i + 131072)]); self.wfile.flush(); time.sleep(0.12)
+            except OSError: pass
+            self.close_connection = True
+    srv = Server(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    c.vals, _ = run(c.name, ['settings:subtitles', 'wait:300', 'log:(sb.live.error.connect(e => player.log("err=" + e)), sb.live.download("tiny"), "state=" + sb.live.downloadState)', 'until:8000:sb.live.gotBytes > 1000000',
+                    'log:"load=" + sb.live.downloadState + " " + (sb.live.speed > 0) + " " + sb.live.totalBytes', 'until:8000:sb.live.downloadState === "retry"', 'log:"drop=" + sb.live.downloadState',
+                    'until:12000:sb.live.downloading === ""', 'wait:200', 'log:"left=" + sb.live.hasModel("tiny")',
+                    'log:(sb.live.download("tiny"), sb.live.cancelDownload(), "x")', 'wait:500', 'log:"cancelled=" + sb.live.downloading + "|"'],
+                    extra_env={'VLCR_WHISPER_URL': 'http://127.0.0.1:%d/' % srv.server_address[1], 'VLCR_WHISPER_MODELS': None})
+    srv.shutdown()
+    c.eq('state', 'connect'); c.eq('load', f'load true {size}'); c.eq('drop', 'retry'); c.ok(len(seen) >= 2 and seen[1] > 1000000, f'went on where it was: {seen}')
+    c.has('err', 'checksum'); c.eq('left', 'false'); c.eq('cancelled', '|')
 
 # ---------- run ----------
 # a first start: libVLC makes its plugin cache, Windows and macOS look at the new program; later starts are quicker

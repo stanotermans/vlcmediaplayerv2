@@ -11,9 +11,14 @@ For Windows, macOS and Linux · plays almost anything with libVLC, the engine of
 [Download page](https://stanotermans.github.io/vlcmediaplayerv2/) ·
 [Design video](https://www.youtube.com/watch?v=ERFeOgqk324)
 
+<a href="https://apps.microsoft.com/detail/9NZVNDBJ7Q6W"><img src="docs/microsoft-store.png" alt="Get Vela Player from the Microsoft Store" width="200"></a>
+
 <img src="docs/screenshots/library.png" alt="Library" width="860">
 
 </div>
+
+> [!TIP]
+> 🎉 **Vela Player is now in the [Microsoft Store](https://apps.microsoft.com/detail/9NZVNDBJ7Q6W)**, free for Windows 10 and 11. The Store installs it without a SmartScreen warning and keeps it up to date.
 
 > [!NOTE]
 > **Vela Player was called VLC Redesign** up to version 3.0.7. Updating keeps your settings, library and playlists.
@@ -38,7 +43,7 @@ Open the **[latest release](https://github.com/stanotermans/vlcmediaplayerv2/rel
 
 | Operating system | File |
 |---|---|
-| 🪟 **Windows 10 / 11** | `Vela-Player-Setup-<version>-x64.exe` (installer) or `Vela-Player-Portable-<version>-x64.zip` |
+| 🪟 **Windows 10 / 11** | **[Microsoft Store](https://apps.microsoft.com/detail/9NZVNDBJ7Q6W)** (updates by itself), `Vela-Player-Setup-<version>-x64.exe` (installer) or `Vela-Player-Portable-<version>-x64.zip` |
 | 🍎 **macOS** (Apple Silicon / Intel) | `Vela-Player-<version>-mac-arm64.dmg` / `…-mac-x64.dmg` |
 | 🐧 **Debian, Ubuntu, Linux Mint, Chrome OS** | `vela-player-<version>-amd64.deb` |
 | 🐧 **Fedora, openSUSE, Red Hat** | `vela-player-<version>-x86_64.rpm` |

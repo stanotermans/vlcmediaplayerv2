@@ -12,7 +12,16 @@ C.Popup {
   property int current: -1
   readonly property var list: (typeof items === "function" ? items() : items).filter(i => i)
   padding: 6
-  width: Math.max(250, col.implicitWidth + 12)
+  // as wide as the widest item (a translated label with its key), at least 250 and at most 460 (longer labels are cut off with …)
+  width: {
+    let w = 250;
+    for (let i = 0; i < rep.count; i++) { const l = rep.itemAt(i); if (l && l.item) w = Math.max(w, l.item.implicitWidth + 12); }
+    return Math.min(460, Math.ceil(w));
+  }
+  // #168: no higher than the window; what doesn't fit scrolls
+  height: Math.min(implicitHeight, (parent ? parent.height : 10000) - 12)
+  readonly property bool scrolls: implicitHeight > height
+  readonly property alias view: flick   // (testing)
   closePolicy: parentMenu ? C.Popup.NoAutoClose : C.Popup.CloseOnEscape | C.Popup.CloseOnPressOutside
   background: MenuBackground {}
   enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 } }
@@ -43,40 +52,51 @@ C.Popup {
   }
   Timer { id: subTimer; interval: 120; property var item; property var row; onTriggered: menu.openSub(item, row) }
 
-  contentItem: Column {
-    id: col
-    focus: true
+  // the chosen item stays in view with the arrow keys
+  function reveal(i) { const l = rep.itemAt(i); if (l) flick.contentY = Math.max(0, Math.min(l.y, Math.max(flick.contentY, l.y + l.height - flick.height))); }
+  contentItem: Flickable {
+    id: flick
+    focus: true; clip: menu.scrolls; interactive: menu.scrolls
+    implicitHeight: col.implicitHeight; contentHeight: col.implicitHeight; contentWidth: width
+    boundsBehavior: Flickable.StopAtBounds
+    WheelScroll {}   // #116
+    onContentYChanged: { subTimer.stop(); menu.closeSub(); }
+    C.ScrollBar.vertical: ScrollBar { policy: menu.scrolls ? C.ScrollBar.AlwaysOn : C.ScrollBar.AlwaysOff }
     Keys.onPressed: e => {
       const n = menu.list.length;
-      const step = d => { let i = menu.current; for (let k = 0; k < n; k++) { i = (i + d + n) % n; const it = menu.list[i]; if (!it.sep && !it.header && !it.disabled) { menu.current = i; return; } } };
+      const step = d => { let i = menu.current; for (let k = 0; k < n; k++) { i = (i + d + n) % n; const it = menu.list[i]; if (!it.sep && !it.header && !it.disabled) { menu.current = i; menu.reveal(i); return; } } };
       if (e.key === Qt.Key_Down) { step(1); e.accepted = true; }
       else if (e.key === Qt.Key_Up) { step(-1); e.accepted = true; }
       else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Space || e.key === Qt.Key_Right) && menu.current >= 0) { menu.activate(menu.list[menu.current], rep.itemAt(menu.current)); e.accepted = true; }
       else if (e.key === Qt.Key_Left && menu.parentMenu) { menu.close(); e.accepted = true; }
     }
-    Repeater {
-      id: rep
-      model: menu.list
-      Loader {
-        required property var modelData
-        required property int index
-        width: menu.width - 12
-        sourceComponent: modelData.sep ? sepC : modelData.header ? headC : itemC
-        Component { id: sepC; Item { height: 11; Rectangle { x: 4; y: 5; width: parent.width - 8; height: 1; color: Theme.line } } }
-        Component { id: headC; T { leftPadding: 10; topPadding: 6; bottomPadding: 2; text: qsTr(modelData.header).toUpperCase(); px: 11; font.letterSpacing: 0.44; color: Theme.dim } }
-        Component {
-          id: itemC
-          MenuItem {
-            label: modelData.label || ""; icon: modelData.icon || ""; checked: !!modelData.checked; accent: !!modelData.accent
-            danger: !!modelData.danger; disabled: !!modelData.disabled; kbd: modelData.kbd || ""; hasSub: !!modelData.sub
-            highlighted: menu.current === index || hoveredNow
-            property bool hoveredNow: false
-            onHovered: {
-              menu.current = index;
-              if (modelData.sub) { subTimer.item = modelData; subTimer.row = this; subTimer.restart(); }
-              else { subTimer.stop(); menu.closeSub(); }
+    Column {
+      id: col
+      width: parent.width
+      Repeater {
+        id: rep
+        model: menu.list
+        Loader {
+          required property var modelData
+          required property int index
+          width: menu.width - 12 - (menu.scrolls ? 10 : 0)
+          sourceComponent: modelData.sep ? sepC : modelData.header ? headC : itemC
+          Component { id: sepC; Item { height: 11; Rectangle { x: 4; y: 5; width: parent.width - 8; height: 1; color: Theme.line } } }
+          Component { id: headC; T { leftPadding: 10; topPadding: 6; bottomPadding: 2; text: qsTr(modelData.header).toUpperCase(); px: 11; font.letterSpacing: 0.44; color: Theme.dim } }
+          Component {
+            id: itemC
+            MenuItem {
+              label: modelData.label || ""; icon: modelData.icon || ""; checked: !!modelData.checked; accent: !!modelData.accent
+              danger: !!modelData.danger; disabled: !!modelData.disabled; kbd: modelData.kbd || ""; hasSub: !!modelData.sub
+              highlighted: menu.current === index || hoveredNow
+              property bool hoveredNow: false
+              onHovered: {
+                menu.current = index;
+                if (modelData.sub) { subTimer.item = modelData; subTimer.row = this; subTimer.restart(); }
+                else { subTimer.stop(); menu.closeSub(); }
+              }
+              onActivated: menu.activate(modelData, this)
             }
-            onActivated: menu.activate(modelData, this)
           }
         }
       }

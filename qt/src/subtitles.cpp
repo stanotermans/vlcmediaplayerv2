@@ -13,7 +13,7 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QStringDecoder>
-#include <QUrlQuery>
+#include <QMap>
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <dpapi.h>
@@ -51,7 +51,7 @@ static QByteArray protect(const QByteArray &b, bool encrypt) {
 }
 
 Subs::Subs(QObject *parent) : QObject(parent) {
-  m_pool.setMaxThreadCount(2);
+  m_pool.setMaxThreadCount(2); m_files.setMaxThreadCount(1);
   // the app's API key: written to keys.json next to the program by the release workflow (a GitHub secret, never
   // committed), or OPENSUBTITLES_API_KEY for development
   m_key = qEnvironmentVariable("OPENSUBTITLES_API_KEY").trimmed();
@@ -80,7 +80,7 @@ void Subs::dropSession(const QString &why) {
   m_token.clear(); m_user.clear(); m_expired = true;
   saveSession(); emit userChanged();
 }
-Subs::~Subs() { m_pool.waitForDone(5000); }
+Subs::~Subs() { m_files.waitForDone(5000); m_pool.waitForDone(5000); }
 
 QStringList Subs::siblings(const QString &src) const {
   QStringList out;
@@ -103,7 +103,18 @@ static QString cp1252(const QByteArray &b) {
 }
 QString Subs::decodeText(const QByteArray &bytes, const QString &encoding) {
   QByteArray b = bytes;
-  if (b.startsWith("\xEF\xBB\xBF")) b.remove(0, 3);
+  // #174: UTF-16 (Notepad's "Unicode"): with its mark, or known by the zero byte of nearly every character
+  {
+    const int n = int(qMin<qsizetype>(b.size(), 4096)) & ~1; int even = 0, odd = 0;
+    for (int i = 0; i < n; i += 2) { even += b[i] == 0; odd += b[i + 1] == 0; }
+    const bool le = b.startsWith("\xFF\xFE") || (n >= 8 && odd > n / 4 && even < n / 20), be = b.startsWith("\xFE\xFF") || (n >= 8 && even > n / 4 && odd < n / 20);
+    if (le || be) {
+      QStringDecoder d(le ? QStringDecoder::Utf16LE : QStringDecoder::Utf16BE, QStringDecoder::Flag::Stateless);
+      QString s = d.decode(b); if (s.startsWith(QChar(0xFEFF))) s.remove(0, 1);
+      return s;
+    }
+  }
+  while (b.startsWith("\xEF\xBB\xBF")) b.remove(0, 3);
   {   // valid UTF-8 always wins (a code-page file is almost never valid UTF-8 by chance)
     QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
     const QString s = utf8.decode(b);
@@ -132,10 +143,34 @@ QString Subs::readLyrics(const QString &file) const {
   if (!file.endsWith(".lrc", Qt::CaseInsensitive) || f.size() > (1 << 20) || !f.open(QIODevice::ReadOnly)) return {};
   return decodeText(f.readAll(), m_encoding);   // #158
 }
+// #174: an .srt is read here, not by FFmpeg: also with doubled line ends, without numbers or without empty lines between
+QString Subs::srtToVtt(const QString &srt) {
+  static const QRegularExpression ends("\r+\n|\r"), number(R"(^\s*\d+\s*$)"),
+    times(R"(^\s*(?:(\d+):)?(\d{1,2}):(\d{1,2})[,.:](\d{1,3})\s*-->\s*(?:(\d+):)?(\d{1,2}):(\d{1,2})[,.:](\d{1,3}))");
+  QString t = srt; t.remove(QChar(0)); t.replace(ends, "\n");
+  auto stamp = [](const QRegularExpressionMatch &m, int i) {
+    return QString("%1:%2:%3.%4").arg(m.captured(i).toInt(), 2, 10, QChar('0')).arg(m.captured(i + 1).toInt(), 2, 10, QChar('0'))
+      .arg(m.captured(i + 2).toInt(), 2, 10, QChar('0')).arg(m.captured(i + 3).leftJustified(3, '0'));
+  };
+  const QStringList lines = t.split('\n');
+  QString out, head; QStringList body; bool numbered = false; int cues = 0;
+  auto flush = [&]() { if (!head.isEmpty() && !body.isEmpty()) { out += head + "\n" + body.join("\n") + "\n\n"; cues++; } body.clear(); };
+  for (int i = 0; i < lines.size(); i++) {
+    const auto m = times.match(lines[i]);
+    if (!m.hasMatch()) { if (!head.isEmpty() && !lines[i].trimmed().isEmpty()) body << lines[i].trimmed(); continue; }
+    const bool num = i > 0 && number.match(lines[i - 1]).hasMatch();
+    if (head.isEmpty()) numbered = num;
+    else if (numbered && num && !body.isEmpty()) body.removeLast();   // (this line's number)
+    flush();
+    head = stamp(m, 1) + " --> " + stamp(m, 5);
+  }
+  flush();
+  return cues ? "WEBVTT\n\n" + out : QString();
+}
 // Any text subtitle (srt/ass/vtt or a track inside the video) → WebVTT
 void Subs::load(int req, const QString &src, int stream) {
   const QString enc = m_encoding;
-  m_pool.start([=]() {
+  (stream < 0 ? m_files : m_pool).start([=]() {
     QString text;
     // #158: a local subtitle file that isn't UTF-8 goes to FFmpeg as a UTF-8 copy
     QString input = src; QString tmp;
@@ -144,13 +179,15 @@ void Subs::load(int req, const QString &src, int stream) {
       if (f.size() < (32 << 20) && f.open(QIODevice::ReadOnly)) {
         const QByteArray raw = f.readAll(); const QString t = decodeText(raw, enc);
         if (src.endsWith(".vtt", Qt::CaseInsensitive)) text = t;
+        else if (src.endsWith(".srt", Qt::CaseInsensitive)) text = srtToVtt(t);
+        if (!text.isEmpty()) {}
         else if (t.toUtf8() != (raw.startsWith("\xEF\xBB\xBF") ? raw.mid(3) : raw)) {
           tmp = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(QString("vela-sub-%1.%2").arg(req).arg(QFileInfo(src).suffix()));
           QFile o(tmp); if (o.open(QIODevice::WriteOnly)) { o.write(t.toUtf8()); input = tmp; }
         }
       }
     }
-    if (stream < 0 && src.endsWith(".vtt", Qt::CaseInsensitive)) {}
+    if (stream < 0 && (!text.isEmpty() || src.endsWith(".vtt", Qt::CaseInsensitive))) {}
     else {
       QStringList args{ "-hide_banner", "-loglevel", "error", "-nostdin" };
       if (src.startsWith("http", Qt::CaseInsensitive)) args << "-reconnect" << "1";
@@ -226,20 +263,39 @@ void Subs::api(const QByteArray &method, const QString &route, const QVariantMap
     const QVariant j = QJsonDocument::fromJson(rep->readAll()).toVariant();
     QString msg = j.toMap().value("message").toString();
     if (msg.isEmpty() && j.toMap().contains("errors")) msg = j.toMap()["errors"].toStringList().join(", ");
-    if (msg.isEmpty() && rep->error() != QNetworkReply::NoError) msg = rep->errorString();
+    if (!status && rep->error() != QNetworkReply::NoError) msg = networkReason(rep->error(), rep->errorString());
+    else if (msg.isEmpty() && rep->error() != QNetworkReply::NoError) msg = rep->attribute(QNetworkRequest::HttpReasonPhraseAttribute).toString();
+    if (rep->error() != QNetworkReply::NoError) qWarning("OpenSubtitles: %s: HTTP %d, %s", qUtf8Printable(rep->url().host()), status, qUtf8Printable(rep->errorString()));
     done(status ? status : -2, j, msg);
   });
 }
+// #174: why OpenSubtitles could not be reached, in words
+QString Subs::networkReason(int code, const QString &text) {
+  switch (code) {
+    case QNetworkReply::HostNotFoundError: return tr("The address api.opensubtitles.com was not found. Some internet providers block it: another DNS server (such as 1.1.1.1) or a VPN can help.");
+    case QNetworkReply::ConnectionRefusedError: case QNetworkReply::RemoteHostClosedError: return tr("The connection was refused. A firewall, or your internet provider, may block api.opensubtitles.com.");
+    case QNetworkReply::TimeoutError: case QNetworkReply::OperationCanceledError: return tr("OpenSubtitles did not answer in time.");
+    case QNetworkReply::SslHandshakeFailedError: return tr("No secure connection was possible. A virus scanner, or your internet provider, may be in between.") + " (" + text + ")";
+    default: return text;
+  }
+}
 QVariantMap Subs::error(int status, const QString &message, const QVariant &json) const {
   const QString e = message == "nokey" ? "nokey" : status == 401 ? (message.contains("token", Qt::CaseInsensitive) ? "login" : "auth")
-                  : status == 406 ? "limit" : status == 429 ? "busy" : "network";
+                  : status == 406 ? "limit" : status == 429 ? "busy" : status > 0 ? "server" : "network";
   const QVariantMap j = json.toMap();
-  return { { "error", e }, { "message", message }, { "reset", j.value("reset_time_utc", j.value("reset_time")) } };
+  return { { "error", e }, { "message", message }, { "status", status }, { "reset", j.value("reset_time_utc", j.value("reset_time")) } };
+}
+QString Subs::errorText(const QVariantMap &r, const QVariantMap &texts) const {
+  const QString e = r["error"].toString(), msg = r["message"].toString().trimmed();
+  QString t = texts.value(e).toString();
+  if (t.isEmpty()) return msg.isEmpty() ? texts.value("network").toString() : msg;
+  if (e == "server") return t + " (HTTP " + r["status"].toString() + (msg.isEmpty() ? QString() : ": " + msg) + ")";
+  return e == "network" && !msg.isEmpty() ? t + " " + msg : t;
 }
 static bool ok(int status) { return status >= 200 && status < 300; }
 
 void Subs::search(const QString &query, const QString &langs, const QString &src) {
-  QUrlQuery p;
+  QMap<QString, QString> p;   // (sorted, lower case and with + for spaces: OpenSubtitles redirects every other form)
   // OpenSubtitles file hash: size + the 64-bit sums of the first and last 64 KB (subtitles synced to this exact file)
   if (!src.isEmpty() && !URL_RE.match(src).hasMatch()) {
     QFile f(src); const qint64 size = f.size(), chunk = 65536;
@@ -247,13 +303,14 @@ void Subs::search(const QString &query, const QString &langs, const QString &src
       QByteArray buf = f.read(chunk); f.seek(size - chunk); buf += f.read(chunk);
       quint64 h = quint64(size);
       for (int i = 0; i + 8 <= buf.size(); i += 8) { quint64 v; memcpy(&v, buf.constData() + i, 8); h += v; }
-      p.addQueryItem("moviehash", QString("%1").arg(h, 16, 16, QChar('0')));
+      p["moviehash"] = QString("%1").arg(h, 16, 16, QChar('0'));
     }
   }
-  if (!query.isEmpty()) p.addQueryItem("query", query.left(200));
-  if (!langs.isEmpty()) { QStringList l = langs.toLower().split(QRegularExpression("[,\\s]+"), Qt::SkipEmptyParts); l.sort(); p.addQueryItem("languages", l.join(",")); }
-  p.addQueryItem("order_by", "download_count");
-  api("GET", "/subtitles?" + p.query(QUrl::FullyEncoded), {}, [this](int status, const QVariant &j, const QString &msg) {
+  if (!query.isEmpty()) p["query"] = query.left(200).toLower();
+  if (!langs.isEmpty()) { QStringList l = langs.toLower().split(QRegularExpression("[,\\s]+"), Qt::SkipEmptyParts); l.sort(); p["languages"] = l.join(","); }
+  p["order_by"] = "download_count";
+  QStringList q; for (auto i = p.cbegin(); i != p.cend(); ++i) q << i.key() + "=" + QString::fromLatin1(QUrl::toPercentEncoding(i.value(), ", ")).replace(' ', '+');
+  api("GET", "/subtitles?" + q.join("&"), {}, [this](int status, const QVariant &j, const QString &msg) {
     if (!ok(status)) return emit searched(error(status, msg, j));
     QVariantList out;
     for (const QVariant &d : j.toMap()["data"].toList()) {
@@ -284,7 +341,7 @@ void Subs::download(int fileId, const QString &src, const QString &lang) {
     QNetworkReply *rep = m_net.get(req);
     connect(rep, &QNetworkReply::finished, this, [=]() {
       rep->deleteLater();
-      if (rep->error() != QNetworkReply::NoError) return emit downloaded({ { "error", "network" }, { "message", rep->errorString() } });
+      if (rep->error() != QNetworkReply::NoError) return emit downloaded({ { "error", "network" }, { "message", networkReason(rep->error(), rep->errorString()) } });
       const QByteArray data = rep->readAll();
       const auto em = QRegularExpression(R"(\.(srt|vtt|ass|ssa|sub)$)", QRegularExpression::CaseInsensitiveOption).match(r["file_name"].toString());
       const QString ext = em.hasMatch() ? em.captured(1).toLower() : "srt";

@@ -102,6 +102,14 @@ nav .wrap{display:flex;align-items:center;gap:28px;height:56px}
 .dots{display:flex;gap:12px;justify-content:center;margin-top:36px;flex-wrap:wrap}
 .dots i{width:30px;height:30px;border-radius:50%;display:block}
 
+/* Microsoft Store */
+.news{display:flex;align-items:center;width:fit-content;margin:0 auto 28px;padding:10px 18px;min-height:44px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--ink);font-size:15px;font-weight:600;text-decoration:none;transition:border-color .2s}
+.news:hover{border-color:var(--acc)}
+.store{display:inline-block;line-height:0;border-radius:4px;transition:transform .2s}
+.store:hover{transform:translateY(-1px)}
+.store img{width:auto;height:64px;border-radius:4px}
+.hero .store{margin-top:24px}
+
 /* downloads */
 .os{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:56px}
 .col{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:10px}
@@ -199,6 +207,7 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;padding:1px 6px;border-r
 
 <header class="hero" id="top">
   <div class="wrap">
+    <a class="news rv" href="https://apps.microsoft.com/detail/9NZVNDBJ7Q6W">Now in the Microsoft Store</a>
     <img class="hicon rv" src="icon.png" alt="Vela Player app icon">
     <h1 class="rv" style="--d:1">Vela Player</h1>
     <p class="tag grad rv" style="--d:2">VLC, reimagined.</p>
@@ -207,6 +216,7 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;padding:1px 6px;border-r
       <a class="btn main" id="mainDl" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><span id="mainLabel">Download latest version</span><small id="mainSmall">Windows · macOS · Linux</small></a>
       <a class="btn ghost" href="#downloads">Other system?</a>
     </div>
+    <a class="store rv" style="--d:5" href="https://apps.microsoft.com/detail/9NZVNDBJ7Q6W"><img src="microsoft-store.png" alt="Get Vela Player from the Microsoft Store" width="851" height="301"></a>
     <p id="status" class="rv" style="--d:5"></p>
   </div>
   <div class="stage" data-p><img src="shots/hero/player.webp" alt="Vela Player playing a video with subtitles and the quick settings panel open" width="1800" height="1100"></div>
@@ -312,12 +322,14 @@ kbd{font:600 13px ui-monospace,Menlo,Consolas,monospace;padding:1px 6px;border-r
 <section class="band" id="downloads">
   <div class="wrap">
     <h2 class="rv">Wherever you work.</h2>
-    <p class="lead rv" style="--d:1">Pick your operating system. All files come from the <a href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest">latest release</a> on GitHub.</p>
+    <p class="lead rv" style="--d:1">Pick your operating system. The files come from the <a href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest">latest release</a> on GitHub. On Windows you can also get it from the <a href="https://apps.microsoft.com/detail/9NZVNDBJ7Q6W">Microsoft Store</a>.</p>
     <div class="os">
       <div class="col rv"><h3>Windows</h3>
-        <a class="opt" data-asset="Setup-.*\.exe$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>Installer (recommended)</b><small>Windows 10/11</small></a>
+        <a class="store" href="https://apps.microsoft.com/detail/9NZVNDBJ7Q6W"><img src="microsoft-store.png" alt="Get Vela Player from the Microsoft Store" width="851" height="301"></a>
+        <p class="tip" style="margin:0 0 8px;padding:0">Free, with automatic updates and no SmartScreen warning.</p>
+        <a class="opt" data-asset="Setup-.*\.exe$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>Installer</b><small>Windows 10/11</small></a>
         <a class="opt" data-asset="Portable-.*\.(zip|exe)$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>Portable</b><small>no install</small></a>
-        <p class="tip">If the SmartScreen dialog appears, click More info → Run anyway.</p></div>
+        <p class="tip">Installer or portable: if the SmartScreen dialog appears, click More info → Run anyway.</p></div>
       <div class="col rv" style="--d:1"><h3>macOS</h3>
         <a class="opt" data-asset="mac-arm64\.dmg$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>Apple Silicon</b><small>M1 – M4</small></a>
         <a class="opt" data-asset="mac-x64\.dmg$" href="https://github.com/stanotermans/vlcmediaplayerv2/releases/latest"><b>Intel</b><small>older Macs</small></a>

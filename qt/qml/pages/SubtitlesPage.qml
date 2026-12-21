@@ -45,6 +45,9 @@ Column {
     title: "Live subtitles (Whisper)"
     readonly property LiveSubs live: page.ctl.sb.live
     readonly property var models: { liveSec.live.modelsVersion; return liveSec.live.models(); }
+    property string failed: ""
+    function mb(b) { return Math.round(b / 1048576); }
+    Connections { target: liveSec.live; function onError(text) { liveSec.failed = text; } }
     Note { visible: !liveSec.live.available; text: liveSec.live.unavailableReason }
     Note { text: qsTr("Whisper listens to what plays and writes what is said as subtitles, in about 100 languages. It runs on this computer: nothing is sent anywhere. Start it with Shift+V, or under Subtitles in the player. It needs a model, downloaded once.") }
     Repeater {
@@ -53,19 +56,32 @@ Column {
         required property var modelData
         label: modelData.label
         info: modelData.size + " MB"
+        readonly property bool loading: liveSec.live.downloading === modelData.id
         Row {
           spacing: 8
-          T { visible: liveSec.live.downloading === modelData.id; anchors.verticalCenter: parent.verticalCenter; color: Theme.muted; px: 12
-              text: Math.round(liveSec.live.progress * 100) + " %" }
-          Button { visible: liveSec.live.downloading === modelData.id; text: qsTr("Cancel"); kind: "ghost"; onClicked: liveSec.live.cancelDownload() }
-          Button { visible: !modelData.have && liveSec.live.downloading !== modelData.id; enabled: liveSec.live.available && liveSec.live.downloading === ""
-                   text: qsTr("Download"); kind: "ghost"; onClicked: liveSec.live.download(modelData.id) }
-          Button { visible: modelData.have; text: Settings.values.liveModel === modelData.id ? qsTr("In use") : qsTr("Use"); kind: Settings.values.liveModel === modelData.id ? "primary" : "ghost"
+          Column {   // #174: how far, and how fast
+            visible: loading; anchors.verticalCenter: parent.verticalCenter; spacing: 5; width: 210
+            T { width: parent.width; color: Theme.muted; px: 12; horizontalAlignment: Text.AlignRight
+                text: liveSec.live.downloadState === "load" ? liveSec.mb(liveSec.live.gotBytes) + " / " + liveSec.mb(liveSec.live.totalBytes) + " MB" + (liveSec.live.speed > 0 ? " · " + (liveSec.live.speed / 1048576).toFixed(1) + " MB/s" : "")
+                    : liveSec.live.downloadState === "retry" ? qsTr("Connection lost, trying again…") : qsTr("Connecting…") }
+            Rectangle { width: parent.width; height: 4; radius: 2; color: Theme.panel3
+                        Rectangle { width: parent.width * liveSec.live.progress; height: 4; radius: 2; color: Theme.accent } }
+          }
+          Button { visible: loading; text: qsTr("Cancel"); kind: "ghost"; onClicked: liveSec.live.cancelDownload() }
+          Button { visible: !modelData.have && !loading; enabled: liveSec.live.available && liveSec.live.downloading === ""
+                   text: qsTr("Download"); kind: "ghost"; onClicked: { liveSec.failed = ""; liveSec.live.download(modelData.id); } }
+          Row {   // (the one in use: a mark, not a button)
+            visible: modelData.have && Settings.values.liveModel === modelData.id; spacing: 6; anchors.verticalCenter: parent.verticalCenter; rightPadding: 8
+            Icon { name: "check"; width: 15; height: 15; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+            T { text: qsTr("In use"); color: Theme.accent; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+          }
+          Button { visible: modelData.have && Settings.values.liveModel !== modelData.id; text: qsTr("Use")
                    onClicked: Settings.set("liveModel", modelData.id) }
           Button { visible: modelData.have; text: qsTr("Remove"); kind: "ghost"; danger: true; onClicked: liveSec.live.removeModel(modelData.id) }
         }
       }
     }
+    T { visible: liveSec.failed !== ""; width: parent.width; wrapMode: Text.Wrap; elide: Text.ElideNone; color: Theme.danger; text: liveSec.failed; bottomPadding: 6 }
     SettingRow { label: "Language"; info: "The language that is spoken. Detecting it takes a moment at the start."
                  Select { path: "liveLang"; options: Lib.LIVE_LANGS } }
     SettingRow { label: "Translate into English"; info: "Whisper writes the subtitles in English, whatever language is spoken."; Toggle { path: "liveTranslate" } }

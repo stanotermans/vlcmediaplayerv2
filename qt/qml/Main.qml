@@ -687,6 +687,7 @@ C.ApplicationWindow {
   function pro(what) { dialog("dialogs/ProDialog.qml", { ctl: win, what: what || "" }); }
   function searchSubtitles() { if (!Store.pro) return pro("extras"); if (!current) return osd(qsTr("Play something first")); dialog("dialogs/SearchSubs.qml", { ctl: win, subs: subs, it: current }); }
   // #161: two clear parts: subtitles from a file (in the video, next to it, added or downloaded) and live subtitles (Whisper)
+  property var testMenu: null   // (testing)
   function subtitleMenu() {
     const lang = Settings.values.liveLang || "auto";
     const files = sb.tracks.map((t, i) => t.live ? null : { label: t.label, checked: sb.active === i, action: () => sb.select(i) }).filter(x => x);
@@ -1262,7 +1263,7 @@ C.ApplicationWindow {
   function bookmarksPanel() { if (current) dialog("dialogs/Bookmarks.qml", { pb: pb }); else osd(qsTr("Nothing is playing")); }   // #120
   function mediaInfo() { if (current) dialog("dialogs/MediaInfo.qml", { it: library.item(current.src) }); else osd(qsTr("Nothing is playing")); }
   function titleMenu(x, y) {
-    menu(openMediaItems().concat([{ sep: true },
+    return menu(openMediaItems().concat([{ sep: true },
       { label: qsTr("New playlist…"), icon: "playlist", action: () => doAct("newpl") },
       { label: qsTr("Add current to playlist…"), icon: "plus", action: () => addToPlaylist([current.src]), disabled: !current },
       { sep: true },
@@ -1277,8 +1278,6 @@ C.ApplicationWindow {
       { label: qsTr("Settings…"), icon: "settings", kbd: "Ctrl + P", action: () => openSettings() },
       { label: qsTr("Keyboard shortcuts"), icon: "keyboard", kbd: "F1", action: shortcuts },
       { sep: true },
-      // #147: also from the menu (with automatic updates off, this is how to get the next version)
-      { label: qsTr("Check for updates"), icon: "download", action: () => System.checkUpdates(true) },
       { label: qsTr("What's new"), icon: "file", action: () => dialog("dialogs/WhatsNew.qml", { since: "" }) },
       { label: qsTr("About Vela Player %1").arg(System.version), icon: "info", action: () => openSettings("about") },
       { sep: true },
