@@ -1,45 +1,82 @@
 <div align="center">
 
-<img src="docs/icon.png" width="96" alt="">
+<img src="docs/icon.png" width="112" alt="">
 
 # Vela Player
 
-**The number 1 best build with the design of [Juxtopposed](https://www.youtube.com/@juxtopposed): a modern desktop media player built from their redesign of VLC.**
-For Windows, macOS and Linux · plays almost anything with libVLC, the engine of VLC media player · native (Qt), no web browser inside.
+### VLC, reimagined.
 
-[**⬇️ Download**](https://github.com/stanotermans/vlcmediaplayerv2/releases/latest) ·
-[Download page](https://stanotermans.github.io/vlcmediaplayerv2/) ·
-[Design video](https://www.youtube.com/watch?v=ERFeOgqk324)
+**The number 1 best build with the design of [Juxtopposed](https://www.youtube.com/@juxtopposed): a modern media player built from their redesign of VLC.**<br>
+Plays almost anything with libVLC, the engine of VLC media player. Native (Qt), with no web browser inside.
 
-<a href="https://apps.microsoft.com/detail/9NZVNDBJ7Q6W"><img src="docs/microsoft-store.png" alt="Get Vela Player from the Microsoft Store" width="200"></a>
+<a href="https://apps.microsoft.com/detail/9NZVNDBJ7Q6W"><img src="docs/microsoft-store.png" alt="Get Vela Player from the Microsoft Store" height="52"></a>&nbsp;
+<a href="https://github.com/sponsors/stanotermans"><img src="docs/sponsor.svg" alt="Sponsor Vela Player" height="52"></a>
 
-<img src="docs/screenshots/library.png" alt="Library" width="860">
+**[⬇️ Download](#️-download)** · **[Website](https://stanotermans.github.io/vlcmediaplayerv2/)** · **[Features](#-features)** · **[Sponsor](#-help-vela-get-to-the-mac-and-iphone)** · **[Design video](https://www.youtube.com/watch?v=ERFeOgqk324)**
+
+<sub>Windows · macOS · Linux · Android on its way · 8 languages · free and open source</sub>
+
+<br>
+
+<img src="docs/shots/hero/player.webp" alt="Vela Player playing a video, with subtitles and the quick settings open" width="900">
 
 </div>
 
 > [!TIP]
 > 🎉 **Vela Player is now in the [Microsoft Store](https://apps.microsoft.com/detail/9NZVNDBJ7Q6W)**, free for Windows 10 and 11. The Store installs it without a SmartScreen warning and keeps it up to date.
 
-> [!NOTE]
-> **Vela Player was called VLC Redesign** up to version 3.0.7. Updating keeps your settings, library and playlists.
-> It is not made by, affiliated with, or endorsed by VideoLAN, the makers of VLC. "VLC" is a trademark of VideoLAN.
+## 👀 A look around
 
-## 🎨 Design credits: Juxtopposed
+<table>
+<tr>
+<td width="50%"><img src="docs/shots/hero/home.webp" alt="Home screen with recently added music and videos" width="100%"><br><b>Everything in one place</b><br>Videos, music, playlists, TV channels and radio, and it remembers where you left off.</td>
+<td width="50%"><img src="docs/shots/hero/seek-preview.webp" alt="A preview frame above the timeline" width="100%"><br><b>See it before you jump</b><br>Point at the timeline and the moment appears, with chapters and bookmarks.</td>
+</tr>
+<tr>
+<td><img src="docs/shots/hero/lyrics.webp" alt="Synced lyrics over a blurred album cover" width="100%"><br><b>Lyrics that keep up</b><br>They scroll along with the song. Click a line to jump there.</td>
+<td><img src="docs/shots/lang/en/subtitles.webp" alt="Subtitle settings" width="100%"><br><b>Subtitles your way</b><br>Your own font and colours, search online, or let Whisper write them live on your computer.</td>
+</tr>
+<tr>
+<td><img src="docs/shots/lang/en/series.webp" alt="A series with its episodes in the library" width="100%"><br><b>Series and seasons</b><br>Browse your folders and carry on with the next episode.</td>
+<td><img src="docs/shots/hero/onboarding.webp" alt="Welcome screen where you choose your language" width="100%"><br><b>Ready in a minute</b><br>Choose your language, folder, theme and colour when you first start it.</td>
+</tr>
+</table>
 
-The entire design of this app comes from **Juxtopposed**: the library, the player, the onboarding, the settings window, the menus and the audio/video panels.
+<details>
+<summary><b>🎨 More: themes, colours and settings</b></summary>
+<br>
 
-- 📺 Video: **[I Redesigned VLC After 25 Years](https://www.youtube.com/watch?v=ERFeOgqk324)** by [Juxtopposed](https://www.youtube.com/@juxtopposed)
-- 🎨 Figma: **[VLC Redesign (Community)](https://www.figma.com/design/7fsD7tE4rIOTEfaLAAQiDY/VLC-Redesign--Community-)**
+<table>
+<tr>
+<td width="50%"><img src="docs/shots/color/dark/blue-home.webp" alt="Dark theme with a blue accent" width="100%"></td>
+<td width="50%"><img src="docs/shots/color/amoled/purple-library.webp" alt="AMOLED black theme with a purple accent" width="100%"></td>
+</tr>
+<tr>
+<td><img src="docs/shots/lang/en/themes.webp" alt="Choosing a theme and an accent colour" width="100%"></td>
+<td><img src="docs/shots/lang/en/settings.webp" alt="The settings window" width="100%"></td>
+</tr>
+<tr>
+<td><img src="docs/shots/lang/en/album.webp" alt="An album in the music library" width="100%"></td>
+<td><img src="docs/shots/lang/en/menu.webp" alt="The right-click menu in the player" width="100%"></td>
+</tr>
+</table>
 
-This repository turns that design into a working app. All credit for the design goes to Juxtopposed. Go watch the video! 🙌
+Try all 10 colours and 8 languages yourself on the [website](https://stanotermans.github.io/vlcmediaplayerv2/).
+</details>
 
-## ✨ Version 3
+## 💛 Help Vela get to the Mac and iPhone
 
-Vela Player 3 is rebuilt from the ground up with **Qt** and **libVLC**: it starts faster, uses far less memory and disk space, and plays everything VLC plays without converting. Every screen of v2.x is still there, and your settings, library, playlists, positions and bookmarks move over by themselves the first time you start it (after v2.2 or later has run once). The source is in [`qt/`](qt); v2.x (Electron) stays in [`app/`](app).
+<a href="https://github.com/sponsors/stanotermans"><img src="docs/sponsor.svg" alt="Sponsor Vela Player" height="52" align="right"></a>
+
+**I'm saving up for a MacBook Pro**, so I can develop, test and release Vela Player properly on **macOS** and **iOS**.
+
+Making and releasing an app for the iPhone takes a Mac. The macOS version is built on GitHub's servers now; with a MacBook Pro I can try every version on a real Mac, fix Mac problems faster and start on the iPhone and iPad version.
+
+Vela Player stays free. If you enjoy it and want to help, you can **[sponsor me on GitHub](https://github.com/sponsors/stanotermans)**. Every bit helps, and starring the project or telling a friend helps too. Thank you! 🧡
 
 ## ⬇️ Download
 
-Open the **[latest release](https://github.com/stanotermans/vlcmediaplayerv2/releases/latest)** and pick the file for your system:
+On Windows, the easiest way is the **[Microsoft Store](https://apps.microsoft.com/detail/9NZVNDBJ7Q6W)**. For everything else, the **[website](https://stanotermans.github.io/vlcmediaplayerv2/)** picks the right file for your system, or choose it yourself from the **[latest release](https://github.com/stanotermans/vlcmediaplayerv2/releases/latest)**:
 
 | Operating system | File |
 |---|---|
@@ -50,10 +87,6 @@ Open the **[latest release](https://github.com/stanotermans/vlcmediaplayerv2/rel
 | 🐧 **Arch Linux, Manjaro** | `vela-player-<version>-1-x86_64.pkg.tar.zst` |
 | 🐧 **Any Linux with Flatpak** | `flatpak install https://stanotermans.github.io/vlcmediaplayerv2/flatpak/vela-player.flatpakref` (updates with `flatpak update`) or `Vela-Player-<version>-x86_64.flatpak` |
 | 🐧 **Any Linux** (Gentoo, Slackware, …) | `vela-player-<version>-x86_64.AppImage` or `.tar.gz` |
-
-Or use the **[download page](https://stanotermans.github.io/vlcmediaplayerv2/)**, which detects your system automatically.
-
-> 🌍 The app is available in **English, Dutch, German, French, Spanish, Italian, Portuguese and Polish**. You pick your language on first launch and can change it any time in Settings.
 
 <details>
 <summary><b>Installing on Linux</b></summary>
@@ -84,14 +117,29 @@ The app is not code-signed (that requires a paid certificate), so your system sh
 
 ## ✨ Features
 
-- **Plays almost anything, with VLC's engine.** Since 2.0 the app plays through libVLC, the engine of VLC media player itself: MP4, MKV, AVI, MOV, WMV, FLV, WebM, MP3, FLAC, AC3/DTS and more, DVDs with their menus (also copy-protected ones), image subtitles (PGS, VobSub), VLC's equalizer and audio effects, surround and passthrough to an AV receiver, VLC's Record and frame-accurate seeking. Files you open yourself are always tried, whatever the extension. The **Classic** engine (Chromium with on-the-fly FFmpeg conversion, also for old game and cutscene formats like TGV, Bink and Smacker) stays available under *Settings → Playback → Engine*, and takes over for HDR films on HDR screens and for anything libVLC can't open.
-- **DVDs:** open a DVD `.iso` image or a DVD folder (`VIDEO_TS`). A disc with several titles (episodes, extras) is added as *Title 1, Title 2, …* in disc order and plays them one after another (titles that repeat the same video, like "episode with intro" next to "episode" or a "play all" title, are listed once); DVD menus themselves are not shown. Copy-protected (CSS-encrypted) retail DVDs are not supported.
+| | |
+|---|---|
+| 🎬 **Plays almost anything** | MP4, MKV, AVI, HEVC, AV1, FLAC, MP3, MIDI, DVDs with menus, streams and playlists |
+| ⚡ **Smooth** | Decodes on the graphics card, for 4K and HDR |
+| 💬 **Subtitles** | Live subtitles and automatic sync with Whisper, and search on OpenSubtitles |
+| 🎵 **Music** | Album covers, synced lyrics, a 10-band equalizer, 5.1 and 7.1 sound |
+| 📺 **TV, radio and video sites** | Your own channel list, free public channels, YouTube and other links |
+| 🗜️ **Compress and convert** | Make a video smaller, or save only its sound |
+| 🎨 **Yours** | Light, dark and AMOLED, 10 accent colours, your own keys, extensions |
+| 🌍 **8 languages** | English, Dutch, German, French, Spanish, Italian, Portuguese and Polish |
+
+<details>
+<summary><b>All features in detail</b></summary>
+<br>
+
+- **Plays almost anything, with VLC's engine.** The app plays through libVLC, the engine of VLC media player itself: MP4, MKV, AVI, MOV, WMV, FLV, WebM, MP3, FLAC, AC3/DTS and more, DVDs with their menus (also copy-protected ones), image subtitles (PGS, VobSub), VLC's equalizer and audio effects, surround and passthrough to an AV receiver, VLC's Record and frame-accurate seeking. Files you open yourself are always tried, whatever the extension.
+- **DVDs:** open a DVD `.iso` image or a DVD folder (`VIDEO_TS`). A disc with several titles (episodes, extras) is added as *Title 1, Title 2, …* in disc order and plays them one after another (titles that repeat the same video, like "episode with intro" next to "episode" or a "play all" title, are listed once).
 - **MIDI:** `.mid`, `.midi`, `.kar` and `.rmi` files play with a built-in General MIDI SoundFont (FluidR3 Mono), with no extra download, and start right away while the rest is rendered. Pick your own `.sf2`/`.sf3` SoundFont under *Settings → Audio → MIDI*.
 - **Built-in updates.** The app checks GitHub for new releases and shows a notification. On Windows (installer) and Linux (AppImage) it downloads and installs the update itself; elsewhere it fetches the right file for you. You can also check manually under *Settings → ⓘ About*, which also shows the version, credits and licenses.
 - **Compress and convert** (right-click a file → *Compress or convert…*, or *Compress or convert with Vela Player* in the Windows Explorer): make a video smaller (720p down to 144p) or fit it under a size in MB for upload limits, convert it to MP4, MKV or MOV, or save only its sound as MP3, M4A, FLAC or WAV, with Vela's own FFmpeg; the original stays as it is.
 - **YouTube and other video sites**: paste a link and it plays, through yt-dlp (downloaded once after asking, and kept up to date).
 - **TV channels**: add your provider's channel list (`.m3u`), or get over ten thousand free public channels with one extension. With logos, groups, a search and favorites.
-- **Extensions** (*Settings → Extensions*): colour themes, SoundFonts, subtitle fonts radio stations and channel lists, from a built-in list with one click or from a `.velaext` file. Anyone can [make one](extensions/README.md).
+- **Extensions** (*Settings → Extensions*): colour themes, SoundFonts, subtitle fonts, radio stations and channel lists, from a built-in list with one click or from a `.velaext` file. Anyone can [make one](extensions/README.md).
 - **Hardware decoding** on the graphics card (Direct3D 11 on Windows) by default, so 4K and HEVC videos take little processor power; choose the graphics card on computers with two.
 - **Instant seek preview.** Hover the timeline to see a thumbnail; a storyboard of frames is generated in the background so the preview follows your mouse without delay.
 - **8 languages:** English, Nederlands, Deutsch, Français, Español, Italiano, Português and Polski, switchable instantly without restarting.
@@ -108,13 +156,14 @@ The app is not code-signed (that requires a paid certificate), so your system sh
 - **Subtitle fonts:** pick any font installed on your computer, or add your own `.ttf`/`.otf`/`.woff` files in *Settings → Subtitles*.
 - **Online subtitles:** search and download subtitles from [OpenSubtitles.com](https://www.opensubtitles.com) without leaving the player (right-click → *Subtitle → Search online…*). Results that fit your exact file are marked. Searching works right away; downloading needs a free OpenSubtitles.com account (20 downloads per day), which you can log in with inside the app.
 - **Music with lyrics:** album covers in the player and as square tiles in the library. A `.lrc` file next to a song is loaded automatically and shown full-screen, scrolling along with the song (click a line to jump there); for videos `.lrc` files work as subtitles. The music player background can be a blurred cover, a gradient from the cover's colors or black, with adjustable dimming and cover size; press Y to switch between cover and lyrics. Hovering the timeline shows the lyric line at that moment. The full-screen lyrics have their own text size (*Settings → Subtitles → Lyrics*).
-- **Surround sound:** 5.1 and 7.1 audio (Dolby Digital, DTS, TrueHD/Atmos core, AAC, FLAC …) keeps its channels, also when the file is converted and with the audio effects on (*Settings → Audio → Speakers*). Bitstream passthrough to a receiver is not possible in Chromium; the audio is decoded and sent as multichannel PCM.
+- **Surround sound:** 5.1 and 7.1 audio (Dolby Digital, DTS, TrueHD/Atmos core, AAC, FLAC …) keeps its channels, also when the file is converted and with the audio effects on (*Settings → Audio → Speakers*). Passthrough sends Dolby and DTS to your receiver as it is.
 - **Audio:** multiple audio tracks, a 10-band equalizer with 18 presets, compressor, spatial audio (reverb), stereo widener and volume boost up to 200%.
 - **Video:** brightness, contrast, saturation, hue, gamma, sharpen, film grain, negative, posterize, grayscale, sepia, pixel cropping, rotate, zoom and mirror.
-- **Themes:** light, dark, AMOLED black or system, with 9 accent colors, and an interface size from 75% to 150% (*Settings → General*, or Ctrl + / Ctrl − / Ctrl 0).
+- **Themes:** light, dark, AMOLED black or system, with 10 accent colors, and an interface size from 75% to 150% (*Settings → General*, or Ctrl + / Ctrl − / Ctrl 0).
 - **Recording** (R) and **snapshots** (Shift+S).
 - **Your own keys:** every keyboard shortcut can be changed under *Settings → Controls*, and the media keys (play/pause, next, previous, stop) work too, also from the Windows media overlay, Linux (MPRIS) and headsets.
 - **Settings:** right-click menu with submenus, quick settings in the player, and a full settings window with search (Ctrl+P).
+</details>
 
 <details>
 <summary><b>Keyboard shortcuts</b></summary>
@@ -137,29 +186,34 @@ The app is not code-signed (that requires a paid certificate), so your system sh
 | `F1` | All shortcuts | `Ctrl+Q` | Quit |
 </details>
 
-### 🌐 Videos from your browser ("Open in VLC")
+<details>
+<summary><b>Videos from your browser ("Open in VLC")</b></summary>
+<br>
+
 With the browser extension [Open in VLC](https://github.com/andy-portmen/open-in-vlc) set to Vela Player, a video or stream on a web page plays in Vela (with the page as referrer, so sites that require it work). Some sites embed the video from another site in a frame, such as Dailymotion videos on anime sites or match videos on sports sites, and the extension then sends a link that doesn't play. An extension that shows the frame's own address, such as [checkIframe](https://github.com/CarlosAMolina/checkIframe) or *Iframe Quicklink*, finds the original link (for example `geo.dailymotion.com/player/…?video=…`), and that one plays. Thanks to darklight9630-arch for finding this (#128).
+</details>
 
-## 🖼️ Screenshots
+## 📱 Android, iPhone and more
 
-| Onboarding | Player with quick settings |
-|---|---|
-| <img src="docs/screenshots/onboarding.png" alt="Onboarding"> | <img src="docs/screenshots/player.png" alt="Player"> |
-| **Settings** | **Light mode** |
-| <img src="docs/screenshots/settings.png" alt="Settings"> | <img src="docs/screenshots/light.png" alt="Light mode"> |
+- **Android** is on its way to **Google Play**: the same app with a layout for phones, the phone's videos and music, and the same libVLC engine.
+- **iPhone and iPad** follow after Android, through the **App Store**. That is what [the MacBook Pro](#-help-vela-get-to-the-mac-and-iphone) is for.
+- **Apple TV** needs a separate app (the toolkit, Qt, doesn't run on tvOS); that may come later.
+- **Windows Phone** has been discontinued. **FreeBSD and OpenBSD** can [run version 2 from source](BUILDING.md#bsd).
+
+## 🎨 Design by Juxtopposed
+
+The entire design of this app comes from **Juxtopposed**: the library, the player, the onboarding, the settings window, the menus and the audio/video panels. This repository turns that design into a working app. Go watch the video! 🙌
+
+- 📺 **[I Redesigned VLC After 25 Years](https://www.youtube.com/watch?v=ERFeOgqk324)** by [Juxtopposed](https://www.youtube.com/@juxtopposed)
+- 🖌️ **[VLC Redesign (Community)](https://www.figma.com/design/7fsD7tE4rIOTEfaLAAQiDY/VLC-Redesign--Community-)** on Figma
 
 ## 🛠️ Building from source
 
-Vela Player 3 is built with Qt 6.8 and libVLC 3. How to build it for Windows, macOS, Linux (and the Flatpak) and Android, how to run the tests and how a release is made: see **[BUILDING.md](BUILDING.md)**.
+Vela Player 3 is built with Qt 6.8 and libVLC 3. How to build it for Windows, macOS, Linux (and the Flatpak) and Android, how to run the tests and how a release is made: see **[BUILDING.md](BUILDING.md)**. The source of version 3 is in [`qt/`](qt); version 2 (Electron) stays in [`app/`](app).
 
-## 📱 iOS, Android, …?
-
-We are working on making a port to iOS and Android.
-
-- **Android** is on its way to **Google Play**: the same app with a layout for phones, the phone's videos and music, and the same libVLC engine.
-- **iOS** follows after Android, through the **App Store**.
-- **Apple TV** needs a separate app (the toolkit, Qt, doesn't run on tvOS); that may come later.
-- **Windows Phone** has been discontinued. **FreeBSD and OpenBSD** can [run version 2 from source](BUILDING.md#bsd).
+> [!NOTE]
+> **Vela Player was called VLC Redesign** up to version 3.0.7. Updating keeps your settings, library and playlists.
+> It is not made by, affiliated with, or endorsed by VideoLAN, the makers of VLC. "VLC" is a trademark of VideoLAN.
 
 ## 🤝 Community
 
