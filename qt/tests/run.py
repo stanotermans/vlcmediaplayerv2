@@ -1326,7 +1326,7 @@ def power_options(c):   # #126: sound only (no picture decoded, from where it wa
 @test
 def quality_badge(c):   # #127: the video quality next to the length ("360p SD"), live from the picture; it can be hidden; the maximum stream quality goes to libVLC
     Q = '(function q(o) { return o.objectName === "qualityBadge" ? o : Array.from(o.children).map(q).find(x => x) || null })(win.contentItem)'
-    c.vals, _ = run(c.name, PLAY('video.mp4', 1500) + [
+    c.vals, _ = run(c.name, ['set:fitWindow=false'] + PLAY('video.mp4', 1500) + ['log:(win.width = 1000, "wide")', 'wait:300',   # (#168: in a small window it makes way for the timeline)
         'log:"lbl=" + [Qt.size(640,360), Qt.size(854,480), Qt.size(1280,720), Qt.size(1920,800), Qt.size(1920,1080), Qt.size(2560,1440), Qt.size(3840,2160), Qt.size(0,0)].map(s => pb.qualityLabel(s)).join("|")',
         'log:"b1=" + ' + Q + '.visible + " " + ' + Q + '.label',
         'set:ctl.quality=false', 'wait:200', 'log:"b2=" + ' + Q + '.visible',
