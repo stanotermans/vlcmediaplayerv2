@@ -73,6 +73,17 @@ ev += b'\x00\xff\x2f\x00'
 open(sys.argv[1], 'wb').write(b'MThd' + struct.pack('>IHHH', 6, 0, 1, 480) + b'MTrk' + struct.pack('>I', len(ev)) + ev)
 PY
 
+# #163: a picture and a sound stream apart, as YouTube gives them; served in small pieces only (run.py, /pieces/)
+mkdir -p "$W/yt2"
+ff -f lavfi -i "$V:d=40" -c:v libx264 -preset ultrafast -g 25 -b:v 1500k -pix_fmt yuv420p -movflags +faststart "$W/yt2/v.mp4"
+ff -f lavfi -i "sine=f=440:d=40" -c:a aac -b:a 128k -movflags +faststart "$W/yt2/a.m4a"
+
+# #174: a video with a Blu-ray (PGS) subtitle: a white box on dark blue; a folder of its own
+mkdir -p "$OUT/extra/bluray"
+python3 "$(dirname "$0")/mkpgs.py" "$OUT/box.sup"
+ff -f lavfi -i "color=c=0x203040:s=640x360:r=24:d=24" -f lavfi -i "sine=f=440:d=24" -i "$OUT/box.sup" -map 0 -map 1 -map 2 \
+   -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -c:s copy "$OUT/extra/bluray/bluray.mkv"; rm "$OUT/box.sup"
+
 # an HLS stream (#16): 2 s segments
 ff -f lavfi -i "$V:d=10" -f lavfi -i "sine=f=660:d=10" -c:v libx264 -g 50 -pix_fmt yuv420p -c:a aac -f hls -hls_time 2 \
    -hls_playlist_type vod -hls_segment_filename "$W/hls/seg%02d.ts" "$W/hls/index.m3u8"

@@ -15,6 +15,17 @@ Rectangle {
   readonly property var player: ctl.player
   readonly property var c: Settings.values.ctl || {}
   readonly property bool compact: ctl.compact
+  // #168: in a small window the timeline keeps at least 120 px: first the speed button goes, then the quality, then the
+  // volume bar (its button stays, and so do their keys)
+  readonly property int squeeze: {
+    if (compact) return 0;
+    const w = (k, px) => c[k] !== false ? px : 0, few = w("volume", 96), speedW = w("speed", 50), qualW = quality.wanted ? quality.width + 6 : 0;
+    let room = width - 26 - w("prevnext", 72) - w("play", 52) - w("time", 152) - w("volume", 36) - few - speedW - qualW
+               - (c.audio !== false || c.subs !== false ? 7 : 0) - ["audio", "subs", "settings", "queue", "library"].reduce((n, k) => n + w(k, 36), 0);
+    let n = 0;
+    for (const x of [speedW, qualW, few]) { if (room >= 120) break; room += x; n++; }
+    return n;
+  }
   height: compact ? 60 : 52; color: Theme.bg
   Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.edge }
   Row {
@@ -53,7 +64,8 @@ Rectangle {
       objectName: "qualityBadge"
       readonly property size sz: root.player.videoSize
       readonly property string label: root.pb.qualityLabel(sz)
-      visible: root.c.quality !== false && !root.compact && label !== "" && !Settings.values.audioOnly
+      readonly property bool wanted: root.c.quality !== false && !root.compact && label !== "" && !Settings.values.audioOnly
+      visible: wanted && root.squeeze < 2
       width: ql.implicitWidth + 12; height: 18; radius: 4; anchors.verticalCenter: parent.verticalCenter
       color: "transparent"; border.width: 1; border.color: qa.containsMouse ? Theme.muted : Theme.line
       Accessible.role: Accessible.StaticText; Accessible.name: qsTr("Video quality %1").arg(label)
@@ -93,7 +105,7 @@ Rectangle {
                  name: root.player.muted || root.pb.volume === 0 ? "vol_mute" : root.pb.volume > 0.5 ? "vol_high" : "vol_low" }
     Item {   // #vol: 90×18 bar, or a 24px cone
       id: vol
-      visible: root.c.volume !== false && !root.compact
+      visible: root.c.volume !== false && !root.compact && root.squeeze < 3
       readonly property bool cone: Settings.values.volShape === "cone"
       width: 90; height: cone ? 24 : 18; anchors.verticalCenter: parent.verticalCenter
       Rectangle { visible: !vol.cone; anchors.fill: parent; radius: 4; color: Theme.track; clip: true
@@ -123,7 +135,7 @@ Rectangle {
       id: speedB
       objectName: "speedButton"
       property var popup: null                         // (testing: the choices that are open)
-      visible: root.c.speed !== false && !root.compact
+      visible: root.c.speed !== false && !root.compact && root.squeeze < 1
       width: 44; height: 30; radius: Theme.radius; color: sa.containsMouse ? Theme.panel2 : "transparent"; anchors.verticalCenter: parent.verticalCenter
       activeFocusOnTab: true
       Accessible.role: Accessible.Button; Accessible.name: qsTr("Speed") + " " + spd.text

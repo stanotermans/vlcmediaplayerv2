@@ -929,13 +929,9 @@ def web_links(c):   # #156: a link to a video site plays through yt-dlp (here a 
 
 @test
 def web_pieces(c):   # #163: a site that gives a stream in small pieces only (YouTube): picture and sound play and seek through Vela's relay, and it shows how far it has come in
-    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    if not os.path.exists(os.path.join(A.media, 'web', 'yt2', 'v.mp4')): return c.ok(True, 'older test media: skipped')
+    if 'flatpak' in A.app: return c.ok(True, 'the stand-in for yt-dlp needs Python, which is not in the sandbox: skipped')
     d = os.path.join(OUT, c.name); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
-    yt = os.path.join(A.media, 'web', 'yt2'); os.makedirs(yt, exist_ok=True)
-    r = subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25', '-t', '40', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25',
-                        '-b:v', '1500k', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', os.path.join(yt, 'v.mp4')], capture_output=True)
-    if r.returncode: return c.ok(True, f'this ffmpeg makes no test clip: skipped ({r.stderr[-120:]!r})')
-    subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=440', '-t', '40', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', os.path.join(yt, 'a.m4a')], check=True)
     py = os.path.join(d, 'fake_ytdlp.py')
     open(py, 'w', encoding='utf-8').write(FAKE_YTDLP.replace("/yt/v.mp4'", "/pieces/yt2/v.mp4', 'downloader_options': {'http_chunk_size': 262144}").replace("/yt/a.m4a'", "/pieces/yt2/a.m4a', 'downloader_options': {'http_chunk_size': 262144}"))
     if sys.platform == 'win32':
@@ -955,39 +951,18 @@ def web_pieces(c):   # #163: a site that gives a stream in small pieces only (Yo
     c.ok(31000 < int(s[0]) < 39000 and s[1] == 'true' and int(c.get('f2') or 0) > int(c.get('f1') or 0), f'after a seek it goes on: {s}, frames {c.get("f1")} to {c.get("f2")}')
     c.ok(PIECES['refused'] == 0 and PIECES['asked'] > 5, f'only small pieces asked for: {PIECES}')
 
-def pgs_file(path):   # a Blu-ray subtitle: a white box of 600 × 80 at (340, 560) in 1280 × 720, from 1 s to the end
-    import struct
-    seg = lambda t, typ, b: b'PG' + struct.pack('>IIBH', int(t * 90000), 0, typ, len(b)) + b
-    wds = bytes([1, 0]) + struct.pack('>HHHH', 340, 560, 600, 80)
-    rle = (b'\x00' + bytes([0xC0 | (600 >> 8), 600 & 255, 1]) + b'\x00\x00') * 80
-    ods = struct.pack('>HBB', 0, 0, 0xC0) + (len(rle) + 4).to_bytes(3, 'big') + struct.pack('>HH', 600, 80) + rle
-    o = b''
-    for k in range(20):   # (each a second: 0.9 s of it shown. libVLC shows a subtitle from the next one on)
-        o += seg(1 + k, 0x16, struct.pack('>HHBHBBBB', 1280, 720, 0x10, k, 0x80, 0, 0, 1) + struct.pack('>HBBHH', 0, 0, 0, 340, 560))
-        o += seg(1 + k, 0x17, wds) + seg(1 + k, 0x14, bytes([0, 0, 1, 235, 128, 128, 255])) + seg(1 + k, 0x15, ods) + seg(1 + k, 0x80, b'')
-        o += seg(1.95 + k, 0x16, struct.pack('>HHBHBBBB', 1280, 720, 0x10, 100 + k, 0, 0, 0, 0)) + seg(1.95 + k, 0x17, wds) + seg(1.95 + k, 0x80, b'')
-    open(path, 'wb').write(o)
-
 @test
 def image_subs(c):   # #174: a Blu-ray (PGS) subtitle shows, with hardware decoding on; it goes off again; the picture that stopped (#171) goes on
-    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
-    d = os.path.join(OUT, c.name, 'media'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
-    sup = os.path.join(OUT, c.name, 'box.sup'); pgs_file(sup)
-    r = subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x203040:size=1280x720:rate=24', '-f', 'lavfi', '-i', 'sine=frequency=440', '-i', sup, '-map', '0', '-map', '1', '-map', '2',
-                        '-t', '24', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-c:s', 'copy', os.path.join(d, 'bluray.mkv')], capture_output=True)
-    if r.returncode: return c.ok(True, f'this ffmpeg makes no test clip: skipped ({r.stderr[-120:]!r})')
-    on, off, on2 = (os.path.join(OUT, c.name, f) for f in ('on.png', 'off.png', 'on2.png'))
-    J = json.dumps
+    d = os.path.abspath(os.path.join(A.media, 'extra', 'bluray'))
+    if not os.path.exists(os.path.join(d, 'bluray.mkv')): return c.ok(True, 'older test media: skipped')
+    box = lambda k: f'log:"{k}=" + player.testBars().col.split(",")[6]'   # (the picture's brightness at the middle of row 300: in the box)
     c.vals, _ = run(c.name, ['play:bluray.mkv', 'until:8000:player.time > 1500 && sb.tracks.length > 0', 'log:"hw=" + en.hwOn(current.src)',
-        'log:(sb.select(0), "act=" + sb.active)', 'until:8000:player.time > 3200', f'log:"on=" + player.snapshot({J(on)})', 'wait:300', f'log:"on=" + player.snapshot({J(on + ".png")})', 'log:"spu=" + en.hwOn(current.src)',
-        'log:(sb.select(-1), "off")', 'wait:900', f'log:"off=" + player.snapshot({J(off)})',
-        'log:(sb.select(0), "again")', 'wait:4300', f'log:"on2=" + player.snapshot({J(on2)})', 'wait:300', f'log:"on2=" + player.snapshot({J(on2 + ".png")})',
+        'log:(sb.select(0), "act=" + sb.active)', 'until:8000:player.time > 3200', 'wait:1000', box('on'), 'wait:300', box('on'), 'log:"spu=" + en.hwOn(current.src)',
+        'log:(sb.select(-1), "off")', 'wait:900', box('off'),
+        'log:(sb.select(0), "again")', 'wait:4300', box('on2'), 'wait:300', box('on2'),   # (two, a moment apart: one can fall between two subtitles)
         'log:(en.softFor = "", player.pictureStopped(), "stopped")', 'wait:1500', 'log:"go=" + player.playing + " " + (player.time > 4000) + " " + (player.framesShown > 5)'],
         extra_env={'VLCR_FOLDER': d})
-    def box(f):   # the brightness in the middle of the box
-        o = subprocess.run([A.ffmpeg, '-v', 'error', '-i', f, '-vf', 'crop=200:40:540:580,scale=1:1,format=gray', '-f', 'rawvideo', '-'], capture_output=True).stdout
-        return o[0] if o else -1
-    b = [max(box(on), box(on + '.png')), box(off), max(box(on2), box(on2 + '.png'))]   # (two, a moment apart: one can fall between two subtitles)
+    b = [max([int(x) for x in c.vals.get(k, []) if x.isdigit()] or [-1]) for k in ('on', 'off', 'on2')]
     c.ok(c.get('act') == '0' and b[0] > 200, f'the subtitle shows (brightness {b[0]}, hardware decoding before: {c.get("hw")})')
     c.ok(0 <= b[1] < 90 and b[2] > 200, f'off, and on again: {b[1]}, {b[2]}')
     c.ok(c.get('spu') == 'false', 'decoded on the processor while it is on')
@@ -996,13 +971,16 @@ def image_subs(c):   # #174: a Blu-ray (PGS) subtitle shows, with hardware decod
 @test
 def speed_button(c):   # #168: the speed button: the wheel, back to 1×, the choices; and the scrollbar beside the keys in F1's window
     B = 'controls.speedButton'
-    c.vals, _ = run(c.name, ['play:video.mp4', 'wait:900', f'log:"v=" + {B}.visible', f'log:({B}.wheel(120), "w1=" + pb.speed)', f'log:({B}.wheel(60), {B}.wheel(60), "w2=" + pb.speed)', f'log:({B}.wheel(-360), "w3=" + pb.speed)',
+    c.vals, _ = run(c.name, ['set:fitWindow=false', 'play:video.mp4', 'wait:900', 'log:(win.width = 1000, "wide")', 'wait:300', f'log:"v=" + {B}.visible', f'log:({B}.wheel(120), "w1=" + pb.speed)', f'log:({B}.wheel(60), {B}.wheel(60), "w2=" + pb.speed)', f'log:({B}.wheel(-360), "w3=" + pb.speed)',
         'wait:200', 'log:"rate=" + player.rate', f'log:({B}.choose(), "d=" + dialogs)', 'wait:300',
         f'log:"in=" + ({B}.popup.x >= 0 && {B}.popup.y >= 0 && {B}.popup.y + {B}.popup.height <= height - 40)', f'log:({B}.choose(), "x")', 'wait:200', f'log:"d2=" + dialogs + " " + ({B}.popup === null)',
-        'log:(pb.setSpeed(9), "max=" + pb.speed)', 'log:(pb.setSpeed(1), "one=" + pb.speed)', 'set:ctl.speed=false', 'wait:100', f'log:"v2=" + {B}.visible'])
+        'log:(pb.setSpeed(9), "max=" + pb.speed)', 'log:(pb.setSpeed(1), "one=" + pb.speed)', 
+        'log:(win.width = 720, "small")', 'wait:300', f'log:"n=" + {B}.visible + " " + (controls.seekBar.width >= 100)', 'log:(win.width = 1000, "wide")', 'wait:300',
+        'set:ctl.speed=false', 'wait:100', f'log:"v2=" + {B}.visible'])
     c.ok([c.get('w1'), c.get('w2'), c.get('w3'), c.get('rate')] == ['1.1', '1.2', '0.9', '0.9'], f'the wheel: {c.get("w1")} {c.get("w2")} {c.get("w3")}, plays at {c.get("rate")}')
     c.ok(c.get('d') == '1' and c.get('in') == 'true' and c.get('d2') == '0 true', f'the choices open in the window and close: {c.get("d")} {c.get("in")} {c.get("d2")}')
     c.ok(c.get('max') == '4' and c.get('one') == '1', f'4× at most, and back: {c.get("max")} {c.get("one")}')
+    c.ok(c.get('n') == 'false true', f'in a small window the timeline keeps its room (button, room): {c.get("n")}')
     c.ok(c.get('v') == 'true' and c.get('v2') == 'false', f'shown, and hidden by the setting: {c.get("v")} {c.get("v2")}')
 
 @test
