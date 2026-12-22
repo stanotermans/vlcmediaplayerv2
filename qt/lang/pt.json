@@ -904,5 +904,7 @@
   "The connection was lost": "A ligação perdeu-se",
   "Download failed: %1": "A transferência falhou: %1",
   "Cannot write to %1": "Não é possível escrever em %1",
-  "The download was damaged (checksum)": "A transferência estava danificada (soma de verificação)"
+  "The download was damaged (checksum)": "A transferência estava danificada (soma de verificação)",
+  "Speed (scroll to change, middle click for 1×)": "Velocidade (roda para mudar, clique do meio para 1×)",
+  "The picture had stopped. Vela now decodes this video on the processor.": "A imagem tinha parado. O Vela agora descodifica este vídeo no processador."
 }

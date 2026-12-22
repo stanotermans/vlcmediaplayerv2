@@ -9,6 +9,7 @@ Rectangle {
   id: root
   property alias nextButton: nextB   // (testing)
   property alias seekBar: seek       // (testing)
+  property alias speedButton: speedB // (testing)
   property var ctl: null
   readonly property var pb: ctl.pb
   readonly property var player: ctl.player
@@ -117,6 +118,36 @@ Rectangle {
         onReleased: root.pb.volOsd()
         onWheel: w => { root.player.muted = false; root.pb.setVol(root.pb.volume + (w.angleDelta.y > 0 ? 0.05 : -0.05)); root.pb.volOsd(); }
       }
+    }
+    Rectangle {   // #168: the playback speed. The wheel changes it by 0.1, a middle (or right) click sets 1×, a click opens the choices
+      id: speedB
+      objectName: "speedButton"
+      property var popup: null                         // (testing: the choices that are open)
+      visible: root.c.speed !== false && !root.compact
+      width: 44; height: 30; radius: Theme.radius; color: sa.containsMouse ? Theme.panel2 : "transparent"; anchors.verticalCenter: parent.verticalCenter
+      activeFocusOnTab: true
+      Accessible.role: Accessible.Button; Accessible.name: qsTr("Speed") + " " + spd.text
+      Keys.onPressed: e => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Space) { choose(); e.accepted = true; } }
+      T { id: spd; anchors.centerIn: parent; text: +root.pb.speed.toFixed(2) + "×"; px: 12; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
+          color: root.pb.speed !== 1 ? Theme.accent : sa.containsMouse ? Theme.text : Theme.muted }
+      function wheel(d) { sa.acc += d; while (Math.abs(sa.acc) >= 120) { const s = sa.acc > 0 ? 1 : -1; sa.acc -= s * 120; root.pb.stepSpeed(s); } }
+      function choose() {
+        if (popup) return popup.close();
+        if (Date.now() - closedAt < 200) return;       // (the click that closed it)
+        const over = root.ctl.contentItem, p = speedB.mapToItem(null, 0, 0);
+        const m = Qt.createComponent("SpeedPopup.qml").createObject(over, { pb: root.pb });
+        popup = m; root.ctl.dialogs++;
+        m.closed.connect(() => { root.ctl.dialogs--; speedB.closedAt = Date.now(); speedB.popup = null; m.destroy(); });
+        m.open();
+        m.x = Math.max(6, Math.min(over.width - m.width - 6, p.x + speedB.width / 2 - m.width / 2)); m.y = Math.max(6, p.y - m.height - 10);
+      }
+      property real closedAt: 0
+      MouseArea { id: sa; property real acc: 0
+                  anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                  onClicked: m => m.button === Qt.LeftButton ? speedB.choose() : root.pb.setSpeed(1)
+                  onWheel: w => { speedB.wheel(w.angleDelta.y); w.accepted = true; } }
+      Tip { text: qsTr("Speed (scroll to change, middle click for 1×)"); show: sa.containsMouse && !speedB.popup }
+      Rectangle { anchors.fill: parent; anchors.margins: -2; radius: parent.radius + 2; color: "transparent"; border.width: 2; border.color: Theme.accent; visible: speedB.activeFocus }
     }
     Rectangle { visible: (root.c.audio !== false || root.c.subs !== false) && !root.compact; width: 1; height: 18; color: Theme.line; anchors.verticalCenter: parent.verticalCenter }
     IconButton { html: "eqBtn"; visible: root.c.audio !== false && !root.compact; tip: qsTr("Audio"); onClicked: root.ctl.quick.toggle("audio") }

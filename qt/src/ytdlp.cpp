@@ -1,4 +1,5 @@
 #include "ytdlp.h"
+#include "webrelay.h"
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -153,6 +154,8 @@ QStringList YtDlp::resolveArgs(const QString &url, int maxHeight, const QString 
   return args << "--" << url;
 }
 
+double YtDlp::buffered(const QString &local) const { return WebRelay::self().buffered(local); }
+
 void YtDlp::resolve(const QString &url, int maxHeight, const QString &cookiesFrom) {
   if (!installed()) { emit resolved(url, { { "ok", false }, { "error", tr("yt-dlp is not installed") } }); return; }
   const QStringList args = resolveArgs(url, maxHeight, cookiesFrom);
@@ -184,16 +187,24 @@ void YtDlp::resolve(const QString &url, int maxHeight, const QString &cookiesFro
       emit resolved(url, m); return;
     }
     QJsonObject headers = o["http_headers"].toObject();
+    // #163: a stream that is given in pieces only (YouTube): through Vela's relay, which asks for them (see webrelay.h)
+    const auto address = [](const QJsonObject &f, bool sound) {
+      const QString u = f["url"].toString();
+      const qint64 chunk = f["downloader_options"].toObject()["http_chunk_size"].toInteger();
+      if (chunk <= 0 || !u.startsWith("http")) return u;
+      const QString l = WebRelay::self().add(u, f["http_headers"].toObject().toVariantMap(), chunk, sound ? 2 << 20 : 24 << 20);
+      return l.isEmpty() ? u : l;
+    };
     const QJsonArray parts = o["requested_formats"].toArray();
     if (!parts.isEmpty()) {
       for (const QJsonValue &v : parts) {
         const QJsonObject f = v.toObject();
         const bool video = f["vcodec"].toString() != "none";
-        if (video && !m.contains("url")) { m["url"] = f["url"].toString(); if (f.contains("http_headers")) headers = f["http_headers"].toObject(); }
-        else if (!video && !m.contains("audio")) m["audio"] = f["url"].toString();
+        if (video && !m.contains("url")) { m["url"] = address(f, false); if (f.contains("http_headers")) headers = f["http_headers"].toObject(); }
+        else if (!video && !m.contains("audio")) m["audio"] = address(f, true);
       }
       if (!m.contains("url") && m.contains("audio")) { m["url"] = m["audio"]; m.remove("audio"); }   // (sound only: SoundCloud)
-    } else m["url"] = o["url"].toString();
+    } else m["url"] = address(o, false);
     m["title"] = o["title"].toString();
     m["duration"] = o["duration"].toDouble();
     m["live"] = o["is_live"].toBool();

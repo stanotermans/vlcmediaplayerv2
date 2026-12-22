@@ -904,5 +904,7 @@
   "The connection was lost": "De verbinding is verbroken",
   "Download failed: %1": "Downloaden mislukt: %1",
   "Cannot write to %1": "Kan niet schrijven naar %1",
-  "The download was damaged (checksum)": "De download was beschadigd (controlegetal)"
+  "The download was damaged (checksum)": "De download was beschadigd (controlegetal)",
+  "Speed (scroll to change, middle click for 1×)": "Snelheid (scrol om te wijzigen, middelste klik voor 1×)",
+  "The picture had stopped. Vela now decodes this video on the processor.": "Het beeld stond stil. Vela decodeert deze video nu op de processor."
 }

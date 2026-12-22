@@ -1,3 +1,12 @@
+## 3.2.48
+- ▶️ **YouTube plays reliably again** (#163): videos could play without sound, with a black picture, or with a picture that froze while the sound went on. YouTube gives its videos only in small pieces and refuses or slows down a player that asks for a whole file at once, as libVLC does. Vela now asks for the pieces itself, some way ahead, and asks again when one fails. Starting and seeking are faster too, also in 4K.
+- 💬 **Blu-ray (PGS), DVD and TV subtitles are back** (#174): with hardware decoding on, image subtitles didn't show. libVLC can't draw them into the graphics card's pictures, so Vela decodes on the processor while one is on. The same goes for DVDs, whose menus are drawn that way too.
+- 🧊 **A picture that stands still** (#171): when a video file's picture stops while the sound goes on, for example because the graphics card's decoder gave up, Vela notices after 5 seconds and goes on from there with the processor. A frame also never waits longer than a quarter of a second for its turn on the screen.
+- ⏩ **A speed button** (#168): in the control bar, on the right. Scroll over it to change the speed by 0.1, middle click for 1×, click for the usual speeds up to 4×, a slider and − / +. You can hide it in *Settings → Interface → Player controls*.
+- 📶 **See how far a video has loaded** (#163): for YouTube videos the timeline shows in a lighter colour how far the video has come in.
+- ⌨️ **Keyboard shortcuts** (#168): the scrollbar is now beside the keys instead of over them.
+- 🎧 **The audio track you chose stays** when Vela opens a file again, for example after you change hardware decoding.
+
 ## 3.2.47
 - 💬 **Subtitle files that stayed empty** (#174): an .srt saved as UTF-16 (Notepad's *Unicode*), with doubled line ends or without numbers gave no lines, so nothing showed and *Sync automatically* stayed grey. Vela now reads .srt files itself. Lines also no longer end up on the wrong track when the video's own subtitle tracks are found a moment later, and a subtitle file no longer waits until a track has been read out of a large video.
 - 🔎 **OpenSubtitles says what went wrong** (#174): instead of only *Check your internet connection* you see the reason: the address was not found or the connection was refused (some internet providers block it), no answer in time, no secure connection, or the server's own error with its number.

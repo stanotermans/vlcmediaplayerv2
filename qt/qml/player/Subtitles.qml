@@ -85,6 +85,13 @@ QtObject {
     tracks = tracks.concat([{ label: System.fileTrackLabel(file), src: file, idx: null }]);
     if (choose) select(tracks.length - 1);
   }
+  // #174: libVLC draws image subtitles into pictures decoded on the processor only: the file opens again there, once
+  function softPicture() {
+    const i = ctl.current, en = ctl.en;
+    if (!i || !en.hwOn(i.src)) return;
+    en.softFor = i.src;
+    player.reopen(en.options(i.src));   // (a link through yt-dlp too: the player knows its address)
+  }
   function select(i) {
     player.setSpu(-1);
     if (live.running && !(tracks[i] && tracks[i].live)) live.stop();   // #132
@@ -93,7 +100,7 @@ QtObject {
     const tr = tracks[i];
     if (tr.bitmap) {   // image subtitles: drawn by libVLC (k = the file's k-th subtitle track)
       const ids = player.spuTracks();
-      if (ids[tr.k]) { player.setSpu(ids[tr.k].id); player.setSpuDelay(delay); return osd(qsTr("Subtitles: %1").arg(tr.label)); }
+      if (ids[tr.k]) { const id = ids[tr.k].id; softPicture(); player.setSpu(id); player.setSpuDelay(delay); return osd(qsTr("Subtitles: %1").arg(tr.label)); }
       active = -1; return osd(qsTr("Image-based subtitles are not supported"));
     }
     if (tr.live) return runLive();   // #132

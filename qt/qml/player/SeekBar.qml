@@ -34,6 +34,12 @@ Item {
     id: track
     anchors.verticalCenter: parent.verticalCenter
     width: parent.width; height: 18; radius: 4; color: Theme.track
+    Rectangle {   // #163: how far a stream has come in
+      objectName: "bufferBar"
+      readonly property real b: root.pb.buffered
+      visible: b > root.f && !root.waveOn; width: parent.width * b; height: parent.height; radius: 4; color: Theme.alpha(Theme.text, 0.16)
+      Behavior on width { NumberAnimation { duration: 300 } }
+    }
     Rectangle { visible: !root.waveOn; width: parent.width * root.f; height: parent.height; radius: 4; color: Theme.accentDark }   // #seekFill
     Repeater {   // #114
       model: root.bars

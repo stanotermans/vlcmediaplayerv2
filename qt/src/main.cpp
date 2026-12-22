@@ -38,6 +38,7 @@
 // library, playlists, positions, bookmarks) is copied over. Copied, not moved: an older version still finds its own.
 void pacingHook(QQuickWindow *w);   // (vlcplayer.cpp)
 #include "vsync.h"
+#include "webrelay.h"
 static void copyDir(const QString &from, const QString &to) {
   QDir().mkpath(to);
   for (const QFileInfo &f : QDir(from).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden)) {
@@ -229,6 +230,7 @@ int main(int argc, char *argv[]) {
     }
   const int code = app.exec();
   VSync::stop();   // (#140)
+  WebRelay::self().stop();   // (#163)
   delete engine;   // the library and the settings are saved here
   // a network stream that stalls can keep libVLC's stop busy: end now instead of unloading libVLC under it
   if (VlcPlayer::stopsPending()) { fflush(nullptr); _exit(code); }

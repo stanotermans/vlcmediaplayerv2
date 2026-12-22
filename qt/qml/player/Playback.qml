@@ -59,6 +59,7 @@ QtObject {
     const resumeAt = mode === "always" ? saved : 0;
     resumeOffer = mode === "ask" ? saved : 0;
     fit = true;
+    webUrl = ""; ctl.en.softFor = "";
     player.keepSpu = dvdRe.test(i.src);              // a DVD's menus and subtitles stay libVLC's
     if (i.channel) { const w = Object.assign({}, ctl.en.webOpts); w[i.src] = i.opts || []; ctl.en.webOpts = w; }   // #165: the user agent and referrer its list gives
     if (webLink(i)) openWeb(i, resumeAt);   // #156: a page on a video site, through yt-dlp
@@ -112,6 +113,7 @@ QtObject {
       if (r.title) o.push(":meta-title=" + r.title);
       const w = Object.assign({}, pb.ctl.en.webOpts); w[url] = o; pb.ctl.en.webOpts = w;
       if (r.title && !pb.library.hasOwnName(url)) pb.library.rename(url, r.title);
+      pb.webUrl = r.url;
       pb.player.open(r.url, (r.live ? 0 : pb.webAt) * 1000, pb.ctl.en.options(url));
       YtDlp.update(false);   // (once a week: sites change, an old yt-dlp stops working)
     }
@@ -220,8 +222,21 @@ QtObject {
     else osd(qsTr("Could not put %1 back. It is still in the %2.").arg(t.name).arg(trashName));
   }
   property Timer saver: Timer { interval: 5000; repeat: true; running: pb.player && pb.player.playing; onTriggered: pb.savePos() }
+  // #163: how far a stream has come in (0…1, 0: not known), for the lighter part of the timeline
+  property real buffered: 0
+  property Timer bufferT: Timer { interval: 500; repeat: true; triggeredOnStart: true; running: pb.webUrl !== "" && !!pb.it && pb.it.remote
+                                  onTriggered: pb.buffered = YtDlp.buffered(pb.webUrl); onRunningChanged: if (!running) pb.buffered = 0 }
+  property string webUrl: ""              // the address of the stream yt-dlp gave for what plays
   property Connections events: Connections {
     target: pb.player
+    // #171: the graphics card's decoder stopped (the sound goes on, the picture stands still): on from here on the processor
+    function onPictureStopped() {
+      const i = pb.it, en = pb.ctl.en;
+      if (!i || i.remote || i.type !== "video" || !en.hwOn(i.src) || Settings.values.audioOnly) return;
+      pb.player.note("no new picture for 5 s while the sound goes on: opened again with decoding on the processor");
+      pb.ctl.sb.softPicture();
+      pb.osd(qsTr("The picture had stopped. Vela now decodes this video on the processor."));
+    }
     function onEnded() {
       if (!pb.it) return;
       if (pb.it.channel) return pb.osd(qsTr("%1 has stopped broadcasting").arg(pb.it.name));   // #165: never on to the next channel by itself
@@ -264,6 +279,7 @@ QtObject {
   property int fastKey: 0                // the key that is held (0: the mouse)
   property Binding rateBinding: Binding { target: pb.player; property: "rate"; value: pb.fast ? Math.max(2, pb.speed) : pb.speed }
   function setSpeed(r) { r = Math.min(4, Math.max(0.25, +r.toFixed(2))); Settings.set("speed", r); osd(qsTr("Speed %1×").arg(r)); }
+  function stepSpeed(d) { setSpeed(Math.round((speed + d * 0.1) * 20) / 20); }   // #168: the speed button's − and +, and the wheel over it
   property real fastSince: 0
   function fastStart(key) { if (fast || !it || !player.playing) return; fastKey = key; fast = true; fastSince = Date.now(); }
   // #74: after a speed change libVLC 3 can leave the sound behind the picture with some formats; a seek to the same

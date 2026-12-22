@@ -14,13 +14,16 @@ DialogBox {
     ["Library: home / videos / music / network / playlists / recent", ["Ctrl", "1 – 6"]], ["Keyboard shortcuts", ["F1"]], ["Quit", ["Ctrl", "Q"]]]
   readonly property var rows: pb.actions.map(a => ({ label: a[1], keys: pb.keysFor(a[0]) })).filter(r => r.keys.length).concat(fixed.map(f => ({ label: f[0], caps: f[1] })))
   Flickable {
+    id: flick
     width: parent.width; height: Math.min(grid.height, (C.Overlay.overlay ? C.Overlay.overlay.height : 800) - 220)
     contentHeight: grid.height; clip: true; boundsBehavior: Flickable.StopAtBounds
     WheelScroll {}   // #116
-    C.ScrollBar.vertical: ScrollBar {}
+    C.ScrollBar.vertical: ScrollBar { id: bar }
     Grid {   // .kbgrid
       id: grid
-      width: parent.width; columns: 2; columnSpacing: 60; flow: Grid.TopToBottom
+      objectName: "keysGrid"
+      width: flick.width - (bar.size < 1 ? 20 : 0); columns: 2;   // (#168: the bar beside the keys, not over them)
+      columnSpacing: 60; flow: Grid.TopToBottom
       rows: Math.ceil(dlg.rows.length / 2)
       Repeater {
         model: dlg.rows

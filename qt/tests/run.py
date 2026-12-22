@@ -29,8 +29,23 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
                 self.send_response(403); self.send_header('Content-Length', '0'); self.end_headers(); return
             GUARD['allowed'] += 1
             self.path = self.path[len('/guarded'):]
+        # #163: under /pieces/ as YouTube does: only a request for a small piece is answered (and one fails now and then)
+        if self.path.startswith('/pieces/'):
+            r = re.match(r'bytes=(\d+)-(\d+)$', self.headers.get('Range') or '')
+            f = os.path.join(A.media, 'web', self.path[len('/pieces/'):])
+            if not r or int(r[2]) - int(r[1]) >= 1 << 18:
+                PIECES['refused'] += 1
+                self.send_response(403); self.send_header('Content-Length', '0'); self.end_headers(); return
+            PIECES['asked'] += 1
+            if PIECES['asked'] % 5 == 3:
+                self.send_response(503); self.send_header('Content-Length', '0'); self.end_headers(); return
+            size = os.path.getsize(f); a = int(r[1]); b = min(int(r[2]), size - 1)
+            with open(f, 'rb') as h: h.seek(a); d = h.read(b - a + 1)
+            self.send_response(206); self.send_header('Content-Type', 'video/mp4'); self.send_header('Content-Range', f'bytes {a}-{b}/{size}')
+            self.send_header('Content-Length', str(len(d))); self.end_headers(); self.wfile.write(d); return
         return super().do_GET()
 GUARD = {'denied': 0, 'allowed': 0}
+PIECES = {'refused': 0, 'asked': 0}
 class Server(socketserver.ThreadingTCPServer):
     daemon_threads = True
     def handle_error(self, *a): pass   # players drop connections when they have enough
@@ -911,6 +926,84 @@ def web_links(c):   # #156: a link to a video site plays through yt-dlp (here a 
     # without yt-dlp: asked first, nothing downloaded on its own
     v2, _ = run(c.name + '_ask', ['wait:500', 'log:"inst=" + YtDlp.installed', f'log:(addSources([{J(good)}]), "add")', 'wait:1500', 'log:"dlg=" + dialogs + " " + YtDlp.state'])
     c.ok((v2.get('inst') or [''])[0] == 'false' and (v2.get('dlg') or [''])[0] == '1 ', f'asked first: {v2.get("inst")} {v2.get("dlg")}')
+
+@test
+def web_pieces(c):   # #163: a site that gives a stream in small pieces only (YouTube): picture and sound play and seek through Vela's relay, and it shows how far it has come in
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = os.path.join(OUT, c.name); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    yt = os.path.join(A.media, 'web', 'yt2'); os.makedirs(yt, exist_ok=True)
+    r = subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25', '-t', '40', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25',
+                        '-b:v', '1500k', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', os.path.join(yt, 'v.mp4')], capture_output=True)
+    if r.returncode: return c.ok(True, f'this ffmpeg makes no test clip: skipped ({r.stderr[-120:]!r})')
+    subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=440', '-t', '40', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', os.path.join(yt, 'a.m4a')], check=True)
+    py = os.path.join(d, 'fake_ytdlp.py')
+    open(py, 'w', encoding='utf-8').write(FAKE_YTDLP.replace("/yt/v.mp4'", "/pieces/yt2/v.mp4', 'downloader_options': {'http_chunk_size': 262144}").replace("/yt/a.m4a'", "/pieces/yt2/a.m4a', 'downloader_options': {'http_chunk_size': 262144}"))
+    if sys.platform == 'win32':
+        fake = os.path.join(d, 'yt-dlp.cmd'); open(fake, 'w').write(f'@"{sys.executable}" "{py}" %*\n')
+    else:
+        fake = os.path.join(d, 'yt-dlp'); open(fake, 'w').write(f'#!/bin/sh\nexec "{sys.executable}" "{py}" "$@"\n'); os.chmod(fake, 0o755)
+    PIECES.update(refused=0, asked=0)
+    c.vals, _ = run(c.name, ['wait:300', 'log:(addSources(["https://www.youtube.com/watch?v=pieces"]), "add")', 'until:15000:player.time > 1500', 'wait:600',
+        'log:"p=" + player.playing + " " + (player.framesShown > 20) + " " + player.audioTracks().filter(t => t.id >= 0).length',
+        'log:"buf=" + pb.buffered', 'log:"local=" + /^http:\\/\\/127\\.0\\.0\\.1:\\d+\\/[0-9a-f]{32}$/.test(pb.webUrl)',
+        'log:(pb.seekTo(30), "seek")', 'until:12000:player.time > 31000', 'log:"f1=" + player.framesShown', 'wait:1500',
+        'log:"s=" + player.time + " " + player.playing', 'log:"f2=" + player.framesShown'],
+        extra_env={'VLCR_YTDLP': fake, 'FAKE_YTDLP_ARGS': os.path.join(d, 'args.txt'), 'FAKE_YTDLP_WEB': WEB})
+    c.ok(c.get('p') == 'true true 1', f'picture and sound play: {c.get("p")}')
+    c.ok(float(c.get('buf') or 0) > 0.05 and c.get('local') == 'true', f'how far it has come in: {c.get("buf")}, on this computer: {c.get("local")}')
+    s = (c.get('s') or '0 false').split()
+    c.ok(31000 < int(s[0]) < 39000 and s[1] == 'true' and int(c.get('f2') or 0) > int(c.get('f1') or 0), f'after a seek it goes on: {s}, frames {c.get("f1")} to {c.get("f2")}')
+    c.ok(PIECES['refused'] == 0 and PIECES['asked'] > 5, f'only small pieces asked for: {PIECES}')
+
+def pgs_file(path):   # a Blu-ray subtitle: a white box of 600 × 80 at (340, 560) in 1280 × 720, from 1 s to the end
+    import struct
+    seg = lambda t, typ, b: b'PG' + struct.pack('>IIBH', int(t * 90000), 0, typ, len(b)) + b
+    wds = bytes([1, 0]) + struct.pack('>HHHH', 340, 560, 600, 80)
+    rle = (b'\x00' + bytes([0xC0 | (600 >> 8), 600 & 255, 1]) + b'\x00\x00') * 80
+    ods = struct.pack('>HBB', 0, 0, 0xC0) + (len(rle) + 4).to_bytes(3, 'big') + struct.pack('>HH', 600, 80) + rle
+    o = b''
+    for k in range(20):   # (each a second: 0.9 s of it shown. libVLC shows a subtitle from the next one on)
+        o += seg(1 + k, 0x16, struct.pack('>HHBHBBBB', 1280, 720, 0x10, k, 0x80, 0, 0, 1) + struct.pack('>HBBHH', 0, 0, 0, 340, 560))
+        o += seg(1 + k, 0x17, wds) + seg(1 + k, 0x14, bytes([0, 0, 1, 235, 128, 128, 255])) + seg(1 + k, 0x15, ods) + seg(1 + k, 0x80, b'')
+        o += seg(1.95 + k, 0x16, struct.pack('>HHBHBBBB', 1280, 720, 0x10, 100 + k, 0, 0, 0, 0)) + seg(1.95 + k, 0x17, wds) + seg(1.95 + k, 0x80, b'')
+    open(path, 'wb').write(o)
+
+@test
+def image_subs(c):   # #174: a Blu-ray (PGS) subtitle shows, with hardware decoding on; it goes off again; the picture that stopped (#171) goes on
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = os.path.join(OUT, c.name, 'media'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    sup = os.path.join(OUT, c.name, 'box.sup'); pgs_file(sup)
+    r = subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x203040:size=1280x720:rate=24', '-f', 'lavfi', '-i', 'sine=frequency=440', '-i', sup, '-map', '0', '-map', '1', '-map', '2',
+                        '-t', '24', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-c:s', 'copy', os.path.join(d, 'bluray.mkv')], capture_output=True)
+    if r.returncode: return c.ok(True, f'this ffmpeg makes no test clip: skipped ({r.stderr[-120:]!r})')
+    on, off, on2 = (os.path.join(OUT, c.name, f) for f in ('on.png', 'off.png', 'on2.png'))
+    J = json.dumps
+    c.vals, _ = run(c.name, ['play:bluray.mkv', 'until:8000:player.time > 1500 && sb.tracks.length > 0', 'log:"hw=" + en.hwOn(current.src)',
+        'log:(sb.select(0), "act=" + sb.active)', 'until:8000:player.time > 3200', f'log:"on=" + player.snapshot({J(on)})', 'wait:300', f'log:"on=" + player.snapshot({J(on + ".png")})', 'log:"spu=" + en.hwOn(current.src)',
+        'log:(sb.select(-1), "off")', 'wait:900', f'log:"off=" + player.snapshot({J(off)})',
+        'log:(sb.select(0), "again")', 'wait:4300', f'log:"on2=" + player.snapshot({J(on2)})', 'wait:300', f'log:"on2=" + player.snapshot({J(on2 + ".png")})',
+        'log:(en.softFor = "", player.pictureStopped(), "stopped")', 'wait:1500', 'log:"go=" + player.playing + " " + (player.time > 4000) + " " + (player.framesShown > 5)'],
+        extra_env={'VLCR_FOLDER': d})
+    def box(f):   # the brightness in the middle of the box
+        o = subprocess.run([A.ffmpeg, '-v', 'error', '-i', f, '-vf', 'crop=200:40:540:580,scale=1:1,format=gray', '-f', 'rawvideo', '-'], capture_output=True).stdout
+        return o[0] if o else -1
+    b = [max(box(on), box(on + '.png')), box(off), max(box(on2), box(on2 + '.png'))]   # (two, a moment apart: one can fall between two subtitles)
+    c.ok(c.get('act') == '0' and b[0] > 200, f'the subtitle shows (brightness {b[0]}, hardware decoding before: {c.get("hw")})')
+    c.ok(0 <= b[1] < 90 and b[2] > 200, f'off, and on again: {b[1]}, {b[2]}')
+    c.ok(c.get('spu') == 'false', 'decoded on the processor while it is on')
+    c.ok(c.get('go') == 'true true true', f'a picture that stopped goes on: {c.get("go")}')
+
+@test
+def speed_button(c):   # #168: the speed button: the wheel, back to 1×, the choices; and the scrollbar beside the keys in F1's window
+    B = 'controls.speedButton'
+    c.vals, _ = run(c.name, ['play:video.mp4', 'wait:900', f'log:"v=" + {B}.visible', f'log:({B}.wheel(120), "w1=" + pb.speed)', f'log:({B}.wheel(60), {B}.wheel(60), "w2=" + pb.speed)', f'log:({B}.wheel(-360), "w3=" + pb.speed)',
+        'wait:200', 'log:"rate=" + player.rate', f'log:({B}.choose(), "d=" + dialogs)', 'wait:300',
+        f'log:"in=" + ({B}.popup.x >= 0 && {B}.popup.y >= 0 && {B}.popup.y + {B}.popup.height <= height - 40)', f'log:({B}.choose(), "x")', 'wait:200', f'log:"d2=" + dialogs + " " + ({B}.popup === null)',
+        'log:(pb.setSpeed(9), "max=" + pb.speed)', 'log:(pb.setSpeed(1), "one=" + pb.speed)', 'set:ctl.speed=false', 'wait:100', f'log:"v2=" + {B}.visible'])
+    c.ok([c.get('w1'), c.get('w2'), c.get('w3'), c.get('rate')] == ['1.1', '1.2', '0.9', '0.9'], f'the wheel: {c.get("w1")} {c.get("w2")} {c.get("w3")}, plays at {c.get("rate")}')
+    c.ok(c.get('d') == '1' and c.get('in') == 'true' and c.get('d2') == '0 true', f'the choices open in the window and close: {c.get("d")} {c.get("in")} {c.get("d2")}')
+    c.ok(c.get('max') == '4' and c.get('one') == '1', f'4× at most, and back: {c.get("max")} {c.get("one")}')
+    c.ok(c.get('v') == 'true' and c.get('v2') == 'false', f'shown, and hidden by the setting: {c.get("v")} {c.get("v2")}')
 
 @test
 def frame_pacing(c):   # #140: frames land on the screen's refreshes evenly (24 fps on 144 Hz: 6 refreshes each, not 5 then 7)

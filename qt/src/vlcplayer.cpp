@@ -428,7 +428,9 @@ void VlcPlayer::open(const QString &src, qint64 startMs, const QStringList &opti
   { std::lock_guard<std::mutex> g(m_lock); m_due.clear(); m_fresh = false; m_fmtFit = QSize(); }
   m_handed = 0;
   m_sizedFor = QSize();
-  m_spu = -1; m_spuDelay = 0; m_spuApplied = false; m_sar = 0;
+  m_spu = -1; m_spuDelay = 0; m_spuApplied = false; m_sar = 0; m_audioChosen = -2;
+  m_seenFrames = 0; m_seenAt = 0;
+  m_slave = !opts.filter(QRegularExpression("^:input-slave=https?:")).isEmpty(); m_stillT = -1;
   if (m_projection) { m_projection = 0; emit projectionChanged(); }
   if (!m_error.isEmpty()) { m_error.clear(); emit errorChanged(); }
   vlc.video_set_callbacks(mp, onLock, onUnlock, onDisplay, this);
@@ -459,8 +461,9 @@ void VlcPlayer::pause() {
 void VlcPlayer::reopen(const QStringList &options) {
   if (!m_mp || m_src.isEmpty()) return;
   const bool paused = !m_playing && m_state != 6;
+  const int audio = m_audioChosen, spu = m_spu; const qint64 delay = m_spuDelay;
   open(m_src, m_state == 6 ? 0 : time(), options);
-  m_pauseWhenPlaying = paused;
+  m_pauseWhenPlaying = paused; m_audioChosen = audio; m_spu = spu; m_spuDelay = delay;   // (the chosen tracks too, once it plays: see poll)
 }
 // #154: an HDR video's frames use the BT.2020 matrix; the PQ / HLG curve and the tone mapping are done in Vela's
 // video shader (videofx.frag), which Qt does not do for 8-bit frames
@@ -516,7 +519,7 @@ QVariantList VlcPlayer::audioTracks() const {
   return out;
 }
 int VlcPlayer::audioTrack() const { return m_mp ? vlc.audio_get_track(MP(m_mp)) : -1; }
-void VlcPlayer::setAudioTrack(int id) { if (m_mp) vlc.audio_set_track(MP(m_mp), id); }
+void VlcPlayer::setAudioTrack(int id) { m_audioChosen = id; if (m_mp) vlc.audio_set_track(MP(m_mp), id); }
 QVariantList VlcPlayer::spuTracks() const {
   QVariantList out;
   if (!m_mp) return out;
@@ -587,6 +590,18 @@ static QSize trackOf(libvlc_media_player_t *mp, const QSize &frame) {
   return best;
 }
 
+// #171: a decoder on the graphics card can stop for good (its driver was restarted, the card went to sleep …): the sound
+// goes on and the picture stands still, also after a seek. A film that gave pictures all the time and then none for 5
+// seconds, while its time went on: pictureStopped (Playback opens it again there, decoded on the processor)
+void VlcPlayer::checkPicture() {
+  const qint64 now = steadyNs() / 1'000'000;
+  const int n = m_frames.load();
+  if (m_state != 3 || n != m_seenFrames || n < 48 || !m_seenAt || m_time < m_seenTime) { m_seenFrames = n; m_seenAt = now; m_seenTime = m_time; return; }
+  if (now - m_seenAt < 5000 || m_time - m_seenTime < 4000) return;
+  m_seenAt = now; m_seenTime = m_time;
+  emit pictureStopped();
+}
+
 void VlcPlayer::poll() {
   if (!m_mp) return;
   auto *mp = MP(m_mp);
@@ -603,19 +618,27 @@ void VlcPlayer::poll() {
     l = m_tcLength > 0 ? m_tcLength : -1;
     if (l > 0 && t > l) t = l;
   }
+  // #163: with the sound in a stream of its own (YouTube), libVLC's time stands still once it has read the last of the
+  // picture's stream, up to 17 seconds before the end, while the video plays on: the clock goes on by itself then
+  if (m_slave) {
+    const qint64 now = steadyNs() / 1'000'000; const int n = m_frames.load();
+    if (st != 3 || t != m_stillT) { m_stillT = t; m_stillAt = now; m_stillFrames = n; }
+    else if (now - m_stillAt > 1500 && n - m_stillFrames > 10) { t += qint64((now - m_stillAt) * m_rate); if (l > 0) t = qMin(t, l); t = qMax(t, m_time); }
+  }
   if (m_pauseWhenPlaying && st == 3) { m_pauseWhenPlaying = false; vlc.mp_set_pause(mp, 1); }
   const bool p = st == 3, ld = st == 1 || st == 2;
   if (t >= 0 && t != m_time && st != 6) { m_time = t; emit timeChanged(); if (gone()) return; }
   if (l != m_length) { m_length = l; emit lengthChanged(); if (gone()) return; }
   if (p != m_playing || ld != m_loading) { m_playing = p; m_loading = ld; emit stateChanged(); if (gone()) return; }
   // once playing, libVLC's own subtitle choice is replaced by ours (off, or the image subtitle that was chosen)
-  if (st == 3 && !m_spuApplied) { m_spuApplied = true; if (!m_keepSpu) { vlc.video_set_spu(mp, m_spu); vlc.video_set_spu_delay(mp, m_spuDelay); } }
+  if (st == 3 && !m_spuApplied) { m_spuApplied = true; if (m_audioChosen != -2) vlc.audio_set_track(mp, m_audioChosen); if (!m_keepSpu) { vlc.video_set_spu(mp, m_spu); vlc.video_set_spu_delay(mp, m_spuDelay); } }
   if (m_dvd) { const int t = vlc.get_title(mp); if (t != m_title) { m_title = t; emit titleChanged(); if (gone()) return; } }
   if (st != m_state) {
     m_state = st;
     if (st == 6) { m_time = m_length; emit timeChanged(); if (gone()) return; emit ended(); if (gone()) return; }
     if (st == 7) { m_error = tr("Cannot play this file"); emit errorChanged(); if (gone()) return; emit failed(); if (gone()) return; }
   }
+  checkPicture(); if (gone()) return;
   // the picture's visible size (decoders add padding rows): the frames show only that part
   unsigned vw = 0, vh = 0;
   if (vlc.video_get_size(mp, 0, &vw, &vh) == 0 && vw && vh) {
@@ -1085,7 +1108,9 @@ void VlcPlayer::deliver(bool picture) {
     std::lock_guard<std::mutex> g(m_lock);
     int took = 0; const int had = int(m_due.size());
     if (paced || !w) {
-      while (!m_due.empty() && (!paced || !m_due.front().target || (picture && m_due.front().target <= next + vp / 2))) { p = m_due.front().p; m_due.pop_front(); took++; }
+      // (#171: a frame never waits longer than a quarter of a second, whatever was worked out for it: should the refreshes
+      // be measured wrong, or the window stop drawing at each of them, the picture goes on instead of standing still)
+      while (!m_due.empty() && (!paced || !m_due.front().target || (picture && m_due.front().target <= next + vp / 2) || now - m_due.front().at > 250'000'000)) { p = m_due.front().p; m_due.pop_front(); took++; }
     } else {
       // #171: where the screen's refreshes aren't known (Linux, macOS): one frame for each picture the window makes, the
       // next one once a picture has taken it. Taking the newest of all that had come skipped one each time two came between
@@ -1140,7 +1165,7 @@ void VlcPlayer::onDisplay(void *opaque, void *picture) {
   if (g_paceClock.isValid() && target) paceNote("tgt", int((target - steadyNs()) / 1000));
   {
     std::lock_guard<std::mutex> g(self->m_lock);
-    self->m_due.push_back({ self->m_slots[intptr_t(picture)], target });
+    self->m_due.push_back({ self->m_slots[intptr_t(picture)], target, steadyNs() });
     while (self->m_due.size() > 4) self->m_due.pop_front();   // (a busy interface: the oldest are left out)
     if (self->m_posted) return;                // the interface has not looked yet: it sees this one too
     self->m_posted = true;

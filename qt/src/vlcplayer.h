@@ -154,6 +154,7 @@ signals:
   void errorChanged();
   void ended();          // played to the end
   void failed();         // libVLC could not play it
+  void pictureStopped(); // #171: the sound goes on, but no new picture came for some seconds
   void versionChanged();
   void logChanged();
   void titleChanged();
@@ -219,6 +220,11 @@ private:
   int m_spu = -1;
   qint64 m_spuDelay = 0;
   bool m_keepSpu = false, m_spuApplied = false;
+  int m_audioChosen = -2;                 // the audio track that was chosen (-2: libVLC's own choice), kept by reopen()
+  // #171: a picture that stops while the sound goes on (checkPicture)
+  void checkPicture();
+  bool m_slave = false; qint64 m_stillT = -1, m_stillAt = 0; int m_stillFrames = 0;   // #163: libVLC's time that stands still (see poll)
+  int m_seenFrames = 0; qint64 m_seenAt = 0, m_seenTime = 0;
   QSize m_videoSize, m_frameSize;
   QString m_version, m_error;
   std::atomic<int> m_frames{0};
@@ -253,7 +259,7 @@ private:
   QMetaObject::Connection m_syncConn;
   QPointer<QWindow> m_paceWin;
   QMetaObject::Connection m_paceConn, m_swapConn;
-  struct Due { std::shared_ptr<Picture> p; qint64 target; };   // (target: the refresh it goes on; 0: at once)
+  struct Due { std::shared_ptr<Picture> p; qint64 target; qint64 at; };   // (target: the refresh it goes on; 0: at once; at: when it came)
   std::deque<Due> m_due;                                        // (under m_lock) frames to show, newest last
   bool m_posted = false;
   int m_next = 0;

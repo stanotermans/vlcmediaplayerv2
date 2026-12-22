@@ -904,5 +904,7 @@
   "The connection was lost": "La connessione è stata persa",
   "Download failed: %1": "Download non riuscito: %1",
   "Cannot write to %1": "Impossibile scrivere in %1",
-  "The download was damaged (checksum)": "Il download era danneggiato (checksum)"
+  "The download was damaged (checksum)": "Il download era danneggiato (checksum)",
+  "Speed (scroll to change, middle click for 1×)": "Velocità (rotella per cambiare, clic centrale per 1×)",
+  "The picture had stopped. Vela now decodes this video on the processor.": "L’immagine si era fermata. Vela ora decodifica questo video con il processore."
 }

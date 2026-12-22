@@ -102,6 +102,11 @@ QtObject {
     target: Settings
     function onChanged(p) { if (["deinterlace", "audioOnly", "powerSave", "hwDecode"].indexOf(p) >= 0 && ctl.current) ctl.player.reopen(options(ctl.current.src)); }
   }
+  property string softFor: ""              // the file that is decoded on the processor whatever the setting says (#174, #171)
+  function hwOn(src) {
+    const hw = Settings.values.hwDecode || "auto";
+    return hw !== "off" && softFor !== src && !ctl.pb.dvdRe.test(src) && !byFfmpeg(src) && Qt.platform.os !== "android" && (Qt.platform.os !== "linux" || hw === "vaapi");
+  }
   function options(src) {
     const o = midiRe.test(src) ? [":soundfont=" + (Settings.values.soundfont || ctl.library.builtinSoundfont())] : [];
     // #145: no damaged frames. After a seek or a resume, frames whose reference frames are missing come out with gray
@@ -118,7 +123,10 @@ QtObject {
     // #159: decoding on the graphics card. libVLC's own choice ("any") stayed on the processor on Windows with Vela's video
     // output (a 4K HEVC film: 70 % of a core against 20 % with D3D11VA); now asked for by name, with DXVA2 and Off to choose
     const hw = Settings.values.hwDecode || "auto";
-    if (hw === "off") o.push(":avcodec-hw=none");
+    // #174: image subtitles (PGS, DVD, DVB) and a DVD's menus are drawn into the picture by libVLC, which it can't do with
+    // the graphics card's pictures (nothing showed): the processor decodes while one is on, and for a DVD
+    if (softFor === src || ctl.pb.dvdRe.test(src)) o.push(":avcodec-hw=none", ...(Qt.platform.os === "osx" ? [":no-videotoolbox"] : []));
+    else if (hw === "off") o.push(":avcodec-hw=none");
     else if (Qt.platform.os === "windows") o.push(":avcodec-hw=" + (hw === "dxva2" ? "dxva2" : "d3d11va"));
     // #171: on Linux libVLC's own choice is VA-API, whose pictures Vela copies back from the graphics card: on a Steam
     // Deck that stuttered with 4K HEVC and broke the picture up. Automatic is the processor there; VA-API on request

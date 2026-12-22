@@ -38,6 +38,7 @@ public:
   Q_INVOKABLE void resolve(const QString &url, int maxHeight, const QString &cookiesFrom = QString());
   Q_INVOKABLE QStringList resolveArgs(const QString &url, int maxHeight, const QString &cookiesFrom = QString()) const;   // (testing too)
   Q_INVOKABLE QString program() const;
+  Q_INVOKABLE double buffered(const QString &local) const;   // #163: 0…1: how far a stream resolved here has come in (0: not known)
 signals:
   void changed();
   void installDone(bool ok, const QString &error);

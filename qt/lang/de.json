@@ -904,5 +904,7 @@
   "The connection was lost": "Die Verbindung wurde unterbrochen",
   "Download failed: %1": "Download fehlgeschlagen: %1",
   "Cannot write to %1": "Schreiben nach %1 nicht möglich",
-  "The download was damaged (checksum)": "Der Download war beschädigt (Prüfsumme)"
+  "The download was damaged (checksum)": "Der Download war beschädigt (Prüfsumme)",
+  "Speed (scroll to change, middle click for 1×)": "Geschwindigkeit (Scrollen zum Ändern, Mittelklick für 1×)",
+  "The picture had stopped. Vela now decodes this video on the processor.": "Das Bild war stehen geblieben. Vela dekodiert dieses Video jetzt auf dem Prozessor."
 }
