@@ -449,12 +449,12 @@ def sub_sync(c):   # #163, #174: a subtitle file is synced by one click, with th
     late, early = srt('late.srt', 7.4), srt('early.srt', -12.6)
     go = lambda s: [f'log:(sb.addFile({js(s)}, true), "added")', 'until:5000:sb.canSync', 'wait:200', 'log:(sb.autoSync(), "sync=" + sb.syncing)', 'until:60000:!sb.syncing', 'log:"delay=" + sb.delay.toFixed(2)', 'log:"said=" + osdText.text', 'wait:100']
     c.vals, _ = run(c.name, [f'playfile:{talk}', 'wait:1500', 'seek:100', 'wait:300', 'pause', 'wait:200'] + go(late) + go(early) +
-                    ['log:(sb.autoSync(), "again=" + sb.syncing)', 'wait:300', 'log:"stop=" + ((t, x) => (Date.now() - t < 100) + " " + sb.syncing)(Date.now(), sb.autoSync())', 'wait:500',
+                    ['log:(sb.autoSync(), "again=" + sb.syncing + ((t, x) => " " + (Date.now() - t < 100) + " " + sb.syncing)(Date.now(), sb.autoSync()))', 'wait:500',
                      f'playfile:{quiet}', 'wait:1500'] + go(late)[:5] + ['wait:300', 'log:"none=" + osdText.text'], extra_env={'VLCR_WHISPER_LOG': '1'})
     ds = [float(x) for x in c.vals.get('delay', [])] + [0, 0]
     c.eq('sync', 'true')
     c.ok(abs(ds[0] + 7.4) <= 0.3 and abs(ds[1] - 12.6) <= 0.3, f'the delays found: {ds[:2]} (want -7.4 and 12.6): {c.vals.get("said")}')
-    c.ok(c.get('again') == 'true' and c.get('stop') == 'true false', f'stopping is at once: {c.get("stop")}')
+    c.ok(c.get('again') == 'true true false', f'stopping is at once: {c.get("again")}')
     c.ok("Couldn't find" in (c.get('none') or ''), f'without speech it says so: {c.get("none")!r}')
 
 @test
@@ -1036,9 +1036,9 @@ def ytdlp_update(c):   # #163: "Update now" gets yt-dlp's newest itself (checked
     c.ok(c.get('b') == 'true []', f'nothing newer: {c.get("b")}')
     open(os.path.join(web, 'SHA2-256SUMS'), 'w').write('0' * 64 + '  ' + asset + '\n')
     v, _ = run(c.name, ['wait:300'] + up('d'), extra_env={'VLCR_YTDLP_URL': WEB + '/ytnew/'}, profile=prof)
-    w, _ = run(c.name, ['wait:300'] + up('e'), extra_env={'VLCR_YTDLP_URL': 'http://127.0.0.1:9/'}, profile=prof)
+    w, _ = run(c.name, ['wait:300'] + up('e'), extra_env={'VLCR_YTDLP_URL': WEB + '/not-there/'}, profile=prof)
     c.ok('damaged' in v.get('d', [''])[0] and open(mine, 'rb').read() == new, f'a damaged one is not used: {v.get("d")}')
-    c.ok('could not be downloaded' in w.get('e', [''])[0], f'no connection: {w.get("e")}')
+    c.ok('could not be downloaded' in w.get('e', [''])[0], f'not found: {w.get("e")}')
 
 @test
 def image_subs(c):   # #174: a Blu-ray (PGS) subtitle shows, with hardware decoding on; it goes off again; the picture that stopped (#171) goes on

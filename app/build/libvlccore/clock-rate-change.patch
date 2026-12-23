@@ -1,6 +1,6 @@
 Vela Player (#168): a gap in the sound at each change of the playback speed. The clock counted the new speed from the
-moment the newest data was read, while the sound output already had up to a second more: what followed was dated too early
-(the output flushed its buffer) or too late (it played silence). Counted from when that data plays, it follows on.
+moment the newest data was read, while the sound output already had up to two seconds more: what followed was dated too
+early (the output flushed its buffer) or too late (it played silence). Counted from when that sound plays, it follows on.
 
 --- a/src/input/clock.c
 +++ b/src/input/clock.c
@@ -14,18 +14,37 @@ moment the newest data was read, while the sound output already had up to a seco
      *pb_late = i_late > 0;
      if( i_late > 0 )
      {
-@@ -352,7 +353,13 @@
+@@ -352,7 +353,23 @@
      {
          /* Move the reference point (as if we were playing at the new rate
           * from the start */
 -        cl->ref.i_system = cl->last.i_system - (cl->last.i_system - cl->ref.i_system) * i_rate / cl->i_rate;
-+        /* Vela Player (#168): anchored on when the newest data plays (its timestamp at the old rate), not on when it was
-+         * read. The sound is decoded as soon as it is read, up to i_pts_delay ahead: with the moment of reading as the
-+         * anchor, what came next was dated up to half a second before (or after) the end of what the audio output already
-+         * had. It flushed its buffer, or played silence: a gap in the sound at each change of the speed. */
-+        const vlc_tick_t i_anchor = ClockStreamToSystem( cl, cl->last.i_stream + AvgGet( &cl->drift ) ) +
-+                                    cl->i_pts_delay + ClockGetTsOffset( cl );
++        /* Vela Player (#168): anchored on when the newest sound plays, not on when it was read. The sound is decoded as
++         * soon as it is read, up to i_pts_delay ahead: with the moment of reading as the anchor, what came next was dated
++         * up to a second before (or after) the end of what the audio output already had. It flushed its buffer, or played
++         * silence: a gap in the sound at each change of the speed.
++         * The newest timestamp given out (i_ts_max) is that of the sound; never before that of the newest data, nor more
++         * than a second past it, and no more than the audio output takes in advance (AOUT_MAX_PREPARE_TIME, 2 s). */
++        const vlc_tick_t i_old_delay = cl->i_pts_delay + ClockGetTsOffset( cl );
++        const vlc_tick_t i_now = cl->b_paused ? cl->i_pause_date : mdate();
++        const vlc_tick_t i_newest = ClockStreamToSystem( cl, cl->last.i_stream + AvgGet( &cl->drift ) );
++        vlc_tick_t i_anchor = i_newest;
++        if( cl->i_ts_max > i_anchor )
++            i_anchor = __MIN( cl->i_ts_max, i_newest + CLOCK_FREQ );
++        i_anchor = __MIN( i_anchor + i_old_delay, i_now + 2 * CLOCK_FREQ );
++
 +        cl->ref.i_system = i_anchor - (i_anchor - cl->ref.i_system) * i_rate / cl->i_rate;
++        if( cl->i_ts_max > VLC_TICK_INVALID )
++            cl->i_ts_max = i_anchor - cl->i_pts_delay * i_rate / INPUT_RATE_DEFAULT;
      }
      cl->i_rate = i_rate;
  
+@@ -375,6 +392,8 @@
+         {
+             cl->ref.i_system += i_duration;
+             cl->last.i_system += i_duration;
++            if( cl->i_ts_max > VLC_TICK_INVALID )
++                cl->i_ts_max += i_duration;     /* Vela Player (#168): it moves along with the rest */
+         }
+     }
+     cl->i_pause_date = i_date;
