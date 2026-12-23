@@ -193,82 +193,33 @@ QtObject {
     }
   }
 
-  // ---------- #163: subtitles in sync with one click: Whisper listens to a minute from here (on this computer), and the
-  // subtitle file is moved to where speech is. Only when there is speech, not what is said, is compared, so subtitles in
-  // another language than the film's work too. ----------
-  property LiveSubs syncer: LiveSubs {}
-  property var syncSegs: []
-  property real syncFrom: 0
-  property bool syncing: false
-  readonly property real syncListen: 60          // seconds of sound to listen to
+  // ---------- #163, #174: subtitles in sync with one click: a speech detector goes through ten minutes of the sound around
+  // here (on this computer, no Whisper model needed), and the subtitle file is moved to where speech is. Only when there
+  // is speech, not what is said, is compared, so subtitles in another language than the film's work too (subsync.cpp) ----------
+  property SubSync syncer: SubSync {
+    onDone: d => {
+      if (sb.activeKey !== sb.syncFor) return;
+      if (d === null || d === undefined || !sb.canSync) return sb.osd(qsTr("Couldn't find where the subtitles belong: too little speech here"));
+      sb.delay = d;
+      sb.osd(qsTr("Subtitles synced: %1 s").arg((d > 0 ? "+" : "") + d.toFixed(2)));
+    }
+    onFailed: text => sb.osd(text)
+    onProgressChanged: if (running && progress > 0) sb.osd(qsTr("Syncing subtitles: %1%").arg(Math.round(progress * 100)))
+  }
+  readonly property bool syncing: syncer.running
   readonly property bool canSync: active >= 0 && !!tracks[active] && !tracks[active].live && !tracks[active].bitmap && (tracks[active].cues || []).length > 0
+  // (another track, or another file: that answer is no use any more. Its number alone can change, as more tracks are found)
+  property string syncFor: ""
+  readonly property string activeKey: it && active >= 0 && tracks[active] ? it.src + "|" + (tracks[active].src || tracks[active].label) : ""
+  onActiveKeyChanged: if (syncer.running && activeKey !== syncFor) syncStop.restart()
+  property Timer syncStop: Timer { interval: 300; onTriggered: if (sb.syncer.running && sb.activeKey !== sb.syncFor) sb.syncer.stop() }
   function autoSync() {
-    if (syncing) { syncer.stop(); syncing = false; return osd(qsTr("Subtitle sync stopped")); }
+    if (syncing) { syncer.stop(); return osd(qsTr("Subtitle sync stopped")); }
     if (!it) return osd(qsTr("Play something first"));
     if (!canSync) return osd(qsTr("Choose a subtitle file first"));
-    if (!syncer.available) return osd(syncer.unavailableReason);
-    if (!syncer.hasModel(liveModel)) { osd(qsTr("Download a model for live subtitles first")); ctl.openSettings("subtitles"); return; }
-    syncSegs = []; syncFrom = player.time / 1000; syncing = true;
-    syncer.start(it.src, syncFrom, liveModel, Settings.values.liveLang || "auto", false);
-    syncer.setPosition(syncFrom);
-    syncTimer.restart();
-    osd(qsTr("Syncing subtitles: listening…"));
-  }
-  // the delay that lays the cues (shown at s + delay) best over the speech Whisper heard, in steps of 0.05 s up to a minute
-  // either way: the most subtitle time with speech, less half the subtitle time without. Where several delays do that
-  // as well (a line shorter than the speech under it), the one where lines start as someone starts to speak. null when
-  // nothing stands out (too little speech, or no subtitles there).
-  function syncOffset(cues, segs, from, to, sp) {
-    sp = sp || 1;
-    const speech = segs.filter(g => g.e > g.s).map(g => [g.s, g.e]);
-    const talk = speech.reduce((a, g) => a + g[1] - g[0], 0);
-    if (talk < 5) return null;
-    const near = cues.map(c => [c.s / sp, c.e / sp]).filter(c => c[1] > from - 70 && c[0] < to + 70);
-    if (!near.length) return null;
-    function overlap(d) {
-      let sum = 0, shown = 0;
-      for (const c of near) {
-        const a = c[0] + d, b = c[1] + d;
-        if (b <= from || a >= to) continue;
-        shown += Math.min(b, to) - Math.max(a, from);
-        for (const g of speech) { const x = Math.max(a, g[0]), y = Math.min(b, g[1]); if (y > x) sum += y - x; }
-      }
-      return [sum, sum - 0.5 * Math.max(0, shown - sum)];
-    }
-    function onsets(d) {   // how far the lines' starts are from where speech starts (at most 2 s each)
-      let cost = 0;
-      for (const c of near) {
-        const a = c[0] + d; if (a < from || a >= to) continue;
-        let m = 2; for (const g of speech) m = Math.min(m, Math.abs(a - g[0])); cost += m;
-      }
-      return cost;
-    }
-    const all = [];
-    let best = -1e9;
-    for (let i = -1200; i <= 1200; i++) { const d = i * 0.05, v = overlap(d); all.push({ d: d, over: v[0], score: v[1] }); if (v[1] > best) best = v[1]; }
-    const top = all.filter(x => x.score >= best - Math.max(0.05, Math.abs(best) * 0.01));
-    let pick = top[0], pickCost = 1e9;
-    for (const x of top) { const k = onsets(x.d); if (k < pickCost - 1e-9) { pick = x; pickCost = k; } }
-    const typical = all.map(x => x.over).sort((a, b) => a - b)[Math.floor(all.length / 2)];
-    return pick.over >= talk * 0.35 && pick.over >= typical * 1.5 + 1 ? Math.round(pick.d * 20) / 20 : null;
-  }
-  function finishSync() {
-    if (!syncing) return;
-    syncer.stop(); syncing = false; syncTimer.stop();
-    const d = canSync ? syncOffset(tracks[active].cues, syncSegs, syncFrom, Math.max(syncFrom + 1, syncer.doneUntil), speed) : null;
-    if (d === null) return osd(qsTr("Couldn't find where the subtitles belong: too little speech here"));
-    delay = d;
-    osd(qsTr("Subtitles synced: %1 s").arg((d > 0 ? "+" : "") + d.toFixed(2)));
-  }
-  property Timer syncTimer: Timer { interval: 180000; onTriggered: sb.finishSync() }   // (a slow computer: what was heard by then)
-  property Connections syncLines: Connections {
-    target: sb.syncer
-    function onSegments(list) { if (sb.syncing) sb.syncSegs = sb.syncSegs.concat(list); }
-    function onProgressChanged() {   // a minute heard, or the end of the file
-      const end = sb.player.length > 0 ? sb.player.length / 1000 - 0.5 : 1e9;
-      if (sb.syncing && sb.syncer.doneUntil >= Math.min(sb.syncFrom + sb.syncListen, end)) sb.finishSync();
-    }
-    function onError(text) { if (sb.syncing) { sb.syncing = false; sb.syncTimer.stop(); sb.osd(text); } }
+    if (!syncer.available) return osd(live.unavailableReason);
+    osd(qsTr("Syncing subtitles: listening…")); syncFor = activeKey;
+    syncer.start(it.remote ? (ctl.pb.webSound || ctl.pb.webUrl || it.src) : it.src, player.time / 1000, player.length / 1000, tracks[active].cues.map(c => ({ s: c.s, e: c.e })), speed || 1);
   }
 
   // what to show now

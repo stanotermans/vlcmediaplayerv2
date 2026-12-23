@@ -1,3 +1,12 @@
+## 3.2.49
+- ▶️ **YouTube: jumping in a video works at every quality** (#163): at some qualities the picture froze or went black after a jump, because YouTube gives those streams in another form that libVLC reads wrongly when the sound is apart. Vela now prefers the other form, and puts picture and sound together itself where there is no choice. When YouTube refuses a stream halfway, Vela asks for a new address and goes on where it was.
+- 🔄 **yt-dlp updates itself again** (#163): *Update now* could fail without saying so, and an old yt-dlp no longer gets every video from YouTube. Vela now downloads and checks the new version itself, shows how far it is, and says when you have the newest or what went wrong. A yt-dlp older than 45 days is updated before the next video.
+- 🧊 **A picture that stands still** (#171): 3.2.48 didn't notice it, because libVLC keeps showing the last picture. Vela now counts the pictures libVLC really decodes, for YouTube too. When the graphics card's decoder gives up, libVLC starts it again; if that doesn't help, Vela opens the video again where it was, and the second time with the processor.
+- 💬 **Sync subtitles automatically** (#163, #174) is new inside: it listens to ten minutes instead of one, in a few seconds, with a small speech detector that comes with Vela, so you no longer need to download a Whisper model for it. It also works in films with a lot of talking. Stopping it no longer makes Vela hang.
+- ⏩ **No gap in the sound when you change the speed** (#168): libVLC counted the new speed from the wrong moment, so it threw away sound or played silence at each change.
+- 🎧 **Choose the language of a YouTube video** (#163): for videos dubbed in several languages, the *Audio track* menu lists them, with the original marked.
+- ⏳ **A stream that waits for data shows the loading circle** (#163).
+
 ## 3.2.48
 - ▶️ **YouTube plays reliably again** (#163): videos could play without sound, with a black picture, or with a picture that froze while the sound went on. YouTube gives its videos only in small pieces and refuses or slows down a player that asks for a whole file at once, as libVLC does. Vela now asks for the pieces itself, some way ahead, and asks again when one fails. Starting and seeking are faster too, also in 4K.
 - 💬 **Blu-ray (PGS), DVD and TV subtitles are back** (#174): with hardware decoding on, image subtitles didn't show. libVLC can't draw them into the graphics card's pictures, so Vela decodes on the processor while one is on. The same goes for DVDs, whose menus are drawn that way too.

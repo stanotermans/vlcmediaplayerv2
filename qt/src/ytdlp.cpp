@@ -75,60 +75,73 @@ void YtDlp::readVersion() {
   p->start(program(), { "--version" });
 }
 
-void YtDlp::install() {
-  if (!supported() || m_state == "downloading") return;
-  m_progress = 0; setState("downloading");
-  const auto fail = [this](const QString &e) { setState(e); emit installDone(false, e); };
+int YtDlp::age() const {
+  const QDate d = QDate::fromString(m_version.left(10), "yyyy.MM.dd");
+  return d.isValid() ? int(d.daysTo(QDate::currentDate())) : -1;
+}
+
+void YtDlp::install() { if (supported() && !busy()) fetch(false, false); }
+
+// #163: Vela gets the new one itself, the way it got the first. yt-dlp's own update (-U) failed without a word for some
+// (and Vela did not say so): it stayed at a version from months ago, which YouTube no longer gives whole videos
+void YtDlp::update(bool force) {
+  if (!installed() || busy()) return;
+  if (qEnvironmentVariableIsSet("VLCR_YTDLP")) { if (force) QTimer::singleShot(0, this, [this]() { emit updateDone(false, {}); }); return; }   // (testing: a stand-in)
+  const QFileInfo stamp(dir() + "/updated");
+  if (!force && stamp.exists() && age() < 60 && stamp.lastModified().daysTo(QDateTime::currentDateTime()) < 7) return;
+  fetch(true, !force);
+}
+
+// quiet: a failure is not shown (the weekly look; it is tried again with the next link)
+void YtDlp::fetch(bool updating, bool quiet) {
+  const QString base = qEnvironmentVariable("VLCR_YTDLP_URL", kReleases);   // (testing)
+  m_progress = 0; m_latest = false; setState(updating ? "updating" : "downloading");
+  const auto end = [this, updating, quiet](const QString &e) {
+    if (e.isEmpty()) { QFile s(dir() + "/updated"); if (s.open(QIODevice::WriteOnly)) s.write(QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toUtf8()); }
+    else qInfo().noquote() << "Vela Player:" << e;
+    setState(quiet ? QString() : e);
+    if (updating) emit updateDone(e.isEmpty(), e); else emit installDone(e.isEmpty(), e);
+  };
   // first the checksums, then the program, checked against them
-  QNetworkRequest sums(QUrl(QString(kReleases) + "SHA2-256SUMS")); sums.setTransferTimeout(30000);
+  QNetworkRequest sums(QUrl(base + "SHA2-256SUMS")); sums.setTransferTimeout(30000);
   QNetworkReply *r = m_net.get(sums);
-  connect(r, &QNetworkReply::finished, this, [this, r, fail]() {
+  connect(r, &QNetworkReply::finished, this, [this, r, base, updating, end]() {
     r->deleteLater();
-    if (r->error() != QNetworkReply::NoError) return fail(tr("yt-dlp could not be downloaded: %1").arg(r->errorString()));
+    if (r->error() != QNetworkReply::NoError) return end(tr("yt-dlp could not be downloaded: %1").arg(r->errorString()));
     QString want;
     for (const QString &line : QString::fromUtf8(r->readAll()).split('\n')) {
       const QStringList f = line.simplified().split(' ');
       if (f.size() == 2 && f[1] == asset()) want = f[0].toLower();
     }
-    if (want.size() != 64) return fail(tr("yt-dlp could not be downloaded: no checksum for %1").arg(asset()));
-    QNetworkRequest req(QUrl(QString(kReleases) + asset())); req.setTransferTimeout(120000);
+    if (want.size() != 64) return end(tr("yt-dlp could not be downloaded: no checksum for %1").arg(asset()));
+    if (updating) {   // the same one: nothing newer
+      QFile f(program()); QCryptographicHash h(QCryptographicHash::Sha256);
+      if (f.open(QIODevice::ReadOnly) && h.addData(&f) && h.result().toHex() == want.toLatin1()) { m_latest = true; readVersion(); return end({}); }
+    }
+    QNetworkRequest req(QUrl(base + asset())); req.setTransferTimeout(120000);
     QNetworkReply *b = m_net.get(req);
     connect(b, &QNetworkReply::downloadProgress, this, [this](qint64 got, qint64 total) { if (total > 0) { m_progress = double(got) / total; emit changed(); } });
-    connect(b, &QNetworkReply::finished, this, [this, b, want, fail]() {
+    connect(b, &QNetworkReply::finished, this, [this, b, want, updating, end]() {
       b->deleteLater();
-      if (b->error() != QNetworkReply::NoError) return fail(tr("yt-dlp could not be downloaded: %1").arg(b->errorString()));
+      if (b->error() != QNetworkReply::NoError) return end(tr("yt-dlp could not be downloaded: %1").arg(b->errorString()));
       const QByteArray data = b->readAll();
-      if (QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex() != want.toLatin1()) return fail(tr("yt-dlp could not be downloaded: the file was damaged"));
+      if (QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex() != want.toLatin1()) return end(tr("yt-dlp could not be downloaded: the file was damaged"));
       QDir().mkpath(dir());
-      const QString to = dir() + "/" + asset(), tmp = to + ".new";
+      const QString to = dir() + "/" + asset(), tmp = to + ".new", old = to + ".old";
       QFile f(tmp);
-      if (!f.open(QIODevice::WriteOnly) || f.write(data) != data.size()) { f.close(); QFile::remove(tmp); return fail(tr("yt-dlp could not be saved")); }
+      if (!f.open(QIODevice::WriteOnly) || f.write(data) != data.size()) { f.close(); QFile::remove(tmp); return end(tr("yt-dlp could not be saved")); }
       f.close();
       f.setPermissions(f.permissions() | QFileDevice::ExeOwner | QFileDevice::ExeUser | QFileDevice::ExeGroup | QFileDevice::ExeOther);
-      QFile::remove(to);
-      if (!QFile::rename(tmp, to)) { QFile::remove(tmp); return fail(tr("yt-dlp could not be saved")); }
-      QFile stamp(dir() + "/updated"); if (stamp.open(QIODevice::WriteOnly)) stamp.write(QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toUtf8());
-      m_progress = 1; setState("");
+      // (the old one can be at work, reading a link: Windows lets it be renamed then, not removed)
+      QFile::remove(old);
+      const bool had = QFile::exists(to);
+      if ((had && !QFile::rename(to, old)) || !QFile::rename(tmp, to)) { if (had && !QFile::exists(to)) QFile::rename(old, to); QFile::remove(tmp); return end(tr("yt-dlp could not be saved")); }
+      QFile::remove(old);
+      m_progress = 1; m_latest = updating;
       readVersion();
-      emit installDone(true, QString());
+      end({});
     });
   });
-}
-
-void YtDlp::update(bool force) {
-  if (!installed() || m_update || qEnvironmentVariableIsSet("VLCR_YTDLP")) return;
-  const QFileInfo stamp(dir() + "/updated");
-  if (!force && stamp.exists() && stamp.lastModified().daysTo(QDateTime::currentDateTime()) < 7) return;
-  // yt-dlp updates itself from its own releases (and checks them); sites change often, so an old one stops working
-  auto *p = new QProcess(this); m_update = p;
-  setState("updating");
-  connect(p, &QProcess::finished, this, [this, p]() {
-    p->deleteLater();
-    QFile s(dir() + "/updated"); if (s.open(QIODevice::WriteOnly)) s.write(QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toUtf8());
-    setState("");
-    readVersion();
-  });
-  p->start(program(), { "--compat-options", "no-certifi", "-U" });
 }
 
 bool YtDlp::remove() {
@@ -143,6 +156,9 @@ QStringList YtDlp::resolveArgs(const QString &url, int maxHeight, const QString 
   // every computer decodes on its graphics card (VP9 and AV1 4K can be too much for an older one)
   const int h = maxHeight > 0 ? maxHeight : 2160;
   QString sort = QString("res:%1").arg(h);
+  // (#163: at the same height a stream over https, not one in HLS pieces (.m3u8): with its sound apart, libVLC lands in the
+  // wrong place there after a seek, and the picture stands still)
+  sort += ",proto";
   if (h <= 1080) sort += ",vcodec:h264";
   sort += ",acodec:m4a";
   // (no-certifi: the computer's own certificates, not yt-dlp's list: antivirus that checks HTTPS (AdGuard, Norton, AVG …)
@@ -154,6 +170,34 @@ QStringList YtDlp::resolveArgs(const QString &url, int maxHeight, const QString 
   return args << "--" << url;
 }
 
+int YtDlp::streamError(const QString &local) const { return WebRelay::self().error(local); }
+// a stream that is given in pieces only (YouTube): through Vela's relay, which asks for them (see webrelay.h)
+static QString relayed(const QString &u, const QVariantMap &headers, qint64 chunk, bool sound) {
+  if (chunk <= 0 || !u.startsWith("http")) return u;
+  const QString l = WebRelay::self().add(u, headers, chunk, sound ? 2 << 20 : 24 << 20);
+  return l.isEmpty() ? u : l;
+}
+QString YtDlp::address(const QVariantMap &s) const { return relayed(s["url"].toString(), s["headers"].toMap(), s["chunk"].toLongLong(), true); }
+// #163: a video dubbed in more languages: the best sound of each, m4a before others (like the one yt-dlp chose)
+static QVariantList soundsOf(const QJsonArray &formats, const QString &current) {
+  struct Best { QJsonObject f; double rank = -1; };
+  QMap<QString, Best> by; QStringList order;
+  for (const QJsonValue &v : formats) {
+    const QJsonObject f = v.toObject(); const QString lang = f["language"].toString();
+    if (lang.isEmpty() || f["vcodec"].toString() != "none" || f["acodec"].toString("none") == "none" || !f["protocol"].toString().startsWith("http")) continue;
+    if (f["format_note"].toString().contains("DRC")) continue;   // (the same, with its loudness evened out)
+    const double rank = (f["ext"].toString() == "m4a" ? 10000 : 0) + f["abr"].toDouble();
+    if (!by.contains(lang)) order << lang;
+    if (rank > by[lang].rank) by[lang] = { f, rank };
+  }
+  QVariantList out; if (order.size() < 2) return out;
+  for (const QString &lang : std::as_const(order)) {
+    const QJsonObject f = by[lang].f;
+    out << QVariantMap{ { "lang", lang }, { "original", f["language_preference"].toInt() >= 10 || f["format_note"].toString().contains("original") }, { "current", lang == current },
+                        { "url", f["url"].toString() }, { "chunk", f["downloader_options"].toObject()["http_chunk_size"].toInteger() }, { "headers", f["http_headers"].toObject().toVariantMap() } };
+  }
+  return out;
+}
 double YtDlp::buffered(const QString &local) const { return WebRelay::self().buffered(local); }
 
 void YtDlp::resolve(const QString &url, int maxHeight, const QString &cookiesFrom) {
@@ -187,24 +231,34 @@ void YtDlp::resolve(const QString &url, int maxHeight, const QString &cookiesFro
       emit resolved(url, m); return;
     }
     QJsonObject headers = o["http_headers"].toObject();
-    // #163: a stream that is given in pieces only (YouTube): through Vela's relay, which asks for them (see webrelay.h)
     const auto address = [](const QJsonObject &f, bool sound) {
-      const QString u = f["url"].toString();
-      const qint64 chunk = f["downloader_options"].toObject()["http_chunk_size"].toInteger();
-      if (chunk <= 0 || !u.startsWith("http")) return u;
-      const QString l = WebRelay::self().add(u, f["http_headers"].toObject().toVariantMap(), chunk, sound ? 2 << 20 : 24 << 20);
-      return l.isEmpty() ? u : l;
+      return relayed(f["url"].toString(), f["http_headers"].toObject().toVariantMap(), f["downloader_options"].toObject()["http_chunk_size"].toInteger(), sound);
     };
+    QString soundLang;
     const QJsonArray parts = o["requested_formats"].toArray();
     if (!parts.isEmpty()) {
       for (const QJsonValue &v : parts) {
         const QJsonObject f = v.toObject();
         const bool video = f["vcodec"].toString() != "none";
         if (video && !m.contains("url")) { m["url"] = address(f, false); if (f.contains("http_headers")) headers = f["http_headers"].toObject(); }
-        else if (!video && !m.contains("audio")) m["audio"] = address(f, true);
+        else if (!video && !m.contains("audio")) { m["audio"] = address(f, true); soundLang = f["language"].toString(); }
       }
       if (!m.contains("url") && m.contains("audio")) { m["url"] = m["audio"]; m.remove("audio"); }   // (sound only: SoundCloud)
     } else m["url"] = address(o, false);
+    // #163: only in HLS pieces, with the sound apart: as one list with both (YouTube's own has all qualities, and libVLC does
+    // not see that it is one: it looks for the marks in the first lines only)
+    if (parts.size() == 2) {
+      const QJsonObject v = parts[0].toObject(), a = parts[1].toObject();
+      const auto hls = [](const QJsonObject &f) { return f["protocol"].toString().startsWith("m3u8"); };
+      if (hls(v) && hls(a) && v["vcodec"].toString("none") != "none" && a["vcodec"].toString("none") == "none") {
+        QString l = "#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"a\",DEFAULT=YES,AUTOSELECT=YES,URI=\"" + a["url"].toString() + "\"\n#EXT-X-STREAM-INF:BANDWIDTH="
+                    + QString::number(qMax<qint64>(1, qint64(v["tbr"].toDouble() * 1000)));
+        if (v["width"].toInt() > 0) l += QString(",RESOLUTION=%1x%2").arg(v["width"].toInt()).arg(v["height"].toInt());
+        l += ",AUDIO=\"a\"\n" + v["url"].toString() + "\n";
+        if (const QString u = WebRelay::self().addList(l.toUtf8()); !u.isEmpty()) { m["url"] = u; m.remove("audio"); }
+      }
+    }
+    if (m.contains("audio")) m["sounds"] = soundsOf(o["formats"].toArray(), soundLang);
     m["title"] = o["title"].toString();
     m["duration"] = o["duration"].toDouble();
     m["live"] = o["is_live"].toBool();

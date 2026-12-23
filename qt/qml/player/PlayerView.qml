@@ -315,7 +315,7 @@ Rectangle {
 
   Rectangle {   // #spinner
     id: spinner
-    visible: root.ctl.player.loading && !!root.it
+    visible: (root.ctl.player.loading || root.ctl.player.stalled) && !!root.it   // (#163: also a stream that waits for data)
     anchors.centerIn: parent
     width: 44; height: 44; radius: 22; color: "transparent"; border.width: 3; border.color: "#22ffffff"
     Canvas {

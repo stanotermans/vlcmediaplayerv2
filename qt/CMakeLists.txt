@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(velaplayer VERSION 3.2.48 LANGUAGES C CXX)
+project(velaplayer VERSION 3.2.49 LANGUAGES C CXX)
 if(APPLE)
   enable_language(OBJC OBJCXX)   # (here: whisper.cpp's Metal code needs them, and languages must be enabled at the top)
 endif()
@@ -25,7 +25,7 @@ qt_add_executable(vlcr
   src/system.cpp src/system.h
   src/android.cpp src/android.h
   src/store.cpp src/store.h
-  src/livesubs.cpp src/livesubs.h
+  src/livesubs.cpp src/livesubs.h src/subsync.cpp src/subsync.h
   src/converter.cpp src/converter.h
   src/extensions.cpp src/extensions.h
   src/ytdlp.cpp src/ytdlp.h src/webrelay.cpp src/webrelay.h src/vsync.cpp src/vsync.h
@@ -97,6 +97,9 @@ if(NOT ANDROID)
   FetchContent_MakeAvailable(whisper)
   target_link_libraries(vlcr PRIVATE whisper)
   target_compile_definitions(vlcr PRIVATE VLCR_WHISPER)
+  # #174: the speech detector (Silero VAD, MIT) that comes with whisper.cpp's source, for syncing subtitles
+  set_source_files_properties(${whisper_SOURCE_DIR}/models/for-tests-silero-v6.2.0-ggml.bin PROPERTIES QT_RESOURCE_ALIAS silero.bin)
+  qt_add_resources(vlcr "vad" PREFIX "/vad" FILES ${whisper_SOURCE_DIR}/models/for-tests-silero-v6.2.0-ggml.bin)
 endif()
 if(ANDROID)
   # #53: the APK (qt/packaging/android/build.sh): libVLC for Android and FFmpeg go in as extra native libraries

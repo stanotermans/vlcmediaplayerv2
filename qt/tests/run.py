@@ -29,6 +29,8 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
                 self.send_response(403); self.send_header('Content-Length', '0'); self.end_headers(); return
             GUARD['allowed'] += 1
             self.path = self.path[len('/guarded'):]
+        if self.path.startswith('/refused/'):   # (the start is given, the rest refused: an address that expired)
+            self.send_response(403); self.send_header('Content-Length', '0'); self.end_headers(); return
         # #163: under /pieces/ as YouTube does: only a request for a small piece is answered (and one fails now and then)
         if self.path.startswith('/pieces/'):
             r = re.match(r'bytes=(\d+)-(\d+)$', self.headers.get('Range') or '')
@@ -355,6 +357,22 @@ def audio_sync(c):   # #119, #133, #134: what libVLC does to the sound to stay i
         print(f'      {name}: {len(started)} corrections, at most {worst / 10:.2f} %, {len(dropped)} drops')
 
 @test
+def speed_change(c):   # #168: no gap in the sound when the speed changes: nothing thrown away, no silence (read from the log of Vela's core)
+    f = os.path.join(A.media, 'extra', 'seek.mp3')
+    if not os.path.exists(f): return c.ok(not os.environ.get('CI'), 'no extra/seek.mp3 in the test media')
+    vlog = os.path.join(OUT, c.name, 'vlc.txt')
+    if os.path.exists(vlog): os.remove(vlog)
+    rates = [1.1, 1.2, 1.4, 1.6, 1.8, 1, 0.8, 1, 2, 1]
+    c.vals, _ = run(c.name, ['set:logLevel="info"', f'set:logFile={js(vlog)}', 'set:logOn=true', 'wait:300', f'playfile:{f}', 'wait:2500'] +
+                    sum([[f'log:(player.rate = {r}, "r")', 'wait:1200'] for r in rates], []) + ['log:"end=" + player.time + " " + player.playing'])
+    text = open(vlog, encoding='utf-8', errors='replace').read() if os.path.exists(vlog) else ''
+    gaps = [l for l in text.splitlines() if re.search(r'flushing|playing silence', l)]
+    e = (c.get('end') or '0 false').split()
+    c.ok(e[1] == 'true' and int(e[0]) > 12000, f'it plays on: {e}')
+    c.ok(len(gaps) <= 1, f'{len(gaps)} gaps in the sound at {len(rates)} changes of the speed: {[l[-70:] for l in gaps[:3]]}')
+    print(f'      {len(gaps)} gaps at {len(rates)} changes')
+
+@test
 def read_aloud(c):   # #138: each new subtitle line goes to the voice (Qt's silent "mock" engine here), formatting removed;
     # pausing stops it; the film's sound is lowered while it speaks; off unloads it
     c.vals, _ = run(c.name, ['set:readAloud=true', 'set:readDuck=40'] + PLAY('video.mp4', 1200) + ['seek:0.5', 'wait:2500',
@@ -400,32 +418,56 @@ def sub_sync_offset(c):   # #163: auto-sync works out the delay that lays the su
     early = [{'s': q['s'] - 4.15, 'e': q['e'] - 4.15} for q in cues]
     long = [{'s': q['s'] + 1.5, 'e': q['e'] + 1.5 + 1.0} for q in cues]   # (speech a second longer than each line: the starts decide)
     q = lambda v: json.dumps(v, separators=(',', ':'))
-    c.vals, _ = run(c.name, ['wait:500', f'log:"late=" + sb.syncOffset({q(cues)}, {q(late)}, 0, 70)', f'log:"early=" + sb.syncOffset({q(cues)}, {q(early)}, 0, 70)',
-                             f'log:"none=" + sb.syncOffset({q(cues)}, [{{"s":10,"e":11}}], 0, 70)', f'log:"long=" + sb.syncOffset({q(cues)}, {q(long)}, 0, 70)'])
+    c.vals, _ = run(c.name, ['wait:500', f'log:"late=" + sb.syncer.offset({q(cues)}, {q(late)}, 0, 70)', f'log:"early=" + sb.syncer.offset({q(cues)}, {q(early)}, 0, 70)',
+                             f'log:"none=" + sb.syncer.offset({q(cues)}, [{{"s":10,"e":11}}], 0, 70)', f'log:"long=" + sb.syncer.offset({q(cues)}, {q(long)}, 0, 70)'])
     c.eq('late', '2.3'); c.eq('early', '-4.15'); c.eq('none', 'null'); c.eq('long', '1.5')
 
 @test
-def sub_sync(c):   # #163: with Whisper (tiny model): a subtitle file 1.5 s too late for a speech sample is synced by one click
+def sub_sync(c):   # #163, #174: a subtitle file is synced by one click, with the speech detector (no Whisper model); stopping never holds the app up; without speech it says so
+    import wave
     f = os.path.join(A.media, 'extra', 'speech.wav')
-    models = os.environ.get('VLCR_WHISPER_MODELS', '')
-    if not models: return c.ok(True, 'no Whisper model given (VLCR_WHISPER_MODELS): skipped')
-    if not os.path.exists(f) or not os.path.exists(os.path.join(models, 'ggml-tiny.bin')):
-        return c.ok(not os.environ.get('CI'), f'no extra/speech.wav or no tiny model in {models}')
-    # (what Whisper hears in the sample: its lines from live_subs, here 1.5 s later)
-    srt = os.path.join(OUT, c.name, 'late.srt'); os.makedirs(os.path.dirname(srt), exist_ok=True)
-    c.vals, _ = run(c.name, ['set:liveModel="tiny"', 'set:liveLang="en"', f'playfile:{f}', 'wait:2500', 'pause', 'seek:0', 'wait:300', 'log:(sb.startLive(), "live")',
-                             'until:180000:!!sb.cues && sb.cues.length >= 2 && sb.live.doneUntil >= 10', 'log:"lines=" + JSON.stringify((sb.cues || []).map(x => [x.s, x.e]))', 'log:(sb.toggleLive(), "off")'],
-                    extra_env=dict({'VLCR_WHISPER_MODELS': models}, **({'VLCR_WHISPER_CPU': '1'} if os.environ.get('CI') and sys.platform == 'darwin' else {})))
-    lines = json.loads(c.get('lines') or '[]')
-    if len(lines) < 2: return c.ok(False, f'Whisper heard too little: {lines}')
+    if not os.path.exists(f): return c.ok(not os.environ.get('CI'), 'no extra/speech.wav in the test media')
+    d = os.path.join(OUT, c.name, 'media'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    # the sample again and again, with pauses that differ: five minutes of talk; each time it is spoken is one subtitle line
+    w = wave.open(f); rate, width, ch = w.getframerate(), w.getsampwidth(), w.getnchannels(); data = w.readframes(w.getnframes())
+    if width == 2:   # (from where the talking starts)
+        import array; q = array.array('h', data); k = next((i for i, x in enumerate(q) if abs(x) > 1500), 0) // ch * ch; data = q[k:].tobytes()
+    one = len(data) / width / ch / rate
+    talk = os.path.join(d, 'talk.wav'); quiet = os.path.join(d, 'quiet.wav'); lines, t = [], 0.0
+    with wave.open(talk, 'wb') as o:
+        o.setnchannels(ch); o.setsampwidth(width); o.setframerate(rate)
+        for i in range(400):
+            if t > 300: break
+            pause = 1.5 + (i * 7 % 11) * 0.9; part = one * (0.35 + 0.13 * (i * 5 % 6))
+            o.writeframes(b'\0' * (int(pause * rate) * width * ch)); t += int(pause * rate) / rate
+            n = int(part * rate); o.writeframes(data[:n * width * ch]); lines.append((t, t + n / rate)); t += n / rate
+    with wave.open(quiet, 'wb') as o:
+        o.setnchannels(ch); o.setsampwidth(width); o.setframerate(rate); o.writeframes(b'\0' * (rate * 60 * width * ch))
     def ts(x): x = max(0.0, x); return f'{int(x // 3600):02}:{int(x % 3600 // 60):02}:{int(x % 60):02},{int(round(x % 1 * 1000)) % 1000:03}'
-    open(srt, 'w', encoding='utf-8').write(''.join(f'{i + 1}\n{ts(a + 1.5)} --> {ts(b + 1.5)}\nline {i + 1}\n\n' for i, (a, b) in enumerate(lines)))
-    c.vals, _ = run(c.name, ['set:liveModel="tiny"', 'set:liveLang="en"', f'playfile:{f}', 'wait:2500', 'pause', 'seek:0', 'wait:300', f'log:(sb.addFile({js(srt)}, true), "added")', 'until:5000:sb.canSync',
-                             'log:(sb.autoSync(), "sync=" + sb.syncing)', 'until:180000:!sb.syncing', 'log:"delay=" + sb.delay.toFixed(2)'],
-                    extra_env=dict({'VLCR_WHISPER_MODELS': models}, **({'VLCR_WHISPER_CPU': '1'} if os.environ.get('CI') and sys.platform == 'darwin' else {})))
+    def srt(name, by):
+        p = os.path.join(d, name); open(p, 'w', encoding='utf-8').write(''.join(f'{i + 1}\n{ts(a + by)} --> {ts(b + by)}\nline {i + 1}\n\n' for i, (a, b) in enumerate(lines) if a + by > 0)); return p
+    late, early = srt('late.srt', 7.4), srt('early.srt', -12.6)
+    go = lambda s: [f'log:(sb.addFile({js(s)}, true), "added")', 'until:5000:sb.canSync', 'wait:200', 'log:(sb.autoSync(), "sync=" + sb.syncing)', 'until:60000:!sb.syncing', 'log:"delay=" + sb.delay.toFixed(2)', 'log:"said=" + osdText.text', 'wait:100']
+    c.vals, _ = run(c.name, [f'playfile:{talk}', 'wait:1500', 'seek:100', 'wait:300', 'pause', 'wait:200'] + go(late) + go(early) +
+                    ['log:(sb.autoSync(), "again=" + sb.syncing)', 'wait:300', 'log:"stop=" + ((t, x) => (Date.now() - t < 100) + " " + sb.syncing)(Date.now(), sb.autoSync())', 'wait:500',
+                     f'playfile:{quiet}', 'wait:1500'] + go(late)[:5] + ['wait:300', 'log:"none=" + osdText.text'], extra_env={'VLCR_WHISPER_LOG': '1'})
+    ds = [float(x) for x in c.vals.get('delay', [])] + [0, 0]
     c.eq('sync', 'true')
-    d = float(c.get('delay') or 0)
-    c.ok(abs(d + 1.5) <= 0.35, f'the delay found: {d} (want -1.5)')
+    c.ok(abs(ds[0] + 7.4) <= 0.3 and abs(ds[1] - 12.6) <= 0.3, f'the delays found: {ds[:2]} (want -7.4 and 12.6): {c.vals.get("said")}')
+    c.ok(c.get('again') == 'true' and c.get('stop') == 'true false', f'stopping is at once: {c.get("stop")}')
+    c.ok("Couldn't find" in (c.get('none') or ''), f'without speech it says so: {c.get("none")!r}')
+
+@test
+def picture_stops(c):   # #171: a decoder that gives no more pictures while the sound goes on (libVLC shows the last one again and again): opened again there, the second time on the processor
+    f = os.path.join(A.media, 'web', 'yt2', 'v.mp4')
+    if not os.path.exists(f): return c.ok(True, 'older test media: skipped')
+    stop = lambda k, said, most: [f'log:"{k}0=" + player.time', f'log:(player.testFreeze({said}), "freeze")', f'until:{most}:pb.stopped > {k == "b" and 1 or 0}', f'log:"{k}n=" + pb.stopped', 'until:8000:player.playing && player.framesShown > 5',
+                                  f'log:"{k}1=" + player.time + " " + player.playing + " " + player.framesShown', f'log:"{k}hw=" + en.hwOn(current.src)']
+    c.vals, _ = run(c.name, [f'playfile:{f}', 'until:9000:player.time > 5000'] + stop('a', 'true', 6000) + ['until:15000:player.stats().decoded > 260'] + stop('b', 'false', 16000))
+    for k, n, least, what in (('a', '1', 700, 'it said so: within seconds'), ('b', '2', 5000, 'silently')):
+        q = (c.get(k + '1') or '0 false 0').split()
+        c.ok(c.get(k + 'n') == n and q[1] == 'true' and int(q[2]) > 5 and int(c.get(k + '0') or 0) + least < int(q[0]), f'{what}: opened again ({c.get(k + "n")}), it goes on where it was: {c.get(k + "0")} to {q}')
+    if sys.platform == 'win32': c.ok(c.get('ahw') == 'true' and c.get('bhw') == 'false', f'the graphics card first, then the processor: {c.get("ahw")} {c.get("bhw")}')
 
 @test
 def live_subs(c):   # #132: live subtitles: Whisper (tiny model) writes what is said in a speech sample as a subtitle track (paused: it works ahead), which can be saved as .srt
@@ -950,6 +992,53 @@ def web_pieces(c):   # #163: a site that gives a stream in small pieces only (Yo
     s = (c.get('s') or '0 false').split()
     c.ok(31000 < int(s[0]) < 39000 and s[1] == 'true' and int(c.get('f2') or 0) > int(c.get('f1') or 0), f'after a seek it goes on: {s}, frames {c.get("f1")} to {c.get("f2")}')
     c.ok(PIECES['refused'] == 0 and PIECES['asked'] > 5, f'only small pieces asked for: {PIECES}')
+
+def stand_in(d, code):   # a program in yt-dlp's place that runs this Python code
+    py = os.path.join(d, 'fake_ytdlp.py'); open(py, 'w', encoding='utf-8').write(code)
+    if sys.platform == 'win32':
+        fake = os.path.join(d, 'yt-dlp.cmd'); open(fake, 'w').write(f'@"{sys.executable}" "{py}" %*\n')
+    else:
+        fake = os.path.join(d, 'yt-dlp'); open(fake, 'w').write(f'#!/bin/sh\nexec "{sys.executable}" "{py}" "$@"\n'); os.chmod(fake, 0o755)
+    return fake
+
+@test
+def web_refused(c):   # #163: a stream the site refuses after a while (an expired address): asked again, it goes on from there; refused each time: it says so. And a video in two languages
+    if not os.path.exists(os.path.join(A.media, 'web', 'yt2', 'v.mp4')): return c.ok(True, 'older test media: skipped')
+    if 'flatpak' in A.app: return c.ok(True, 'the stand-in for yt-dlp needs Python, which is not in the sandbox: skipped')
+    d = os.path.join(OUT, c.name); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    code = FAKE_YTDLP.replace("print(json.dumps({", "n = sum(1 for l in open(os.environ['FAKE_YTDLP_ARGS'], encoding='utf-8') if url in l)\nway = '/refused' if 'never' in url or n == 1 else '/pieces'\nz = {'http_chunk_size': 262144}\n"
+        "snd = lambda lang, p: {'url': web + '/pieces/yt2/a.m4a', 'vcodec': 'none', 'acodec': 'mp4a', 'ext': 'm4a', 'protocol': 'https', 'abr': 128, 'language': lang, 'language_preference': p, 'downloader_options': z, 'http_headers': h}\n"
+        "print(json.dumps({'formats': [snd('en', 10), snd('nl', -1)], ").replace("web + '/yt/v.mp4',", "web + way + '/yt2/v.mp4', 'downloader_options': z,").replace("web + '/yt/a.m4a',", "web + '/pieces/yt2/a.m4a', 'language': 'en', 'downloader_options': z,")
+    fake = stand_in(d, code)
+    c.vals, _ = run(c.name, ['wait:300', 'log:(addSources(["https://www.youtube.com/watch?v=once"]), "add")', 'until:25000:player.framesShown > 40 && player.time > 1500',
+        'log:"p=" + player.playing + " " + pb.webTries + " " + (player.time > 1500)', 'log:"l=" + pb.webSounds.map(s => s.lang + s.current + s.original).join()', 'log:"m=" + System.trackLabel("", pb.webSounds[1].lang)',
+        'log:(pb.pickSound(1), "pick")', 'until:9000:player.framesShown > 20', 'log:"l2=" + pb.webSounds.map(s => s.lang + s.current).join() + " " + player.playing + " " + (player.time > 1500) + " " + player.audioTracks().filter(t => t.id >= 0).length',
+        'log:(addSources(["https://www.youtube.com/watch?v=never"]), "add")', 'until:40000:/refuses/.test(osdText.text)', 'log:"no=" + osdText.text'],
+        extra_env={'VLCR_YTDLP': fake, 'FAKE_YTDLP_ARGS': os.path.join(d, 'args.txt'), 'FAKE_YTDLP_WEB': WEB})
+    c.ok(c.get('p') == 'true 1 true', f'refused once, asked again, plays: {c.get("p")}')
+    c.ok(c.get('l') == 'entruetrue,nlfalsefalse' and c.get('m') == 'Dutch', f'its languages: {c.get("l")} ({c.get("m")})')
+    c.ok(c.get('l2') == 'enfalse,nltrue true true 1', f'the other language plays from there: {c.get("l2")}')
+    c.ok('youtube.com refuses' in (c.get('no') or ''), f'refused each time: {c.get("no")!r}')
+
+@test
+def ytdlp_update(c):   # #163: "Update now" gets yt-dlp's newest itself (checked), says when there is nothing newer, and what went wrong
+    import hashlib
+    if 'flatpak' in A.app: return c.ok(True, 'the sandbox: skipped')
+    asset = 'yt-dlp.exe' if sys.platform == 'win32' else 'yt-dlp_macos' if sys.platform == 'darwin' else 'yt-dlp_linux'
+    prof = os.path.join(OUT, c.name, 'prof'); shutil.rmtree(prof, ignore_errors=True); os.makedirs(os.path.join(prof, 'yt-dlp'))
+    mine = os.path.join(prof, 'yt-dlp', asset); open(mine, 'wb').write(b'old')
+    web = os.path.join(A.media, 'web', 'ytnew'); shutil.rmtree(web, ignore_errors=True); os.makedirs(web)
+    new = b'the newest one' * 1000; open(os.path.join(web, asset), 'wb').write(new)
+    open(os.path.join(web, 'SHA2-256SUMS'), 'w').write(hashlib.sha256(new).hexdigest() + '  ' + asset + '\n')
+    up = lambda k: ['log:(YtDlp.update(true), "%s0=" + YtDlp.busy)' % k, 'until:9000:!YtDlp.busy', 'log:"%s=" + YtDlp.latest + " [" + YtDlp.state + "]"' % k]
+    c.vals, _ = run(c.name, ['wait:300'] + up('a') + up('b'), extra_env={'VLCR_YTDLP_URL': WEB + '/ytnew/'}, profile=prof)
+    c.ok(c.get('a0') == 'true' and c.get('a') == 'true []' and open(mine, 'rb').read() == new, f'updated: {c.get("a0")} {c.get("a")}')
+    c.ok(c.get('b') == 'true []', f'nothing newer: {c.get("b")}')
+    open(os.path.join(web, 'SHA2-256SUMS'), 'w').write('0' * 64 + '  ' + asset + '\n')
+    v, _ = run(c.name, ['wait:300'] + up('d'), extra_env={'VLCR_YTDLP_URL': WEB + '/ytnew/'}, profile=prof)
+    w, _ = run(c.name, ['wait:300'] + up('e'), extra_env={'VLCR_YTDLP_URL': 'http://127.0.0.1:9/'}, profile=prof)
+    c.ok('damaged' in v.get('d', [''])[0] and open(mine, 'rb').read() == new, f'a damaged one is not used: {v.get("d")}')
+    c.ok('could not be downloaded' in w.get('e', [''])[0], f'no connection: {w.get("e")}')
 
 @test
 def image_subs(c):   # #174: a Blu-ray (PGS) subtitle shows, with hardware decoding on; it goes off again; the picture that stopped (#171) goes on

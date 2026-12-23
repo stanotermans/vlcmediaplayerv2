@@ -114,7 +114,11 @@ static void writeLog(int level, const QString &text) {
   if (f.open(QIODevice::Append | QIODevice::Text))
     f.write((QDateTime::currentDateTime().toString(Qt::ISODateWithMs) + (level >= 4 ? " [error] " : level == 3 ? " [warning] " : " [info] ") + text + "\n").toUtf8());
 }
+// #171: the video decoder gave up (the graphics card had no room for a picture for a second): libVLC then drops everything
+// that follows, for good. Vela's own libvlccore starts the decoder again; checkPicture looks whether it did
+static std::atomic<int> g_decoderDied{0};
 static void onLog(void *, int level, const void *, const char *fmt, va_list args) {
+  if (level >= 4 && std::strstr(fmt, "avcodec_send_packet critical error")) g_decoderDied++;
   if (level < (logEverything ? 2 : 4)) return;                 // 2 notice, 3 warning, 4 error (debug left out)
   char line[1024]; vsnprintf(line, sizeof line, fmt, args);
   writeLog(level, "libVLC: " + QString::fromUtf8(line));
@@ -429,7 +433,9 @@ void VlcPlayer::open(const QString &src, qint64 startMs, const QStringList &opti
   m_handed = 0;
   m_sizedFor = QSize();
   m_spu = -1; m_spuDelay = 0; m_spuApplied = false; m_sar = 0; m_audioChosen = -2;
-  m_seenFrames = 0; m_seenAt = 0;
+  m_seenFrames = 0; m_seenAt = 0; m_countedAt = 0; m_longest = 0; m_movedAt = steadyNs() / 1'000'000; m_movedTime = -1; m_testFrozen = false;
+  m_url = url;
+  if (m_stalled) { m_stalled = false; emit stalledChanged(); }
   m_slave = !opts.filter(QRegularExpression("^:input-slave=https?:")).isEmpty(); m_stillT = -1;
   if (m_projection) { m_projection = 0; emit projectionChanged(); }
   if (!m_error.isEmpty()) { m_error.clear(); emit errorChanged(); }
@@ -590,17 +596,41 @@ static QSize trackOf(libvlc_media_player_t *mp, const QSize &frame) {
   return best;
 }
 
-// #171: a decoder on the graphics card can stop for good (its driver was restarted, the card went to sleep …): the sound
-// goes on and the picture stands still, also after a seek. A film that gave pictures all the time and then none for 5
-// seconds, while its time went on: pictureStopped (Playback opens it again there, decoded on the processor)
+// #171: a decoder on the graphics card can stop for good (no room for a picture, its driver was restarted, the card went to
+// sleep …): the sound goes on and the picture stands still, also after a seek. libVLC goes on showing the last picture, 12
+// times a second, so its calls say nothing: what counts is how many pictures it decoded. When the decoder said it gave up,
+// and no new picture came in 1.5 s, or when none came for 8 s in a video that gave them all the time: pictureStopped
+// (Playback opens it again there). And, for a stream: whether it waits for data (stalled: the spinner).
 void VlcPlayer::checkPicture() {
   const qint64 now = steadyNs() / 1'000'000;
-  const int n = m_frames.load();
-  if (m_state != 3 || n != m_seenFrames || n < 48 || !m_seenAt || m_time < m_seenTime) { m_seenFrames = n; m_seenAt = now; m_seenTime = m_time; return; }
-  if (now - m_seenAt < 5000 || m_time - m_seenTime < 4000) return;
-  m_seenAt = now; m_seenTime = m_time;
+  if (now - m_countedAt < 200) return;
+  m_countedAt = now;
+  int n = 0; bool video = false;
+  if (libvlc_media_t *md = vlc.mp_get_media(MP(m_mp))) {
+    media_stats s{}; if (vlc.media_get_stats(md, &s)) n = s.decoded_video;
+    vlc.media_release(md);
+  }
+  if (m_testFrozen) n = m_seenFrames;
+  video = n > 0 || m_frames.load() > 0;
+  const int died = g_decoderDied.load();
+  if (m_state != 3 || !m_seenAt || m_time < m_seenTime) { m_seenFrames = n; m_seenAt = now; m_seenTime = m_time; m_died = died; }
+  else if (n != m_seenFrames) {
+    if (n > 48) m_longest = qMax(m_longest, now - m_seenAt);
+    m_seenFrames = n; m_seenAt = now; m_seenTime = m_time; m_died = died;
+  }
+  if (m_time != m_movedTime) { m_movedTime = m_time; m_movedAt = now; }
+  const qint64 still = now - m_seenAt, went = m_time - m_seenTime;
+  // waiting for data: no picture, and the time stands still too, or no picture for longer (not in the last seconds: all is read)
+  const bool end = m_length > 0 && m_time > m_length - 3000;
+  const bool wait = m_url && m_state == 3 && !end && ((now - m_movedAt > 700 && (!video || still > 700)) || (video && still > 1500 && m_longest < 1000));
+  if (wait != m_stalled) { m_stalled = wait; emit stalledChanged(); }
+  if (m_state != 3 || n < 48) return;
+  if (!(died != m_died && still >= 1500 && went > 700) && !(still >= 8000 && went > 6000 && n > 200 && m_longest < 1000)) return;
+  m_seenAt = now; m_seenTime = m_time; m_died = died;
   emit pictureStopped();
 }
+
+void VlcPlayer::testFreeze(bool said) { m_testFrozen = true; if (said) g_decoderDied++; }
 
 void VlcPlayer::poll() {
   if (!m_mp) return;

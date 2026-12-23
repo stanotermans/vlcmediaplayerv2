@@ -41,6 +41,12 @@ private:
     m_src = WebRelay::self().source(m.captured(2).toLatin1());
     if (!m_src) return refuse(404);
     m_headOnly = m.captured(1) == "HEAD";
+    if (!m_src->text.isEmpty()) {
+      m_done = true;
+      m_s->write("HTTP/1.1 200 OK\r\nContent-Type: application/vnd.apple.mpegurl\r\nContent-Length: " + QByteArray::number(m_src->text.size()) + "\r\nConnection: close\r\n\r\n");
+      if (!m_headOnly) m_s->write(m_src->text);
+      m_s->disconnectFromHost(); return;
+    }
     if (const auto g = range.match(head); g.hasMatch()) { m_ranged = true; m_pos = g.captured(1).toLongLong(); if (!g.captured(2).isEmpty()) m_end = g.captured(2).toLongLong() + 1; }
     m_src->pos = m_pos;
     next();
@@ -99,7 +105,9 @@ private:
     const bool ok = m_ok && r->error() == QNetworkReply::NoError; m_ok = false;
     const int st = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     if (ok) return next();
-    if (st == 416 || ++m_fails > 5) {   // (past the end, or it does not come back)
+    // (refused, 403 or 410, is final: the address has expired, or yt-dlp is too old for the site. Playback asks a new one)
+    if (st == 416 || ++m_fails > (st == 403 || st == 410 ? 1 : 5)) {   // (past the end, or it does not come back)
+      if (st != 416) m_src->error = st >= 400 ? st : 1;
       if (!m_answered) return refuse(st >= 400 ? st : 502);
       m_done = true; m_s->disconnectFromHost(); return;
     }
@@ -143,6 +151,16 @@ QString WebRelay::add(const QString &url, const QVariantMap &headers, qint64 chu
   static const QList<QByteArray> own = { "range", "host", "accept-encoding", "connection", "content-length" };
   for (auto it = headers.begin(); it != headers.end(); ++it)
     if (!own.contains(it.key().toLatin1().toLower())) s->headers << qMakePair(it.key().toLatin1(), it.value().toString().toUtf8());
+  return give(s);
+}
+
+QString WebRelay::addList(const QByteArray &m3u8) {
+  if (m3u8.isEmpty() || !start()) return {};
+  auto s = std::make_shared<RelaySource>(); s->text = m3u8;
+  return give(s);
+}
+
+QString WebRelay::give(const std::shared_ptr<RelaySource> &s) {
   quint32 r[4]; QRandomGenerator::system()->fillRange(r);
   const QByteArray token = QByteArray(reinterpret_cast<const char *>(r), sizeof r).toHex();
   QMutexLocker g(&m_lock);
@@ -155,6 +173,12 @@ std::shared_ptr<RelaySource> WebRelay::source(const QByteArray &token) {
   QMutexLocker g(&m_lock);
   for (const auto &p : std::as_const(m_sources)) if (p.first == token) return p.second;
   return {};
+}
+
+int WebRelay::error(const QString &local) {
+  if (!m_port || !local.startsWith(QString("http://127.0.0.1:%1/").arg(m_port))) return 0;
+  const auto s = source(local.section('/', -1).toLatin1());
+  return s ? s->error.load() : 0;
 }
 
 double WebRelay::buffered(const QString &local) {

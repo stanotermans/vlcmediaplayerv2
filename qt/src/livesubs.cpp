@@ -41,7 +41,7 @@ const Model kModels[] = {
 };
 const Model *findModel(const QString &id) { for (const Model &m : kModels) if (id == QLatin1String(m.id)) return &m; return nullptr; }
 
-QString ffmpeg() {
+QString ffmpegPath() {
   if (qEnvironmentVariableIsSet("VLCR_FFMPEG")) return qEnvironmentVariable("VLCR_FFMPEG");
 #ifdef Q_OS_WIN
   const QString own = QCoreApplication::applicationDirPath() + "/ffmpeg.exe";
@@ -202,6 +202,7 @@ void LiveSubs::start(const QString &src, double from, const QString &model, cons
   m_thread = QThread::create([this, src, at, mp, lg, translate]() { worker(src, at, mp, lg, translate); });
   m_thread->start();
 }
+QString LiveSubs::ffmpeg() { return ffmpegPath(); }
 void LiveSubs::stop() {
   if (m_running && qEnvironmentVariableIsSet("VLCR_WHISPER_LOG")) qInfo().noquote() << "Vela Player: live subtitles: stop";
   m_stop = true;
@@ -255,10 +256,10 @@ void LiveSubs::worker(QString src, double from, QString modelPath, QString lang,
     if (proc.state() != QProcess::NotRunning) { proc.kill(); proc.waitForFinished(2000); }
     buf.clear(); bufStart = at; eof = false;
     m_runStart = at; m_doneUntil = at;
-    proc.start(ffmpeg(), { "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", QString::number(at, 'f', 3), "-i", src,
+    proc.start(ffmpegPath(), { "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", QString::number(at, 'f', 3), "-i", src,
                            "-vn", "-sn", "-dn", "-ac", "1", "-ar", QString::number(RATE), "-f", "s16le", "-" });
     if (!proc.waitForStarted(5000)) qWarning().noquote() << "Vela Player: live subtitles: FFmpeg did not start:" << proc.errorString();
-    else if (trace) qInfo().noquote() << "Vela Player: live subtitles: FFmpeg" << ffmpeg() << "from" << at << "s";
+    else if (trace) qInfo().noquote() << "Vela Player: live subtitles: FFmpeg" << ffmpegPath() << "from" << at << "s";
   };
   open(from);
   QByteArray pending;   // half a sample left over

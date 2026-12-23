@@ -906,5 +906,18 @@
   "Cannot write to %1": "Não é possível escrever em %1",
   "The download was damaged (checksum)": "A transferência estava danificada (soma de verificação)",
   "Speed (scroll to change, middle click for 1×)": "Velocidade (roda para mudar, clique do meio para 1×)",
-  "The picture had stopped. Vela now decodes this video on the processor.": "A imagem tinha parado. O Vela agora descodifica este vídeo no processador."
+  "The picture had stopped. Vela now decodes this video on the processor.": "A imagem tinha parado. O Vela agora descodifica este vídeo no processador.",
+  "Updating yt-dlp…": "A atualizar o yt-dlp…",
+  "%1 refuses to give this video now. Try again later, or choose a lower quality.": "%1 não disponibiliza este vídeo agora. Tente mais tarde ou escolha uma qualidade inferior.",
+  "original": "original",
+  "Updating… %1%": "A atualizar… %1%",
+  "Version %1, the newest": "Versão %1, a mais recente",
+  "The speech detector could not be loaded": "Não foi possível carregar o detetor de voz",
+  "The sound of this file can't be read": "Não é possível ler o som deste ficheiro",
+  "yt-dlp could not be saved": "Não foi possível guardar o yt-dlp",
+  "Getting the video…": "A obter o vídeo…",
+  "Downloading yt-dlp…": "A transferir o yt-dlp…",
+  "Updating…": "A atualizar…",
+  "Update now": "Atualizar agora",
+  "yt-dlp could not be downloaded: %1": "Não foi possível transferir o yt-dlp: %1"
 }

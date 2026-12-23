@@ -31,6 +31,7 @@ class VlcPlayer : public QObject {
   Q_PROPERTY(qint64 length READ length NOTIFY lengthChanged)
   Q_PROPERTY(bool playing READ playing NOTIFY stateChanged)
   Q_PROPERTY(bool loading READ loading NOTIFY stateChanged)         // opening or buffering (the spinner)
+  Q_PROPERTY(bool stalled READ stalled NOTIFY stalledChanged)       // #163: a stream that waits for data while it plays (the spinner too)
   Q_PROPERTY(bool active READ active NOTIFY stateChanged)           // something is open
   Q_PROPERTY(int volume READ volume WRITE setVolume NOTIFY volumeChanged)   // 0…200 (libVLC's volume, 100 = normal)
   Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY volumeChanged)
@@ -93,6 +94,8 @@ public:
   bool recording() const { return m_recording; }
   QString error() const { return m_error; }
   int framesShown() const { return m_frames.load(); }
+  bool stalled() const { return m_stalled; }
+  Q_INVOKABLE void testFreeze(bool said);   // (testing: as if the decoder had stopped, and whether it said so)
 
   // a file, or a URL (http…, dvd://…); startMs: where to begin
   Q_INVOKABLE void open(const QString &src, qint64 startMs = 0, const QStringList &options = {});   // options: ":soundfont=…"
@@ -155,6 +158,7 @@ signals:
   void ended();          // played to the end
   void failed();         // libVLC could not play it
   void pictureStopped(); // #171: the sound goes on, but no new picture came for some seconds
+  void stalledChanged();
   void versionChanged();
   void logChanged();
   void titleChanged();
@@ -224,7 +228,8 @@ private:
   // #171: a picture that stops while the sound goes on (checkPicture)
   void checkPicture();
   bool m_slave = false; qint64 m_stillT = -1, m_stillAt = 0; int m_stillFrames = 0;   // #163: libVLC's time that stands still (see poll)
-  int m_seenFrames = 0; qint64 m_seenAt = 0, m_seenTime = 0;
+  int m_seenFrames = 0, m_died = 0; qint64 m_seenAt = 0, m_seenTime = 0, m_countedAt = 0, m_longest = 0;
+  bool m_url = false, m_stalled = false, m_testFrozen = false; qint64 m_movedAt = 0, m_movedTime = -1;
   QSize m_videoSize, m_frameSize;
   QString m_version, m_error;
   std::atomic<int> m_frames{0};

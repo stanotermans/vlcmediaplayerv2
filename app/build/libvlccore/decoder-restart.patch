@@ -1,0 +1,47 @@
+Vela Player (#171): the picture stood still for good, while the sound went on, once the video decoder reported a critical
+error (the graphics card had no room for a picture for a moment). It is started again instead, a few times at most.
+
+--- a/src/input/decoder.c
++++ b/src/input/decoder.c
+@@ -118,6 +118,8 @@
+     bool paused;
+ 
+     bool error;
++    unsigned    i_restarts;     /* Vela Player (#171): how often it was started again, and when last */
++    vlc_tick_t  i_restart_date;
+ 
+     /* Waiting */
+     bool b_waiting;
+@@ -1349,6 +1351,23 @@
+             p_owner->pf_update_stat( p_owner, 1, 0 );
+             break;
+         case VLCDEC_ECRITICAL:
++            /* Vela Player (#171): a video decoder on the graphics card that had no room for a picture for a moment gave up
++             * for good: the picture stood still for the rest of the file. Now it is started again, at most 5 times in a
++             * row (a minute without trouble counts as well again). */
++            if( p_dec->fmt_in.i_cat == VIDEO_ES )
++            {
++                const vlc_tick_t now = mdate();
++                if( now - p_owner->i_restart_date > 60 * CLOCK_FREQ )
++                    p_owner->i_restarts = 0;
++                if( p_owner->i_restarts < 5 )
++                {
++                    p_owner->i_restarts++;
++                    p_owner->i_restart_date = now;
++                    msg_Warn( p_dec, "the video decoder gave up: started again (%u)", p_owner->i_restarts );
++                    RequestReload( p_dec );
++                    break;
++                }
++            }
+             p_owner->error = true;
+             break;
+         case VLCDEC_RELOAD:
+@@ -1699,6 +1718,8 @@
+     p_owner->b_has_data = false;
+ 
+     p_owner->error = false;
++    p_owner->i_restarts = 0;
++    p_owner->i_restart_date = 0;
+ 
+     p_owner->flushing = false;
+     p_owner->b_draining = false;

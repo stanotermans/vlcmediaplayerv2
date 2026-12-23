@@ -16,14 +16,14 @@ Column {
     SettingRow { label: "yt-dlp"
                  info: "Downloaded once from yt-dlp's own page on GitHub (about 18 MB) and checked, the first time a link to a video site plays, or here. It updates itself once a week, because sites change often."
       Row { spacing: 8
-        T { anchors.verticalCenter: parent.verticalCenter; px: 12; color: YtDlp.state && YtDlp.state !== "downloading" && YtDlp.state !== "updating" ? Theme.danger : Theme.muted
+        T { anchors.verticalCenter: parent.verticalCenter; px: 12; color: YtDlp.state && !YtDlp.busy ? Theme.danger : Theme.muted
             text: YtDlp.state === "downloading" ? qsTr("Downloading… %1%").arg(Math.round(YtDlp.progress * 100))
-                : YtDlp.state === "updating" ? qsTr("Updating…")
+                : YtDlp.state === "updating" ? (YtDlp.progress > 0 ? qsTr("Updating… %1%").arg(Math.round(YtDlp.progress * 100)) : qsTr("Updating…"))
                 : YtDlp.state ? YtDlp.state
-                : YtDlp.installed ? (YtDlp.version ? qsTr("Version %1").arg(YtDlp.version) : qsTr("Installed")) : qsTr("Not downloaded") }
-        Button { visible: !YtDlp.installed && YtDlp.state !== "downloading"; text: qsTr("Download"); kind: "ghost"; onClicked: YtDlp.install() }
-        Button { visible: YtDlp.installed && !YtDlp.state; text: qsTr("Update now"); kind: "ghost"; onClicked: YtDlp.update(true) }
-        Button { visible: YtDlp.installed && !YtDlp.state; text: qsTr("Remove"); kind: "ghost"; onClicked: YtDlp.remove() }
+                : YtDlp.installed ? (YtDlp.version ? (YtDlp.latest ? qsTr("Version %1, the newest") : qsTr("Version %1")).arg(YtDlp.version) : qsTr("Installed")) : qsTr("Not downloaded") }
+        Button { visible: !YtDlp.installed && !YtDlp.busy; text: qsTr("Download"); kind: "ghost"; onClicked: YtDlp.install() }
+        Button { visible: YtDlp.installed && !YtDlp.busy; text: qsTr("Update now"); kind: "ghost"; onClicked: YtDlp.update(true) }
+        Button { visible: YtDlp.installed && !YtDlp.busy; text: qsTr("Remove"); kind: "ghost"; onClicked: YtDlp.remove() }
       } }
     SettingRow { label: "Sign in with the cookies of"   // #173
                  info: "For videos that need you to be signed in: age-restricted videos on YouTube, and videos on Twitter/X or Facebook. yt-dlp uses the cookies of the browser you choose, where you are signed in to that site. It reads them on this computer; nothing is sent anywhere else. Firefox works best: on Windows, Chrome, Edge and Brave lock their cookies while they are open."

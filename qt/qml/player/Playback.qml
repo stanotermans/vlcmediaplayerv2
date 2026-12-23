@@ -59,7 +59,7 @@ QtObject {
     const resumeAt = mode === "always" ? saved : 0;
     resumeOffer = mode === "ask" ? saved : 0;
     fit = true;
-    webUrl = ""; ctl.en.softFor = "";
+    webUrl = ""; webSound = ""; webSounds = []; webTries = 0; webLang = ""; stopped = 0; ctl.en.softFor = "";
     player.keepSpu = dvdRe.test(i.src);              // a DVD's menus and subtitles stay libVLC's
     if (i.channel) { const w = Object.assign({}, ctl.en.webOpts); w[i.src] = i.opts || []; ctl.en.webOpts = w; }   // #165: the user agent and referrer its list gives
     if (webLink(i)) openWeb(i, resumeAt);   // #156: a page on a video site, through yt-dlp
@@ -84,6 +84,8 @@ QtObject {
     player.stop();
     if (!YtDlp.installed) return askYtDlp(() => { if (it && it.src === i.src) openWeb(i, at); });
     webWaiting = i.src; webAt = at;
+    // #163: an old yt-dlp first gets the newest (YouTube refuses what one of some months ago gives); without one it goes on as it is
+    if (webOld !== i.src && !YtDlp.latest && YtDlp.age() > 45) { webOld = i.src; osd(qsTr("Updating yt-dlp…")); return YtDlp.update(true); }
     osd(qsTr("Getting the video…"));
     YtDlp.resolve(i.src, ctl.en.streamQuality(i.src) || Number(Settings.values.maxQuality) || 0, Settings.values.ytCookies || "");   // (#167: the badge's choice first; #173: signed in)
   }
@@ -101,13 +103,19 @@ QtObject {
       if (!ok) return pb.osd(error);
       if (next) next();
     }
+    function onUpdateDone(ok, error) {   // (openWeb waits for it, or webAgain)
+      if (pb.webWaiting && pb.it && pb.it.src === pb.webWaiting && pb.webWaiting === pb.webOld) pb.openWeb(pb.it, pb.webAt);
+    }
     function onResolved(url, r) {
       if (url !== pb.webWaiting) return;
       pb.webWaiting = "";
       if (!pb.it || pb.it.src !== url) return;   // (something else was opened meanwhile)
       if (!r.ok) return pb.osd(qsTr("This link can't be played: %1").arg(r.error));
       const o = [];
-      if (r.audio) o.push(":input-slave=" + r.audio);
+      let sound = r.audio || "";
+      if (pb.webLang && (r.sounds || []).length) { const s = r.sounds.find(x => x.lang === pb.webLang); if (s && !s.current) { sound = YtDlp.address(s); r.sounds.forEach(x => x.current = x === s); } }   // (asked again: the language chosen)
+      pb.webSound = sound; pb.webSounds = r.sounds || [];
+      if (sound) o.push(":input-slave=" + sound);
       if (r.userAgent) o.push(":http-user-agent=" + r.userAgent);
       if (r.referrer) o.push(":http-referrer=" + r.referrer);
       if (r.title) o.push(":meta-title=" + r.title);
@@ -117,6 +125,29 @@ QtObject {
       pb.player.open(r.url, (r.live ? 0 : pb.webAt) * 1000, pb.ctl.en.options(url));
       YtDlp.update(false);   // (once a week: sites change, an old yt-dlp stops working)
     }
+  }
+  // #163: the site stopped giving the stream (its address expired, or it refused it): a new address, from where it was. With
+  // a yt-dlp that is not the newest: updated first. Twice a video; after that it says so
+  property int webTries: 0
+  property string webOld: ""              // the link yt-dlp was updated for (once)
+  function webAgain(code) {
+    if (!it || webWaiting) return;
+    player.note("the stream was refused (" + code + "): asked again");
+    if (++webTries > 2) { webUrl = ""; player.pause(); return osd(qsTr("%1 refuses to give this video now. Try again later, or choose a lower quality.").arg(String(it.src).replace(/^https?:\/\/(www\.)?/, "").split("/")[0])); }
+    const at = curTime();
+    if (webTries === 1 && !YtDlp.latest && webOld !== it.src) { webOld = it.src; webWaiting = it.src; webAt = at; player.stop(); osd(qsTr("Updating yt-dlp…")); return YtDlp.update(true); }
+    openWeb(it, at);
+  }
+  // #163: a video dubbed in more languages: [{ lang, original, current, … }], and the sound that plays
+  property var webSounds: []
+  property string webSound: ""
+  property string webLang: ""
+  function pickSound(k) {
+    const s = webSounds[k]; if (!s || s.current || !it) return;
+    const from = webSound; webSound = YtDlp.address(s); webLang = s.lang;
+    webSounds = webSounds.map((x, i) => Object.assign({}, x, { current: i === k }));
+    const w = Object.assign({}, ctl.en.webOpts); w[it.src] = (w[it.src] || []).map(o => o === ":input-slave=" + from ? ":input-slave=" + webSound : o); ctl.en.webOpts = w;
+    player.reopen(ctl.en.options(it.src));
   }
   // #114: the waveform of the song that plays (not for streams; its length may arrive a little later)
   readonly property string waveWant: it && it.type === "audio" && !it.remote && Settings.values.waveform !== false && curDur() > 0 ? it.src : ""
@@ -225,15 +256,18 @@ QtObject {
   // #163: how far a stream has come in (0…1, 0: not known), for the lighter part of the timeline
   property real buffered: 0
   property Timer bufferT: Timer { interval: 500; repeat: true; triggeredOnStart: true; running: pb.webUrl !== "" && !!pb.it && pb.it.remote
-                                  onTriggered: pb.buffered = YtDlp.buffered(pb.webUrl); onRunningChanged: if (!running) pb.buffered = 0 }
+                                  onTriggered: { pb.buffered = YtDlp.buffered(pb.webUrl); const e = YtDlp.streamError(pb.webUrl) || (pb.webSound ? YtDlp.streamError(pb.webSound) : 0); if (e) pb.webAgain(e); } onRunningChanged: if (!running) pb.buffered = 0 }
+  property int stopped: 0                 // how often this file's picture stopped (#171)
   property string webUrl: ""              // the address of the stream yt-dlp gave for what plays
   property Connections events: Connections {
     target: pb.player
     // #171: the graphics card's decoder stopped (the sound goes on, the picture stands still): on from here on the processor
-    function onPictureStopped() {
+    function onPictureStopped() {   // #171: opened again where it was; the second time decoded on the processor; then left alone
       const i = pb.it, en = pb.ctl.en;
-      if (!i || i.remote || i.type !== "video" || !en.hwOn(i.src) || Settings.values.audioOnly) return;
-      pb.player.note("no new picture for 5 s while the sound goes on: opened again with decoding on the processor");
+      if (!i || i.channel || (i.remote && !pb.webUrl) || i.type === "audio" || Settings.values.audioOnly || ++pb.stopped > 2) return;
+      if (pb.stopped === 2 && !en.hwOn(i.src)) return;
+      pb.player.note("no new picture while the sound goes on: opened again" + (pb.stopped === 2 ? " with decoding on the processor" : ""));
+      if (pb.stopped === 1) return pb.player.reopen(en.options(i.src));
       pb.ctl.sb.softPicture();
       pb.osd(qsTr("The picture had stopped. Vela now decodes this video on the processor."));
     }

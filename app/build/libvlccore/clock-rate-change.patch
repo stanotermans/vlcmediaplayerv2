@@ -1,0 +1,31 @@
+Vela Player (#168): a gap in the sound at each change of the playback speed. The clock counted the new speed from the
+moment the newest data was read, while the sound output already had up to a second more: what followed was dated too early
+(the output flushed its buffer) or too late (it played silence). Counted from when that data plays, it follows on.
+
+--- a/src/input/clock.c
++++ b/src/input/clock.c
+@@ -315,7 +315,8 @@
+     /* It does not take the decoder latency into account but it is not really
+      * the goal of the clock here */
+     const vlc_tick_t i_system_expected = ClockStreamToSystem( cl, i_ck_stream + AvgGet( &cl->drift ) );
+-    const vlc_tick_t i_late = ( i_ck_system - cl->i_pts_delay ) - i_system_expected;
++    /* Vela Player (#168): played slower, the timestamps are that much later too (see input_clock_ConvertTS): not late */
++    const vlc_tick_t i_late = ( i_ck_system - cl->i_pts_delay - __MAX( ClockGetTsOffset( cl ), 0 ) ) - i_system_expected;
+     *pb_late = i_late > 0;
+     if( i_late > 0 )
+     {
+@@ -352,7 +353,13 @@
+     {
+         /* Move the reference point (as if we were playing at the new rate
+          * from the start */
+-        cl->ref.i_system = cl->last.i_system - (cl->last.i_system - cl->ref.i_system) * i_rate / cl->i_rate;
++        /* Vela Player (#168): anchored on when the newest data plays (its timestamp at the old rate), not on when it was
++         * read. The sound is decoded as soon as it is read, up to i_pts_delay ahead: with the moment of reading as the
++         * anchor, what came next was dated up to half a second before (or after) the end of what the audio output already
++         * had. It flushed its buffer, or played silence: a gap in the sound at each change of the speed. */
++        const vlc_tick_t i_anchor = ClockStreamToSystem( cl, cl->last.i_stream + AvgGet( &cl->drift ) ) +
++                                    cl->i_pts_delay + ClockGetTsOffset( cl );
++        cl->ref.i_system = i_anchor - (i_anchor - cl->ref.i_system) * i_rate / cl->i_rate;
+     }
+     cl->i_rate = i_rate;
+ 

@@ -1236,6 +1236,7 @@ C.ApplicationWindow {
           { label: qsTr("Video filters…"), icon: "settings", action: () => quick.toggle("video") }]) },
       { label: qsTr("Audio"), icon: "audio", sub: () => [{ header: qsTr("Audio track") }].concat(
           // (#146: the language first, from FFmpeg's look at the file when there is one, else libVLC's name)
+          pb.webSounds.length > 1 ? pb.webSounds.map((s, k) => ({ label: System.trackLabel("", s.lang) + (s.original ? " (" + qsTr("original") + ")" : ""), checked: !!s.current, action: () => pb.pickSound(k) })) :   // (#163: YouTube's dubs)
           player.audioTracks().filter(t => t.id >= 0).map((t, i, all) => { const a = (pb.info || {}).audio || [];
             return { label: a.length === all.length && a[i] ? System.trackLabel(a[i].label, a[i].lang) : System.vlcTrackLabel(t.name), checked: player.audioTrack() === t.id, action: () => player.setAudioTrack(t.id) }; }), [
           { sep: true },

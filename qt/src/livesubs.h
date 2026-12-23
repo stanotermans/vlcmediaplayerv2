@@ -36,6 +36,7 @@ class LiveSubs : public QObject {
 public:
   explicit LiveSubs(QObject *parent = nullptr);
   ~LiveSubs() override;
+  static QString ffmpeg();                               // (SubSync too)
   bool available() const;
   QString unavailableReason() const;
   QString downloading() const { return m_downloading; }
