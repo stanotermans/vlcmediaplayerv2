@@ -340,17 +340,20 @@ C.ApplicationWindow {
     win.maximized ? win.normalWin() : win.maximizeWin();
   }
   // macOS moves a window in and out of full screen with an animation, and does nothing with what is asked meanwhile: the
-  // window could stay full screen. So it is asked again until the window is what it should be, or something else is wanted
+  // window could stay full screen. So it is asked again until the window is what it should be, or something else is wanted.
+  // Once right is not enough: Qt reports what was asked at once, and macOS can report full screen again after its
+  // animation. So it has to be right five times in a row
   property int settling: 0
-  function settle(max, n) {
+  function settle(max, n, good) {
     if (!mac) return;
     const id = n ? settling : ++settling;
     timerAt(700, () => {
-      if (id !== settling || fsWanted || (n || 0) > 8) return;
+      if (id !== settling || fsWanted || (n || 0) > 20) return;
+      let ok = 0;
       if (visibility === Window.FullScreen) showNormal();
       else if (max && visibility === Window.Windowed) maximizeWin();
-      else return;
-      settle(max, (n || 0) + 1);
+      else ok = (good || 0) + 1;
+      if (ok < 5) settle(max, (n || 0) + 1, ok);
     });
   }
   function normalWin() { settling++; if (Qt.platform.os === "windows") System.restoreNormal(win); else win.showNormal(); }   // #134

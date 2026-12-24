@@ -675,13 +675,14 @@ def track_names(c):   # #146: track names lead with their language, also when th
 
 @test
 def fs_max_restore(c):   # #148: full screen → maximise (title bar) → restore gives the normal window, not full screen again
-    c.vals, _ = run(c.name, ['wait:1800', 'log:"w0=" + win.width', 'log:"sw=" + win.screen.width', 'log:(win.toggleFs(), "fs")', 'wait:1200', 'log:"a=" + win.fullscreen',
-                             'log:(win.toggleMax(), "max")', 'wait:1500', 'until:20000:!win.fullscreen && win.maximized && System.testZoomed(win)', 'log:"b=" + win.fullscreen + " " + win.maximized + " " + System.testZoomed(win)',
-                             'wait:600', 'log:(win.toggleMax(), "restore")', 'wait:1500', 'until:20000:!win.fullscreen && !win.maximized && !System.testZoomed(win)', 'log:"c=" + win.fullscreen + " " + win.maximized + " " + System.testZoomed(win) + " " + win.width'])
-    c.eq('a', 'true'); c.eq('b', 'false true true')
-    cc = (c.get('c') or '').split(); w0 = int(c.get('w0') or 0); sw = int(c.get('sw') or 0)
-    c.ok(cc[:3] == ['false', 'false', 'false'], f'back to the normal window: {c.get("c")}')
-    if w0 < sw * 0.85: c.ok(abs(int(cc[3]) - w0) < 40, f'with its own width ({w0}): {c.get("c")}')   # (a window nearly as wide as a small screen can come back a little narrower)
+    for k in range(4 if sys.platform == 'darwin' else 1):   # (macOS: it went wrong now and then)
+        c.vals, _ = run(f'{c.name}{k}', ['wait:1800', 'log:"w0=" + win.width', 'log:"sw=" + win.screen.width', 'log:(win.toggleFs(), "fs")', 'wait:1200', 'log:"a=" + win.fullscreen',
+                                 'log:(win.toggleMax(), "max")', 'wait:1500', 'until:20000:!win.fullscreen && win.maximized && System.testZoomed(win)', 'log:"b=" + win.fullscreen + " " + win.maximized + " " + System.testZoomed(win)',
+                                 'wait:600', 'log:(win.toggleMax(), "restore")', 'wait:1500', 'until:20000:!win.fullscreen && !win.maximized && !System.testZoomed(win)', 'log:"c=" + win.fullscreen + " " + win.maximized + " " + System.testZoomed(win) + " " + win.width', 'log:"trail=" + win.visTrail'])
+        c.eq('a', 'true'); c.ok(c.get('b') == 'false true true', f'maximised from full screen (run {k + 1}): {c.get("b")}, window states {c.get("trail")}')
+        cc = (c.get('c') or '').split(); w0 = int(c.get('w0') or 0); sw = int(c.get('sw') or 0)
+        c.ok(cc[:3] == ['false', 'false', 'false'], f'back to the normal window: {c.get("c")}')
+        if w0 < sw * 0.85: c.ok(abs(int(cc[3]) - w0) < 40, f'with its own width ({w0}): {c.get("c")}')   # (a window nearly as wide as a small screen can come back a little narrower)
 
 @test
 def hide_ui_shape(c):   # #149: hiding the interface in a window leaves no black bars: the window takes the video's shape
