@@ -539,7 +539,6 @@
   "Online subtitles (OpenSubtitles)": "Sous-titres en ligne (OpenSubtitles)",
   "Search online": "Rechercher en ligne",
   "Search online…": "Rechercher en ligne…",
-  "Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one. Your password is not stored.": "Télécharger des sous-titres nécessite un compte OpenSubtitles.com gratuit (20 téléchargements par jour). La recherche fonctionne sans. Votre mot de passe n’est pas enregistré.",
   "Log in with a free OpenSubtitles.com account to download subtitles.": "Connectez-vous avec un compte OpenSubtitles.com gratuit pour télécharger des sous-titres.",
   "Download limit reached for today. It resets at midnight (UTC).": "Limite de téléchargements atteinte pour aujourd’hui. Elle se réinitialise à minuit (UTC).",
   "Unknown language. Use two-letter codes like en or nl.": "Langue inconnue. Utilisez des codes à deux lettres comme en ou fr.",
@@ -919,5 +918,12 @@
   "Downloading yt-dlp…": "Téléchargement de yt-dlp…",
   "Updating…": "Mise à jour…",
   "Update now": "Mettre à jour",
-  "yt-dlp could not be downloaded: %1": "yt-dlp n'a pas pu être téléchargé : %1"
+  "yt-dlp could not be downloaded: %1": "yt-dlp n'a pas pu être téléchargé : %1",
+  "Keep me logged in": "Rester connecté",
+  "Stores your password on this computer, encrypted by Windows": "Enregistre votre mot de passe sur cet ordinateur, chiffré par Windows",
+  "Your password is only stored if you turn on Keep me logged in.": "Votre mot de passe n’est enregistré que si vous activez « Rester connecté ».",
+  "The connection was broken off each time. Try again in a moment.": "La connexion a été interrompue à chaque fois. Réessayez dans un instant.",
+  "These subtitles don't seem to belong to this version of the video": "Ces sous-titres ne semblent pas correspondre à cette version de la vidéo",
+  "Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one.": "Télécharger des sous-titres nécessite un compte OpenSubtitles.com gratuit (20 téléchargements par jour). La recherche fonctionne sans.",
+  "Your password is not stored.": "Votre mot de passe n’est pas enregistré."
 }

@@ -193,13 +193,16 @@ QtObject {
     }
   }
 
-  // ---------- #163, #174: subtitles in sync with one click: a speech detector goes through ten minutes of the sound around
-  // here (on this computer, no Whisper model needed), and the subtitle file is moved to where speech is. Only when there
+  // ---------- #163, #174: subtitles in sync with one click: a speech detector goes through the sound of the whole file (of a
+  // stream: ten minutes around here), on this computer, no Whisper model needed, and the subtitle file is moved to where speech is. Only when there
   // is speech, not what is said, is compared, so subtitles in another language than the film's work too (subsync.cpp) ----------
   property SubSync syncer: SubSync {
-    onDone: d => {
+    onDone: (d, rate, talk) => {
       if (sb.activeKey !== sb.syncFor) return;
-      if (d === null || d === undefined || !sb.canSync) return sb.osd(qsTr("Couldn't find where the subtitles belong: too little speech here"));
+      if (d === null || d === undefined || !sb.canSync) return sb.osd(talk ? qsTr("These subtitles don't seem to belong to this version of the video") : qsTr("Couldn't find where the subtitles belong: too little speech here"));
+      if (rate !== 1) {   // made for another frame rate: they ran away from the sound little by little
+        const t = sb.tracks.slice(); t[sb.active] = Object.assign({}, t[sb.active], { cues: t[sb.active].cues.map(c => Object.assign({}, c, { s: c.s * rate, e: c.e * rate })) }); sb.tracks = t;
+      }
       sb.delay = d;
       sb.osd(qsTr("Subtitles synced: %1 s").arg((d > 0 ? "+" : "") + d.toFixed(2)));
     }

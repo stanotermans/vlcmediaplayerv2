@@ -539,7 +539,6 @@
   "Online subtitles (OpenSubtitles)": "Napisy online (OpenSubtitles)",
   "Search online": "Szukaj online",
   "Search online…": "Szukaj online…",
-  "Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one. Your password is not stored.": "Pobieranie napisów wymaga darmowego konta OpenSubtitles.com (20 pobrań dziennie). Wyszukiwanie działa bez konta. Twoje hasło nie jest zapisywane.",
   "Log in with a free OpenSubtitles.com account to download subtitles.": "Zaloguj się darmowym kontem OpenSubtitles.com, aby pobierać napisy.",
   "Download limit reached for today. It resets at midnight (UTC).": "Osiągnięto dzisiejszy limit pobrań. Resetuje się o północy (UTC).",
   "Unknown language. Use two-letter codes like en or nl.": "Nieznany język. Użyj dwuliterowych kodów, np. en lub pl.",
@@ -920,5 +919,12 @@
   "Downloading yt-dlp…": "Pobieranie yt-dlp…",
   "Updating…": "Aktualizowanie…",
   "Update now": "Aktualizuj teraz",
-  "yt-dlp could not be downloaded: %1": "Nie udało się pobrać yt-dlp: %1"
+  "yt-dlp could not be downloaded: %1": "Nie udało się pobrać yt-dlp: %1",
+  "Keep me logged in": "Nie wylogowuj mnie",
+  "Stores your password on this computer, encrypted by Windows": "Zapisuje hasło na tym komputerze, zaszyfrowane przez Windows",
+  "Your password is only stored if you turn on Keep me logged in.": "Hasło jest zapisywane tylko po włączeniu opcji „Nie wylogowuj mnie”.",
+  "The connection was broken off each time. Try again in a moment.": "Połączenie było za każdym razem przerywane. Spróbuj ponownie za chwilę.",
+  "These subtitles don't seem to belong to this version of the video": "Te napisy chyba nie pasują do tej wersji filmu",
+  "Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one.": "Pobieranie napisów wymaga darmowego konta OpenSubtitles.com (20 pobrań dziennie). Wyszukiwanie działa bez konta.",
+  "Your password is not stored.": "Twoje hasło nie jest zapisywane."
 }

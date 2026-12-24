@@ -456,6 +456,17 @@ def sub_sync(c):   # #163, #174: a subtitle file is synced by one click, with th
     c.ok(abs(ds[0] + 7.4) <= 0.3 and abs(ds[1] - 12.6) <= 0.3, f'the delays found: {ds[:2]} (want -7.4 and 12.6): {c.vals.get("said")}')
     c.ok(c.get('again') == 'true true false', f'stopping is at once: {c.get("again")}')
     c.ok("Couldn't find" in (c.get('none') or ''), f'without speech it says so: {c.get("none")!r}')
+    # half an hour, with subtitles made for another frame rate (they run away from the sound: 1.3 s at the start, 78 s at the end)
+    film = os.path.join(d, 'film.wav'); part = wave.open(talk).readframes(10 ** 9); long, n = [], len(part) / width / ch / rate; k = 0; at = 0.0
+    with wave.open(film, 'wb') as o:
+        o.setnchannels(ch); o.setsampwidth(width); o.setframerate(rate)
+        while at < 1830:
+            gap = 2 + k * 1.7; o.writeframes(b'\0' * (int(gap * rate) * width * ch)); at += int(gap * rate) / rate
+            o.writeframes(part); long += [(at + a, at + b) for a, b in lines]; at += n; k += 1
+    q = 25 / 23.976; p = os.path.join(d, 'pal.srt'); open(p, 'w', encoding='utf-8').write(''.join(f'{i + 1}\n{ts((a - 1.3) / q)} --> {ts((b - 1.3) / q)}\nline {i + 1}\n\n' for i, (a, b) in enumerate(long)))
+    v, _ = run(c.name + '_film', [f'playfile:{film}', 'wait:1500', 'pause'] + go(p) + ['log:"last=" + sb.cues[sb.cues.length - 1].s.toFixed(2)'], extra_env={'VLCR_WHISPER_LOG': '1'})
+    got = float((v.get('delay') or ['0'])[-1]); end = float((v.get('last') or ['0'])[-1]) + got
+    c.ok(abs(got - 1.3) <= 0.4 and abs(end - long[-1][0]) <= 0.5, f'another frame rate: delay {got} (want 1.3), the last line at {end:.2f} (want {long[-1][0]:.2f}): {v.get("said")}')
 
 @test
 def picture_stops(c):   # #171: a decoder that gives no more pictures while the sound goes on (libVLC shows the last one again and again): opened again there, the second time on the processor
@@ -1719,6 +1730,83 @@ def model_download(c):   # #174: a Whisper model: bytes and speed while it loads
     srv.shutdown()
     c.eq('state', 'connect'); c.eq('load', f'load true {size}'); c.eq('drop', 'retry'); c.ok(len(seen) >= 2 and seen[1] > 1000000, f'went on where it was: {seen}')
     c.has('err', 'checksum'); c.eq('left', 'false'); c.eq('cancelled', '|')
+
+@test
+def sub_sync_film(c):   # #174: a whole film, of which the detector misses much and hears music as speech: found, also minutes away or made for another frame rate; another film's subtitles are refused
+    from urllib.parse import quote
+    js_ = """((seed) => { const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, X = m => -m * Math.log(1 - R());
+      const film = () => { const o = []; let t = 5 + 50 * R(); while (t < 6000) { const end = Math.min(6000, t + X(90) + 10); while (t < end) { const l = 0.4 + X(1) + X(1); o.push([t, t + l]); t += l + X(1.2) + 0.15; } t += X(60); } return o; };
+      const subs = f => f.filter(() => R() > 0.12).map(p => ({ s: p[0] + 0.3 * (R() - 0.5), e: p[1] + 0.1 + R() }));
+      const a = film(), b = film(), heard = a.filter(() => R() > 0.5).map(p => ({ s: p[0], e: p[1] })); for (let t = X(20); t < 6000; t += X(20)) heard.push({ s: t, e: t + X(1.5) + X(1.5) });
+      heard.sort((x, y) => x.s - y.s); const mv = (l, d, q) => l.map(p => ({ s: (p.s + d) / q, e: (p.e + d) / q })), S = subs(a);
+      const go = l => { const r = sb.syncer.fit(l, heard, 0, 6000); return r.rate ? r.delay.toFixed(1) + " " + r.rate.toFixed(3) : "none"; };
+      return [go(mv(S, -31, 1)), go(mv(S, 240, 1)), go(mv(S, 0, 25 / 23.976)), go(subs(b))].join(" | "); })"""
+    c.vals, _ = run(c.name, ['wait:500'] + [f'log:"r=" + eval(decodeURIComponent({js(quote(js_, safe=""))}))({s})' for s in (11, 77)])   # (encoded: a step can't hold a semicolon)
+    for r in c.vals.get('r', []) + [''] * (2 - len(c.vals.get('r', []))):
+        p = [x.split() for x in r.split(' | ')]
+        c.ok(len(p) == 4 and all(len(x) == 2 and abs(float(x[0]) - d) <= 0.5 and x[1] == q for x, d, q in zip(p, (31, -240, 0), ('1.000', '1.000', '1.043'))) and p[3] == ['none'], f'late, early, another rate, another film: {r}')
+
+def os_server(answer):   # OpenSubtitles as far as the app asks it; answer(self, method, path, body) → (status, json), bytes, or None: the connection is broken off
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def go(self):
+            n = int(self.headers.get('Content-Length') or 0); body = json.loads(self.rfile.read(n) or b'{}') if n else {}
+            r = answer(self, self.command, self.path.split('?')[0], body); self.close_connection = True
+            if r is None: return
+            st, data = (200, r) if isinstance(r, bytes) else (r[0], json.dumps(r[1]).encode())
+            self.send_response(st); self.send_header('Content-Length', str(len(data))); self.end_headers(); self.wfile.write(data)
+        do_GET = do_POST = do_DELETE = go
+    srv = Server(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, 'http://127.0.0.1:%d' % srv.server_address[1]
+OS_FOUND = {'data': [{'attributes': {'release': 'Film', 'language': 'en', 'files': [{'file_id': 7, 'file_name': 'Film.srt'}]}}]}
+OS_SRT = b'1\n00:00:01,000 --> 00:00:03,000\nhello\n'
+
+@test
+def os_retry(c):   # #174: a connection to OpenSubtitles that is broken off now and then is tried again, for searching, downloading and the file itself; it gives up after four
+    seen = []
+    def answer(h, m, p, body):
+        seen.append(p); k = seen.count(p)
+        if p.endswith('/subtitles'): return None if k <= 2 else (503, {}) if k == 3 else (200, OS_FOUND)
+        if p.endswith('/download'): return None if k == 1 else (200, {'link': url + '/f.srt', 'file_name': 'f.srt', 'remaining': 9})
+        if p == '/f.srt': return None if k == 1 else OS_SRT
+    srv, url = os_server(answer)
+    prof = os.path.join(OUT, c.name, 'profile'); shutil.rmtree(prof, ignore_errors=True); os.makedirs(prof)
+    with open(os.path.join(prof, 'opensubtitles.json'), 'w') as f: json.dump({'base': url, 'token': 'abc', 'user': {'name': 'someone'}}, f)
+    hook = 'log:(subs.searched.connect(r => player.log("s=" + (r.error || r.results.length))), subs.downloaded.connect(r => player.log("d=" + (r.error || r.remaining))), "hook")'
+    c.vals, _ = run(c.name, ['wait:500', hook, 'log:(subs.search("film", "en", ""), "go")', 'wait:6500', 'log:(subs.download(7, "", "en"), "go")', 'wait:2500'], profile=prof, extra_env={'OPENSUBTITLES_API_KEY': 'test'})
+    n = {p: seen.count(p) for p in set(seen)}; srv.shutdown()
+    c.eq('s', 1); c.eq('d', 9); c.ok(n == {'/subtitles': 4, '/download': 2, '/f.srt': 2}, f'asked: {n}')
+
+@test
+def os_keep(c):   # #174: "Keep me logged in": a login that has run out is renewed by itself; the password is never on the disk as it is, and forgotten when it is refused
+    import base64
+    b = lambda o: base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip('=')
+    logins, good, PW = [], ['s3cret-Pass'], 's3cret-Pass'
+    def answer(h, m, p, body):
+        if p.endswith('/login'):
+            logins.append(body.get('password'))
+            if body.get('password') not in good: return 401, {'message': 'Error, invalid username/password'}
+            return 200, {'token': b({'alg': 'x'}) + '.' + b({'exp': 1700000000 if len(logins) == 1 else 4000000000, 'n': len(logins)}) + '.sig', 'user': {'username': 'someone'}}
+        if p.endswith('/download'):
+            tok = (h.headers.get('Authorization') or '')
+            return (200, {'link': url + '/f.srt', 'file_name': 'f.srt', 'remaining': 9}) if good and tok.count('.') == 2 else (401, {'message': 'invalid token'})
+        return OS_SRT
+    srv, url = os_server(answer)
+    prof = os.path.join(OUT, c.name, 'profile'); shutil.rmtree(prof, ignore_errors=True); os.makedirs(prof); store = os.path.join(prof, 'opensubtitles.json')
+    with open(store, 'w') as f: json.dump({'base': url}, f)
+    env = {'OPENSUBTITLES_API_KEY': 'test'}; hook = 'log:(subs.downloaded.connect(r => player.log("d=" + (r.error || r.remaining))), "hook")'; get = ['log:(subs.download(7, "", "en"), "go")', 'wait:2000']
+    end = ['log:"u=" + subs.user + " " + subs.expired']
+    v1, _ = run(c.name, ['wait:500', f'log:(subs.login("someone", {js(PW)}, true), "can=" + subs.canKeep)', 'wait:1200'] + end, profile=prof, extra_env=env)
+    raw = open(store).read(); can = v1.get('can') == ['true']
+    c.ok(can == (sys.platform == 'win32'), f'only where it can be encrypted: {v1.get("can")}'); c.ok(v1.get('u') == ['someone false'], f'logged in: {v1.get("u")}')
+    c.ok(PW not in raw and base64.b64encode(PW.encode()).decode() not in raw and ('"pw"' in raw) == can, 'the password is not readable in the file')
+    for x in '23': os.makedirs(os.path.join(OUT, c.name + x), exist_ok=True)
+    v2, _ = run(c.name + '2', ['wait:500', hook] + end + get + end, profile=prof, extra_env=env)   # (the first token has run out by now)
+    if can: c.ok(v2.get('u') == ['someone false'] * 2 and v2.get('d') == ['9'] and len(logins) == 2, f'logged in again by itself: {v2} {len(logins)}')
+    else: c.ok(v2.get('u', [''])[0] == ' true' and v2.get('d') == ['login'], f'asked to log in again: {v2}')
+    good.clear()                                                         # (the password was changed)
+    v3, _ = run(c.name + '3', ['wait:500', hook] + get + end, profile=prof, extra_env=env); srv.shutdown()
+    if can: c.ok(v3.get('d') == ['expired'] and v3.get('u') == [' true'] and '"pw"' not in open(store).read() and len(logins) == 3, f'refused: forgotten, and asked: {v3} {len(logins)}')
 
 # ---------- run ----------
 # a first start: libVLC makes its plugin cache, Windows and macOS look at the new program; later starts are quicker

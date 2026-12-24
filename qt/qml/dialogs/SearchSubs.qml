@@ -1,6 +1,6 @@
 // "Search subtitles online" (panels.js searchSubtitles): OpenSubtitles.com by title and languages, plus the file's
 // hash (results that fit this exact file are marked). Downloading needs a free account: without one the login form
-// is right in this dialog (only the session token is kept, never the password).
+// is right in this dialog (the session token is kept; the password only with "Keep me logged in").
 import QtQuick
 import QtQuick.Controls.Basic as C
 import VLCR
@@ -101,14 +101,15 @@ DialogBox {
       visible: dlg.subs.online
       T { width: parent.width; px: 12; color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone
           text: dlg.subs.user ? qsTr("Logged in to OpenSubtitles as %1.").arg(dlg.subs.user)
-                              : qsTr("Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one. Your password is not stored.") }
+                              : qsTr("Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one.") + " " + (dlg.subs.canKeep ? qsTr("Your password is only stored if you turn on Keep me logged in.") : qsTr("Your password is not stored.")) }
       Row {
         visible: !dlg.subs.user; spacing: 8
         TextField { id: user; width: 200; placeholder: "Username" }
         TextField { id: pass; width: 200; placeholder: "Password"; input.echoMode: TextInput.Password
-                    onAccepted: { dlg.loginMsg = qsTr("Logging in…"); dlg.subs.login(user.text.trim(), pass.text); } }
-        Button { text: qsTr("Log in"); kind: "primary"; onClicked: { dlg.loginMsg = qsTr("Logging in…"); dlg.subs.login(user.text.trim(), pass.text); } }
+                    onAccepted: { dlg.loginMsg = qsTr("Logging in…"); dlg.subs.login(user.text.trim(), pass.text, keep.on); } }
+        Button { text: qsTr("Log in"); kind: "primary"; onClicked: { dlg.loginMsg = qsTr("Logging in…"); dlg.subs.login(user.text.trim(), pass.text, keep.on); } }
       }
+      OsKeep { id: keep; subs: dlg.subs }
       Button { visible: !!dlg.subs.user; text: qsTr("Log out"); kind: "ghost"; onClicked: dlg.subs.logout() }
       T { visible: dlg.loginMsg !== ""; px: 12; color: Theme.muted; text: dlg.loginMsg }
     }

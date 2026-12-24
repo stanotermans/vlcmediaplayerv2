@@ -539,7 +539,6 @@
   "Online subtitles (OpenSubtitles)": "Online ondertitels (OpenSubtitles)",
   "Search online": "Online zoeken",
   "Search online…": "Online zoeken…",
-  "Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one. Your password is not stored.": "Ondertitels downloaden kan met een gratis OpenSubtitles.com-account (20 downloads per dag). Zoeken lukt ook zonder. Je wachtwoord wordt niet bewaard.",
   "Log in with a free OpenSubtitles.com account to download subtitles.": "Log in met een gratis OpenSubtitles.com-account om ondertitels te downloaden.",
   "Download limit reached for today. It resets at midnight (UTC).": "Downloadlimiet voor vandaag bereikt. Die wordt om middernacht (UTC) gereset.",
   "Unknown language. Use two-letter codes like en or nl.": "Onbekende taal. Gebruik tweeletterige codes zoals en of nl.",
@@ -919,5 +918,12 @@
   "Downloading yt-dlp…": "yt-dlp downloaden…",
   "Updating…": "Bijwerken…",
   "Update now": "Nu bijwerken",
-  "yt-dlp could not be downloaded: %1": "yt-dlp kon niet worden gedownload: %1"
+  "yt-dlp could not be downloaded: %1": "yt-dlp kon niet worden gedownload: %1",
+  "Keep me logged in": "Ingelogd blijven",
+  "Stores your password on this computer, encrypted by Windows": "Bewaart je wachtwoord op deze computer, versleuteld door Windows",
+  "Your password is only stored if you turn on Keep me logged in.": "Je wachtwoord wordt alleen bewaard als je Ingelogd blijven aanzet.",
+  "The connection was broken off each time. Try again in a moment.": "De verbinding werd steeds verbroken. Probeer het zo nog eens.",
+  "These subtitles don't seem to belong to this version of the video": "Deze ondertitels lijken niet bij deze versie van de video te horen",
+  "Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one.": "Ondertitels downloaden kan met een gratis OpenSubtitles.com-account (20 downloads per dag). Zoeken lukt ook zonder.",
+  "Your password is not stored.": "Je wachtwoord wordt niet bewaard."
 }

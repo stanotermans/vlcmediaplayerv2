@@ -10,6 +10,8 @@
 #include <QLocale>
 #include <QNetworkReply>
 #include <QProcess>
+#include <QSaveFile>
+#include <QTimer>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QStringDecoder>
@@ -37,7 +39,8 @@ static QString dataDir() {
   QDir().mkpath(d); return d;
 }
 
-// The session token is kept (never the password), encrypted for this Windows user with DPAPI when possible
+// The session token is kept, encrypted for this Windows user with DPAPI when possible. The password only when you ask for it
+// ("Keep me logged in", #174), and only encrypted: so only on Windows
 static QByteArray protect(const QByteArray &b, bool encrypt) {
 #ifdef Q_OS_WIN
   DATA_BLOB in{ DWORD(b.size()), (BYTE *)b.data() }, out{};
@@ -63,7 +66,8 @@ Subs::Subs(QObject *parent) : QObject(parent) {
   if (f.open(QIODevice::ReadOnly)) {
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
     m_token = o.contains("enc") ? QString::fromUtf8(protect(QByteArray::fromBase64(o["enc"].toString().toLatin1()), false)) : o["token"].toString();
-    m_user = m_token.isEmpty() ? QString() : o["user"].toObject()["name"].toString();
+    if (canKeep() && o.contains("pw")) { m_login = o["login"].toString(); m_pass = QString::fromUtf8(protect(QByteArray::fromBase64(o["pw"].toString().toLatin1()), false)); }
+    m_user = m_token.isEmpty() && m_pass.isEmpty() ? QString() : o["user"].toObject()["name"].toString();
     if (o.contains("base")) m_base = o["base"].toString();
     // #121: the token is a JWT; one that has run out is not offered to OpenSubtitles (it refuses it, and the app would
     // show you as logged in while every download asks you to log in)
@@ -71,13 +75,37 @@ Subs::Subs(QObject *parent) : QObject(parent) {
     if (part.size() == 3) {
       const QJsonObject claims = QJsonDocument::fromJson(QByteArray::fromBase64(part[1].toLatin1(), QByteArray::Base64UrlEncoding)).object();
       const qint64 exp = qint64(claims["exp"].toDouble());
-      if (exp > 0 && exp <= QDateTime::currentSecsSinceEpoch() + 60) dropSession("the saved login expired at " + QDateTime::fromSecsSinceEpoch(exp).toString(Qt::ISODate));
+      if (exp > 0 && exp <= QDateTime::currentSecsSinceEpoch() + 60) endSession("the saved login expired at " + QDateTime::fromSecsSinceEpoch(exp).toString(Qt::ISODate));
     }
   }
 }
+bool Subs::canKeep() const {
+#ifdef Q_OS_WIN
+  return true;
+#else
+  return false;
+#endif
+}
+// #174: OpenSubtitles ends a login by itself after some time. With the password kept, the next download logs in again
+void Subs::endSession(const QString &why) {
+  if (m_pass.isEmpty()) return dropSession(why);
+  qInfo("OpenSubtitles: %s: logging in again when needed", qUtf8Printable(why));
+  m_token.clear(); saveSession();
+}
+void Subs::relogin(std::function<void(const QVariantMap &)> done) {
+  api("POST", "/login", { { "username", m_login }, { "password", m_pass } }, [this, done](int status, const QVariant &j, const QString &msg) {
+    const QString token = j.toMap()["token"].toString();
+    if (status >= 200 && status < 300 && !token.isEmpty()) { m_token = token; setBase(j.toMap()); saveSession(); return done({}); }
+    if (status == 401) { dropSession("the kept login was refused (" + msg + ")"); return done({ { "error", "expired" }, { "message", msg } }); }
+    done(error(status, msg, j));
+  });
+}
+void Subs::setBase(const QVariantMap &r) {
+  if (!r["base_url"].toString().isEmpty()) m_base = "https://" + r["base_url"].toString().remove(QRegularExpression("^https?://")).remove(QRegularExpression("/+$")) + "/api/v1";
+}
 void Subs::dropSession(const QString &why) {
   qWarning("OpenSubtitles: %s", qUtf8Printable(why));
-  m_token.clear(); m_user.clear(); m_expired = true;
+  m_token.clear(); m_user.clear(); m_login.clear(); m_pass.clear(); m_expired = true;
   saveSession(); emit userChanged();
 }
 Subs::~Subs() { m_files.waitForDone(5000); m_pool.waitForDone(5000); }
@@ -246,6 +274,28 @@ QString Subs::query(const QString &name) const {
 }
 
 // ---------- OpenSubtitles.com REST API ----------
+// #174: a connection that is refused or broken off now and then is tried again, up to three times, each time as a new
+// connection (not one that was kept open). Also when the server's own front door says it can't reach the server.
+void Subs::send(const QNetworkRequest &r, const QByteArray &method, const QByteArray &data, std::function<void(QNetworkReply *)> done, int attempt) {
+  QNetworkAccessManager *net = attempt ? new QNetworkAccessManager(this) : &m_net;
+  QNetworkReply *rep = net->sendCustomRequest(r, method, data);
+  connect(rep, &QNetworkReply::finished, this, [=]() {
+    rep->deleteLater(); if (net != &m_net) net->deleteLater();
+    const int status = rep->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    bool again = status == 502 || status == 503 || status == 504 || (status >= 520 && status <= 524);
+    if (!status) switch (rep->error()) {
+      case QNetworkReply::ConnectionRefusedError: case QNetworkReply::RemoteHostClosedError: case QNetworkReply::HostNotFoundError: case QNetworkReply::SslHandshakeFailedError:
+      case QNetworkReply::TemporaryNetworkFailureError: case QNetworkReply::NetworkSessionFailedError: case QNetworkReply::UnknownNetworkError: again = true; break;
+      default: break;
+    }
+    if (again && attempt < 3) {
+      qWarning("OpenSubtitles: %s: HTTP %d, %s: trying again (%d)", qUtf8Printable(rep->url().host()), status, qUtf8Printable(rep->errorString()), attempt + 1);
+      QTimer::singleShot(attempt == 0 ? 400 : attempt == 1 ? 1200 : 3000, this, [=]() { send(r, method, data, done, attempt + 1); });
+      return;
+    }
+    done(rep);
+  });
+}
 void Subs::api(const QByteArray &method, const QString &route, const QVariantMap &body, Done done) {
   if (m_key.isEmpty()) { done(-1, {}, "nokey"); return; }
   QNetworkRequest r(QUrl(m_base + route));
@@ -256,9 +306,7 @@ void Subs::api(const QByteArray &method, const QString &route, const QVariantMap
   QByteArray data;
   if (!body.isEmpty()) { r.setHeader(QNetworkRequest::ContentTypeHeader, "application/json"); data = QJsonDocument(QJsonObject::fromVariantMap(body)).toJson(QJsonDocument::Compact); }
   r.setTransferTimeout(20000);
-  QNetworkReply *rep = m_net.sendCustomRequest(r, method, data);
-  connect(rep, &QNetworkReply::finished, this, [rep, done]() {
-    rep->deleteLater();
+  send(r, method, data, [done](QNetworkReply *rep) {
     const int status = rep->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     const QVariant j = QJsonDocument::fromJson(rep->readAll()).toVariant();
     QString msg = j.toMap().value("message").toString();
@@ -273,7 +321,8 @@ void Subs::api(const QByteArray &method, const QString &route, const QVariantMap
 QString Subs::networkReason(int code, const QString &text) {
   switch (code) {
     case QNetworkReply::HostNotFoundError: return tr("The address api.opensubtitles.com was not found. Some internet providers block it: another DNS server (such as 1.1.1.1) or a VPN can help.");
-    case QNetworkReply::ConnectionRefusedError: case QNetworkReply::RemoteHostClosedError: return tr("The connection was refused. A firewall, or your internet provider, may block api.opensubtitles.com.");
+    case QNetworkReply::RemoteHostClosedError: return tr("The connection was broken off each time. Try again in a moment.");
+    case QNetworkReply::ConnectionRefusedError: return tr("The connection was refused. A firewall, or your internet provider, may block api.opensubtitles.com.");
     case QNetworkReply::TimeoutError: case QNetworkReply::OperationCanceledError: return tr("OpenSubtitles did not answer in time.");
     case QNetworkReply::SslHandshakeFailedError: return tr("No secure connection was possible. A virus scanner, or your internet provider, may be in between.") + " (" + text + ")";
     default: return text;
@@ -310,7 +359,8 @@ void Subs::search(const QString &query, const QString &langs, const QString &src
   if (!langs.isEmpty()) { QStringList l = langs.toLower().split(QRegularExpression("[,\\s]+"), Qt::SkipEmptyParts); l.sort(); p["languages"] = l.join(","); }
   p["order_by"] = "download_count";
   QStringList q; for (auto i = p.cbegin(); i != p.cend(); ++i) q << i.key() + "=" + QString::fromLatin1(QUrl::toPercentEncoding(i.value(), ", ")).replace(' ', '+');
-  api("GET", "/subtitles?" + q.join("&"), {}, [this](int status, const QVariant &j, const QString &msg) {
+  api("GET", "/subtitles?" + q.join("&"), {}, [=](int status, const QVariant &j, const QString &msg) {
+    if (status == 401 && !m_token.isEmpty()) { endSession("the login was refused (" + msg + ")"); return search(query, langs, src); }   // (searching works without a login)
     if (!ok(status)) return emit searched(error(status, msg, j));
     QVariantList out;
     for (const QVariant &d : j.toMap()["data"].toList()) {
@@ -327,9 +377,16 @@ void Subs::search(const QString &query, const QString &langs, const QString &src
 }
 
 void Subs::download(int fileId, const QString &src, const QString &lang) {
+  if (m_token.isEmpty() && !m_pass.isEmpty())
+    return relogin([=](const QVariantMap &e) { if (e.isEmpty()) download(fileId, src, lang); else { m_again = false; emit downloaded(e); } });
   if (m_token.isEmpty()) return emit downloaded({ { "error", "login" } });   // OpenSubtitles only allows downloads with a (free) account
   api("POST", "/download", { { "file_id", fileId } }, [=](int status, const QVariant &j, const QString &msg) {
     // #121: OpenSubtitles no longer accepts the saved login: you are logged out, with a message to log in again
+    if (status == 401 && !m_token.isEmpty() && !m_pass.isEmpty() && !m_again) {
+      m_again = true; endSession("the login was refused (" + msg + ")");
+      return download(fileId, src, lang);
+    }
+    m_again = false;
     if (status == 401 && !m_token.isEmpty()) {
       dropSession("the login was refused (" + msg + ")");
       return emit downloaded({ { "error", "expired" }, { "message", msg } });
@@ -338,9 +395,7 @@ void Subs::download(int fileId, const QString &src, const QString &lang) {
     const QVariantMap r = j.toMap();
     if (r["link"].toString().isEmpty()) return emit downloaded({ { "error", "network" }, { "message", msg } });
     QNetworkRequest req{ QUrl(r["link"].toString()) }; req.setTransferTimeout(30000);
-    QNetworkReply *rep = m_net.get(req);
-    connect(rep, &QNetworkReply::finished, this, [=]() {
-      rep->deleteLater();
+    send(req, "GET", {}, [=](QNetworkReply *rep) {
       if (rep->error() != QNetworkReply::NoError) return emit downloaded({ { "error", "network" }, { "message", networkReason(rep->error(), rep->errorString()) } });
       const QByteArray data = rep->readAll();
       const auto em = QRegularExpression(R"(\.(srt|vtt|ass|ssa|sub)$)", QRegularExpression::CaseInsensitiveOption).match(r["file_name"].toString());
@@ -372,23 +427,27 @@ void Subs::saveSession() const {
     o["token"] = m_token;
 #endif
   }
-  QFile f(dataDir() + "/opensubtitles.json");
-  if (f.open(QIODevice::WriteOnly)) f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
+  if (canKeep() && !m_pass.isEmpty()) {
+    const QByteArray enc = protect(m_pass.toUtf8(), true);
+    if (!enc.isEmpty()) { o["login"] = m_login; o["pw"] = QString::fromLatin1(enc.toBase64()); }   // (never as it is)
+  }
+  QSaveFile f(dataDir() + "/opensubtitles.json");   // (whole or not at all: the app can be closed for an update meanwhile)
+  if (f.open(QIODevice::WriteOnly)) { f.write(QJsonDocument(o).toJson(QJsonDocument::Compact)); f.commit(); }
 }
-void Subs::login(const QString &username, const QString &password) {
+void Subs::login(const QString &username, const QString &password, bool keep) {
   api("POST", "/login", { { "username", username }, { "password", password } }, [=](int status, const QVariant &j, const QString &msg) {
     if (!ok(status)) return emit loggedIn(error(status, msg, j));
     const QVariantMap r = j.toMap();
     m_token = r["token"].toString(); m_expired = false;
+    const bool kept = keep && canKeep(); m_login = kept ? username : QString(); m_pass = kept ? password : QString();
     m_user = r["user"].toMap().value("username", username).toString();
-    if (!r["base_url"].toString().isEmpty()) m_base = "https://" + r["base_url"].toString().remove(QRegularExpression("^https?://")).remove(QRegularExpression("/+$")) + "/api/v1";
-    saveSession(); emit userChanged();
+    setBase(r); saveSession(); emit userChanged();
     emit loggedIn({ { "user", m_user } });
   });
 }
 void Subs::logout() {
   if (!m_token.isEmpty()) api("DELETE", "/logout", {}, [](int, const QVariant &, const QString &) {});
-  m_token.clear(); m_user.clear(); m_expired = false; m_base = "https://api.opensubtitles.com/api/v1";
+  m_token.clear(); m_user.clear(); m_login.clear(); m_pass.clear(); m_expired = false; m_base = "https://api.opensubtitles.com/api/v1";
   QFile::remove(dataDir() + "/opensubtitles.json");
   emit userChanged();
 }

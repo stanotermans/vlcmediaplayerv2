@@ -539,7 +539,6 @@
   "Online subtitles (OpenSubtitles)": "Legendas online (OpenSubtitles)",
   "Search online": "Pesquisar online",
   "Search online…": "Pesquisar online…",
-  "Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one. Your password is not stored.": "Para transferir legendas é preciso uma conta gratuita do OpenSubtitles.com (20 transferências por dia). A pesquisa funciona sem conta. A palavra-passe não é guardada.",
   "Log in with a free OpenSubtitles.com account to download subtitles.": "Inicie sessão com uma conta gratuita do OpenSubtitles.com para transferir legendas.",
   "Download limit reached for today. It resets at midnight (UTC).": "Limite de transferências atingido por hoje. É reposto à meia-noite (UTC).",
   "Unknown language. Use two-letter codes like en or nl.": "Idioma desconhecido. Use códigos de duas letras como en ou pt.",
@@ -919,5 +918,12 @@
   "Downloading yt-dlp…": "A transferir o yt-dlp…",
   "Updating…": "A atualizar…",
   "Update now": "Atualizar agora",
-  "yt-dlp could not be downloaded: %1": "Não foi possível transferir o yt-dlp: %1"
+  "yt-dlp could not be downloaded: %1": "Não foi possível transferir o yt-dlp: %1",
+  "Keep me logged in": "Manter sessão iniciada",
+  "Stores your password on this computer, encrypted by Windows": "Guarda a sua palavra-passe neste computador, encriptada pelo Windows",
+  "Your password is only stored if you turn on Keep me logged in.": "A sua palavra-passe só é guardada se ativar «Manter sessão iniciada».",
+  "The connection was broken off each time. Try again in a moment.": "A ligação foi interrompida todas as vezes. Tente de novo dentro de momentos.",
+  "These subtitles don't seem to belong to this version of the video": "Estas legendas não parecem pertencer a esta versão do vídeo",
+  "Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one.": "Para transferir legendas é preciso uma conta gratuita do OpenSubtitles.com (20 transferências por dia). A pesquisa funciona sem conta.",
+  "Your password is not stored.": "A palavra-passe não é guardada."
 }

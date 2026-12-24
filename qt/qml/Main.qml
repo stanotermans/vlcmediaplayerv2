@@ -336,10 +336,24 @@ C.ApplicationWindow {
     if (Date.now() - stateTime < 500) return;
     // #148: from full screen, first back to the normal window and then maximised: maximising straight from full screen
     // made the full screen the window's "normal" size, so Restore went back to full screen
-    if (win.fullscreen) { fsNormalRect = null; fsWanted = false; wasMaximized = false; showNormal(); timerAt(80, maximizeWin); return; }
+    if (win.fullscreen) { fsNormalRect = null; fsWanted = false; wasMaximized = false; showNormal(); timerAt(80, maximizeWin); settle(true); return; }
     win.maximized ? win.normalWin() : win.maximizeWin();
   }
-  function normalWin() { if (Qt.platform.os === "windows") System.restoreNormal(win); else win.showNormal(); }   // #134
+  // macOS moves a window in and out of full screen with an animation, and does nothing with what is asked meanwhile: the
+  // window could stay full screen. So it is asked again until the window is what it should be, or something else is wanted
+  property int settling: 0
+  function settle(max, n) {
+    if (!mac) return;
+    const id = n ? settling : ++settling;
+    timerAt(700, () => {
+      if (id !== settling || fsWanted || (n || 0) > 8) return;
+      if (visibility === Window.FullScreen) showNormal();
+      else if (max && visibility === Window.Windowed) maximizeWin();
+      else return;
+      settle(max, (n || 0) + 1);
+    });
+  }
+  function normalWin() { settling++; if (Qt.platform.os === "windows") System.restoreNormal(win); else win.showNormal(); }   // #134
   function maximizeWin() { if (Qt.platform.os === "windows") System.maximize(win); else win.showMaximized(); }   // #134
   property var settingsWin: null
   property bool devPages: openAtStart.indexOf("components") >= 0   // the design system page (testing)
@@ -432,8 +446,8 @@ C.ApplicationWindow {
   // #73: after fullscreen back to how the window was (maximised or not), and maximised again after a restart
   property bool wasMaximized: false
   property var fsNormalRect: null   // #148: the normal window before full screen
-  function enterFs() { wasMaximized = maximized; fsNormalRect = visibility === Window.Windowed ? { x: x, y: y, w: width, h: height } : null; fsWanted = true; showFullScreen(); }
-  function leaveFs() { fsNormalRect = null; fsWanted = false; if (wasMaximized) { if (Qt.platform.os === "windows") { showNormal(); timerAt(50, maximizeWin); } else showMaximized(); } else showNormal(); }
+  function enterFs() { settling++; wasMaximized = maximized; fsNormalRect = visibility === Window.Windowed ? { x: x, y: y, w: width, h: height } : null; fsWanted = true; showFullScreen(); }
+  function leaveFs() { fsNormalRect = null; fsWanted = false; if (wasMaximized) { if (Qt.platform.os === "windows") { showNormal(); timerAt(50, maximizeWin); } else showMaximized(); } else showNormal(); settle(wasMaximized); }
   property bool stateKept: false   // set a moment after the start: the first states are the app's own
   // #148: the normal window's size and place, kept for the next start (Settings → Interface → Window at start)
   Timer { id: rectSave; interval: 700; onTriggered: if (win.stateKept && !shotPath && win.visibility === Window.Windowed && !Theme.mobile) Settings.set("winRect", { x: win.x, y: win.y, w: win.width, h: win.height }) }

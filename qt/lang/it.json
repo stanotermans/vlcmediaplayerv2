@@ -539,7 +539,6 @@
   "Online subtitles (OpenSubtitles)": "Sottotitoli online (OpenSubtitles)",
   "Search online": "Cerca online",
   "Search online…": "Cerca online…",
-  "Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one. Your password is not stored.": "Per scaricare sottotitoli serve un account gratuito OpenSubtitles.com (20 download al giorno). La ricerca funziona anche senza. La password non viene salvata.",
   "Log in with a free OpenSubtitles.com account to download subtitles.": "Accedi con un account gratuito OpenSubtitles.com per scaricare i sottotitoli.",
   "Download limit reached for today. It resets at midnight (UTC).": "Limite di download raggiunto per oggi. Si azzera a mezzanotte (UTC).",
   "Unknown language. Use two-letter codes like en or nl.": "Lingua sconosciuta. Usa codici di due lettere come en o it.",
@@ -919,5 +918,12 @@
   "Downloading yt-dlp…": "Download di yt-dlp…",
   "Updating…": "Aggiornamento…",
   "Update now": "Aggiorna ora",
-  "yt-dlp could not be downloaded: %1": "Impossibile scaricare yt-dlp: %1"
+  "yt-dlp could not be downloaded: %1": "Impossibile scaricare yt-dlp: %1",
+  "Keep me logged in": "Resta connesso",
+  "Stores your password on this computer, encrypted by Windows": "Salva la password su questo computer, cifrata da Windows",
+  "Your password is only stored if you turn on Keep me logged in.": "La password viene salvata solo se attivi «Resta connesso».",
+  "The connection was broken off each time. Try again in a moment.": "La connessione si è interrotta ogni volta. Riprova tra poco.",
+  "These subtitles don't seem to belong to this version of the video": "Questi sottotitoli non sembrano appartenere a questa versione del video",
+  "Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one.": "Per scaricare sottotitoli serve un account gratuito OpenSubtitles.com (20 download al giorno). La ricerca funziona anche senza.",
+  "Your password is not stored.": "La password non viene salvata."
 }
