@@ -262,11 +262,11 @@ QtObject {
   property Connections events: Connections {
     target: pb.player
     // #171: the graphics card's decoder stopped (the sound goes on, the picture stands still): on from here on the processor
-    function onPictureStopped() {   // #171: opened again where it was; the second time decoded on the processor; then left alone
+    function onPictureStopped(card) {   // #171: opened again where it was; the second time decoded on the processor; then left alone
       const i = pb.it, en = pb.ctl.en;
-      if (!i || i.channel || (i.remote && !pb.webUrl) || i.type === "audio" || Settings.values.audioOnly || ++pb.stopped > 2) return;
+      if (!i || (!card && (i.channel || (i.remote && !pb.webUrl))) || i.type === "audio" || Settings.values.audioOnly || ++pb.stopped > 2) return;
       if (pb.stopped === 2 && !en.hwOn(i.src)) return;
-      pb.player.note("no new picture while the sound goes on: opened again" + (pb.stopped === 2 ? " with decoding on the processor" : ""));
+      pb.player.note((card ? "the graphics card's decoder gave up" : "no new picture while the sound goes on") + ": opened again" + (pb.stopped === 2 ? " with decoding on the processor" : ""));
       if (pb.stopped === 1) return pb.player.reopen(en.options(i.src));
       pb.ctl.sb.softPicture();
       pb.osd(qsTr("The picture had stopped. Vela now decodes this video on the processor."));

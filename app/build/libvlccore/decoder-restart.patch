@@ -1,5 +1,7 @@
 Vela Player (#171): the picture stood still for good, while the sound went on, once the video decoder reported a critical
-error (the graphics card had no room for a picture for a moment). It is started again instead, a few times at most.
+error. It is started again instead, a few times at most. Not one on the graphics card: what copies its pictures (the video
+output's converter) goes on with the old decoder's Direct3D device, and every picture of the new one fails. Vela opens the
+file again for those.
 
 --- a/src/input/decoder.c
 +++ b/src/input/decoder.c
@@ -12,14 +14,17 @@ error (the graphics card had no room for a picture for a moment). It is started 
  
      /* Waiting */
      bool b_waiting;
-@@ -1349,6 +1351,23 @@
+@@ -1349,6 +1351,27 @@
              p_owner->pf_update_stat( p_owner, 1, 0 );
              break;
          case VLCDEC_ECRITICAL:
-+            /* Vela Player (#171): a video decoder on the graphics card that had no room for a picture for a moment gave up
-+             * for good: the picture stood still for the rest of the file. Now it is started again, at most 5 times in a
-+             * row (a minute without trouble counts as well again). */
-+            if( p_dec->fmt_in.i_cat == VIDEO_ES )
++            /* Vela Player (#171): a video decoder that gave up was gone for good: the picture stood still for the rest of
++             * the file. Now it is started again, at most 5 times in a row (a minute without trouble counts as well again).
++             * Not with pictures on the graphics card (no planes): the video output still has the old decoder's device. */
++            {
++            const vlc_chroma_description_t *p_chroma =
++                vlc_fourcc_GetChromaDescription( p_dec->fmt_out.video.i_chroma );
++            if( p_dec->fmt_in.i_cat == VIDEO_ES && p_chroma != NULL && p_chroma->plane_count > 0 )
 +            {
 +                const vlc_tick_t now = mdate();
 +                if( now - p_owner->i_restart_date > 60 * CLOCK_FREQ )
@@ -33,10 +38,11 @@ error (the graphics card had no room for a picture for a moment). It is started 
 +                    break;
 +                }
 +            }
++            }
              p_owner->error = true;
              break;
          case VLCDEC_RELOAD:
-@@ -1699,6 +1718,8 @@
+@@ -1699,6 +1722,8 @@
      p_owner->b_has_data = false;
  
      p_owner->error = false;

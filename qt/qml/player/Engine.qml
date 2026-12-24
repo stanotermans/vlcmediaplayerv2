@@ -127,7 +127,10 @@ QtObject {
     // the graphics card's pictures (nothing showed): the processor decodes while one is on, and for a DVD
     if (softFor === src || ctl.pb.dvdRe.test(src)) o.push(":avcodec-hw=none", ...(Qt.platform.os === "osx" ? [":no-videotoolbox"] : []));
     else if (hw === "off") o.push(":avcodec-hw=none");
-    else if (Qt.platform.os === "windows") o.push(":avcodec-hw=" + (hw === "dxva2" ? "dxva2" : "d3d11va"));
+    // #171, #163: one thread hands the graphics card its work. With more (libVLC's default) one of them could wait for room
+    // for its picture when you pause: the paused pictures keep all the room, it gave up after a second, and after the pause
+    // the picture stood still or came with coloured blocks. (Not decoded on the graphics card after all: see checkPicture)
+    else if (Qt.platform.os === "windows") o.push(":avcodec-hw=" + (hw === "dxva2" ? "dxva2" : "d3d11va"), ":avcodec-threads=1");
     // #171: on Linux libVLC's own choice is VA-API, whose pictures Vela copies back from the graphics card: on a Steam
     // Deck that stuttered with 4K HEVC and broke the picture up. Automatic is the processor there; VA-API on request
     else if (Qt.platform.os === "linux") o.push(":avcodec-hw=" + (hw === "vaapi" ? "vaapi" : "none"));

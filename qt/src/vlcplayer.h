@@ -157,7 +157,7 @@ signals:
   void errorChanged();
   void ended();          // played to the end
   void failed();         // libVLC could not play it
-  void pictureStopped(); // #171: the sound goes on, but no new picture came for some seconds
+  void pictureStopped(bool card); // #171: the sound goes on, but no new picture came for some seconds; card: the graphics card's decoder gave up
   void stalledChanged();
   void versionChanged();
   void logChanged();
@@ -228,6 +228,7 @@ private:
   // #171: a picture that stops while the sound goes on (checkPicture)
   void checkPicture();
   bool m_slave = false; qint64 m_stillT = -1, m_stillAt = 0; int m_stillFrames = 0;   // #163: libVLC's time that stands still (see poll)
+  int m_hwAt = 0, m_diedAt = 0; bool m_oneThread = false;
   int m_seenFrames = 0, m_died = 0; qint64 m_seenAt = 0, m_seenTime = 0, m_countedAt = 0, m_longest = 0;
   bool m_url = false, m_stalled = false, m_testFrozen = false; qint64 m_movedAt = 0, m_movedTime = -1;
   QSize m_videoSize, m_frameSize;

@@ -464,10 +464,26 @@ def picture_stops(c):   # #171: a decoder that gives no more pictures while the 
     stop = lambda k, said, most: [f'log:"{k}0=" + player.time', f'log:(player.testFreeze({said}), "freeze")', f'until:{most}:pb.stopped > {k == "b" and 1 or 0}', f'log:"{k}n=" + pb.stopped', 'until:8000:player.playing && player.framesShown > 5',
                                   f'log:"{k}1=" + player.time + " " + player.playing + " " + player.framesShown', f'log:"{k}hw=" + en.hwOn(current.src)']
     c.vals, _ = run(c.name, [f'playfile:{f}', 'until:9000:player.time > 5000'] + stop('a', 'true', 6000) + ['until:15000:player.stats().decoded > 260'] + stop('b', 'false', 16000))
-    for k, n, least, what in (('a', '1', 700, 'it said so: within seconds'), ('b', '2', 5000, 'silently')):
+    for k, n, least, what in (('a', '1', 0, 'it said so: at once, or within seconds'), ('b', '2', 5000, 'silently')):
         q = (c.get(k + '1') or '0 false 0').split()
         c.ok(c.get(k + 'n') == n and q[1] == 'true' and int(q[2]) > 5 and int(c.get(k + '0') or 0) + least < int(q[0]), f'{what}: opened again ({c.get(k + "n")}), it goes on where it was: {c.get(k + "0")} to {q}')
     if sys.platform == 'win32': c.ok(c.get('ahw') == 'true' and c.get('bhw') == 'false', f'the graphics card first, then the processor: {c.get("ahw")} {c.get("bhw")}')
+
+@test
+def pause_card(c):   # #171, #163: pausing leaves the graphics card's decoder alone: it ran out of room, gave up, and the picture stood still after the pause
+    f = os.path.join(A.media, 'web', 'yt2', 'v.mp4')
+    if not os.path.exists(f): return c.ok(True, 'older test media: skipped')
+    vlog = os.path.join(OUT, c.name, 'vlc.txt')
+    if os.path.exists(vlog): os.remove(vlog)
+    n = 14
+    c.vals, _ = run(c.name, ['set:logLevel="info"', f'set:logFile={js(vlog)}', 'set:logOn=true', 'wait:300', f'playfile:{f}', 'until:9000:player.time > 1500'] +
+                    sum([['pause', f'wait:{1400 + i * 17}', 'log:(player.play(), "play")', f'wait:{300 + i * 41}'] for i in range(n)], []) +
+                    ['log:"a=" + player.framesShown', 'wait:1500', 'log:"b=" + player.framesShown', 'log:"stops=" + pb.stopped'])
+    text = open(vlog, encoding='utf-8', errors='replace').read() if os.path.exists(vlog) else ''
+    bad = [l for l in text.splitlines() if re.search(r'allocation failed|critical error|map source surface|gave up', l)]
+    c.ok(not bad, f'{len(bad)} errors of the decoder at {n} pauses: {[l[-70:] for l in bad[:3]]}')
+    c.ok(int(c.get('b') or 0) > int(c.get('a') or 0) + 15, f'the picture goes on: {c.get("a")} to {c.get("b")}'); c.eq('stops', '0')
+    print('      ' + ('on the graphics card' if 'for hardware decoding' in text else 'on the processor (no graphics card that decodes this)'))
 
 @test
 def live_subs(c):   # #132: live subtitles: Whisper (tiny model) writes what is said in a speech sample as a subtitle track (paused: it works ahead), which can be saved as .srt

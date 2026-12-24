@@ -114,15 +114,17 @@ static void writeLog(int level, const QString &text) {
   if (f.open(QIODevice::Append | QIODevice::Text))
     f.write((QDateTime::currentDateTime().toString(Qt::ISODateWithMs) + (level >= 4 ? " [error] " : level == 3 ? " [warning] " : " [info] ") + text + "\n").toUtf8());
 }
-// #171: the video decoder gave up (the graphics card had no room for a picture for a second): libVLC then drops everything
-// that follows, for good. Vela's own libvlccore starts the decoder again; checkPicture looks whether it did
-static std::atomic<int> g_decoderDied{0};
+// #171: the video decoder gave up (the graphics card had no room for a picture for a second, or its driver was started
+// again): see checkPicture. And how often a decoder on the graphics card was started
+static std::atomic<int> g_decoderDied{0}, g_hwUsed{0};
 static void onLog(void *, int level, const void *, const char *fmt, va_list args) {
-  if (level >= 4 && std::strstr(fmt, "avcodec_send_packet critical error")) g_decoderDied++;
+  if (level >= 4 && (std::strstr(fmt, "avcodec_send_packet critical error") || std::strstr(fmt, "avcodec_receive_frame critical error") || std::strstr(fmt, "Failed to map source surface"))) g_decoderDied++;
+  else if (std::strstr(fmt, "for hardware decoding")) g_hwUsed++;
   if (level < (logEverything ? 2 : 4)) return;                 // 2 notice, 3 warning, 4 error (debug left out)
   char line[1024]; vsnprintf(line, sizeof line, fmt, args);
   writeLog(level, "libVLC: " + QString::fromUtf8(line));
 }
+static const QString ONE_THREAD = QStringLiteral(":avcodec-threads=1");   // (Engine.options)
 static libvlc_instance_t *inst;
 static qint64 steadyNs() { return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }   // (#140)
 
@@ -434,6 +436,7 @@ void VlcPlayer::open(const QString &src, qint64 startMs, const QStringList &opti
   m_sizedFor = QSize();
   m_spu = -1; m_spuDelay = 0; m_spuApplied = false; m_sar = 0; m_audioChosen = -2;
   m_seenFrames = 0; m_seenAt = 0; m_countedAt = 0; m_longest = 0; m_movedAt = steadyNs() / 1'000'000; m_movedTime = -1; m_testFrozen = false;
+  m_hwAt = g_hwUsed.load(); m_diedAt = g_decoderDied.load(); m_oneThread = opts.contains(ONE_THREAD);
   m_url = url;
   if (m_stalled) { m_stalled = false; emit stalledChanged(); }
   m_slave = !opts.filter(QRegularExpression("^:input-slave=https?:")).isEmpty(); m_stillT = -1;
@@ -468,7 +471,7 @@ void VlcPlayer::reopen(const QStringList &options) {
   if (!m_mp || m_src.isEmpty()) return;
   const bool paused = !m_playing && m_state != 6;
   const int audio = m_audioChosen, spu = m_spu; const qint64 delay = m_spuDelay;
-  open(m_src, m_state == 6 ? 0 : time(), options);
+  open(m_src, m_state == 6 || (m_url && m_length <= 0) ? 0 : time(), options);   // (live: on from now)
   m_pauseWhenPlaying = paused; m_audioChosen = audio; m_spu = spu; m_spuDelay = delay;   // (the chosen tracks too, once it plays: see poll)
 }
 // #154: an HDR video's frames use the BT.2020 matrix; the PQ / HLG curve and the tone mapping are done in Vela's
@@ -601,6 +604,8 @@ static QSize trackOf(libvlc_media_player_t *mp, const QSize &frame) {
 // times a second, so its calls say nothing: what counts is how many pictures it decoded. When the decoder said it gave up,
 // and no new picture came in 1.5 s, or when none came for 8 s in a video that gave them all the time: pictureStopped
 // (Playback opens it again there). And, for a stream: whether it waits for data (stalled: the spinner).
+// A decoder on the graphics card that gave up is opened again at once: libVLC can't start only the decoder again, as what
+// takes its pictures goes on with the graphics card's old device (each picture then fails, "Failed to map source surface").
 void VlcPlayer::checkPicture() {
   const qint64 now = steadyNs() / 1'000'000;
   if (now - m_countedAt < 200) return;
@@ -613,6 +618,23 @@ void VlcPlayer::checkPicture() {
   if (m_testFrozen) n = m_seenFrames;
   video = n > 0 || m_frames.load() > 0;
   const int died = g_decoderDied.load();
+  const bool hw = g_hwUsed.load() != m_hwAt;
+  if (hw && m_state == 3 && n >= 48 && died != m_diedAt) {
+    m_diedAt = m_died = died; m_seenAt = now; m_seenTime = m_time;
+    emit pictureStopped(true);
+    return;
+  }
+  // one thread is for the graphics card (Engine.options): when the processor turns out to decode this video after all, a
+  // large one is opened again with all its threads, right after its start
+  if (m_oneThread && !hw && m_state == 3 && n >= 6) {
+    m_oneThread = false;
+    if (qint64(m_videoSize.width()) * m_videoSize.height() > 1000 * 600) {
+      QStringList o = m_opts; o.removeAll(ONE_THREAD);
+      note("the graphics card can't decode this video: opened again with all the processor's threads");
+      reopen(o);
+      return;
+    }
+  }
   if (m_state != 3 || !m_seenAt || m_time < m_seenTime) { m_seenFrames = n; m_seenAt = now; m_seenTime = m_time; m_died = died; }
   else if (n != m_seenFrames) {
     if (n > 48) m_longest = qMax(m_longest, now - m_seenAt);
@@ -627,7 +649,7 @@ void VlcPlayer::checkPicture() {
   if (m_state != 3 || n < 48) return;
   if (!(died != m_died && still >= 1500 && went > 700) && !(still >= 8000 && went > 6000 && n > 200 && m_longest < 1000)) return;
   m_seenAt = now; m_seenTime = m_time; m_died = died;
-  emit pictureStopped();
+  emit pictureStopped(false);
 }
 
 void VlcPlayer::testFreeze(bool said) { m_testFrozen = true; if (said) g_decoderDied++; }
