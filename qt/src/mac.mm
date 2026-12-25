@@ -4,6 +4,8 @@
 //   - Now Playing: the ⏯ ⏭ ⏮ keys, Control Center and the lock screen (MPNowPlayingInfoCenter, MPRemoteCommandCenter)
 //   - the picture-in-picture window floats over full-screen apps and shows on every Space
 #include "mac.h"
+#include <QDateTime>
+#include <QHash>
 #include <QWindow>
 #import <AppKit/AppKit.h>
 #import <MediaPlayer/MediaPlayer.h>
@@ -20,6 +22,28 @@ void Mac::styleWindow(QWindow *w) {
   n.styleMask |= NSWindowStyleMaskFullSizeContentView;   // (Qt sets the mask again when the window's state changes: call again then)
   n.titlebarAppearsTransparent = YES;
   n.titleVisibility = NSWindowTitleHidden;
+  Mac::fullScreen(w);   // (from now on it is known when an animation runs)
+}
+
+// Whether the window is in full screen, or moving in or out of it: macOS tells when that begins and ends
+static QHash<const void *, qint64> g_moving;   // the window → when it began
+static void watchFullScreen() {
+  static bool on = false;
+  if (on) return;
+  on = true;
+  NSNotificationCenter *c = NSNotificationCenter.defaultCenter;
+  for (NSNotificationName n in @[NSWindowWillEnterFullScreenNotification, NSWindowWillExitFullScreenNotification])
+    [c addObserverForName:n object:nil queue:nil usingBlock:^(NSNotification *e) { g_moving.insert((__bridge const void *)e.object, QDateTime::currentMSecsSinceEpoch()); }];
+  for (NSNotificationName n in @[NSWindowDidEnterFullScreenNotification, NSWindowDidExitFullScreenNotification])
+    [c addObserverForName:n object:nil queue:nil usingBlock:^(NSNotification *e) { g_moving.remove((__bridge const void *)e.object); }];
+}
+int Mac::fullScreen(QWindow *w) {
+  watchFullScreen();
+  NSWindow *n = nsWindow(w);
+  if (!n) return 0;
+  const auto it = g_moving.constFind((__bridge const void *)n);
+  if (it != g_moving.constEnd() && QDateTime::currentMSecsSinceEpoch() - it.value() < 10000) return 2;   // (an animation macOS gave up on doesn't hold it for ever)
+  return (n.styleMask & NSWindowStyleMaskFullScreen) ? 1 : 0;
 }
 
 void Mac::pipWindow(QWindow *w) {

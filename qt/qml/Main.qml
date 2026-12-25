@@ -336,28 +336,36 @@ C.ApplicationWindow {
     if (Date.now() - stateTime < 500) return;
     // #148: from full screen, first back to the normal window and then maximised: maximising straight from full screen
     // made the full screen the window's "normal" size, so Restore went back to full screen
-    if (win.fullscreen) { fsNormalRect = null; fsWanted = false; wasMaximized = false; showNormal(); timerAt(80, maximizeWin); settle(true); return; }
+    if (win.fullscreen) { fsNormalRect = null; fsWanted = false; wasMaximized = false; if (mac) macAsk("max"); else { showNormal(); timerAt(80, maximizeWin); } return; }
     win.maximized ? win.normalWin() : win.maximizeWin();
   }
-  // macOS moves a window in and out of full screen with an animation, and does nothing with what is asked meanwhile: the
-  // window could stay full screen. So it is asked again until the window is what it should be, or something else is wanted.
-  // Once right is not enough: Qt reports what was asked at once, and macOS can report full screen again after its
-  // animation. So it has to be right five times in a row
-  property int settling: 0
-  function settle(max, n, good) {
-    if (!mac) return;
-    const id = n ? settling : ++settling;
-    timerAt(700, () => {
-      if (id !== settling || fsWanted || (n || 0) > 20) return;
-      let ok = 0;
-      if (visibility === Window.FullScreen) showNormal();
-      else if (max && visibility === Window.Windowed) maximizeWin();
-      else ok = (good || 0) + 1;
-      if (ok < 5) settle(max, (n || 0) + 1, ok);
-    });
+  // macOS moves a window in and out of full screen with an animation, and Qt asks for it with a toggle: asked twice (first
+  // normal, then maximised), the window went back into full screen. So here one state is wanted at a time, it is asked for
+  // once, and never during the animation (Qt itself goes on from full screen to maximised)
+  property string macWant: ""     // "fs", "max", "normal"; empty: nothing to do
+  property int macTries: 0
+  property int macRight: 0        // how many times in a row the window was as wanted
+  property double macUntil: 0     // not asked again before this time
+  Timer { interval: 100; repeat: true; running: win.macWant !== ""; onTriggered: win.macStep() }
+  function macAsk(want) { macWant = want; macTries = 0; macRight = 0; macStep(); }
+  function macStep() {
+    const s = System.macFullScreen(win), now = Date.now();   // 0 no, 1 yes, 2 on its way in or out
+    if (visibility === Window.Minimized || visibility === Window.Hidden) { macWant = ""; return; }
+    if (s === 2) { macRight = 0; macUntil = now + 200; return; }
+    if (macWant === "fs" ? s === 1 && visibility === Window.FullScreen : s === 0 && visibility === (macWant === "max" ? Window.Maximized : Window.Windowed)) {
+      if (++macRight >= 10) macWant = "";
+      return;
+    }
+    macRight = 0;
+    if (now < macUntil) return;
+    if (++macTries > 5) { macWant = ""; return; }
+    macUntil = now + (s === 1 || macWant === "fs" ? 3000 : 300);   // (the animation can start a moment later)
+    if (macWant === "fs") { fsWanted = true; showFullScreen(); }
+    else if (macWant === "max") showMaximized();
+    else showNormal();
   }
-  function normalWin() { settling++; if (Qt.platform.os === "windows") System.restoreNormal(win); else win.showNormal(); }   // #134
-  function maximizeWin() { if (Qt.platform.os === "windows") System.maximize(win); else win.showMaximized(); }   // #134
+  function normalWin() { if (Qt.platform.os === "windows") System.restoreNormal(win); else if (mac) macAsk("normal"); else win.showNormal(); }   // #134
+  function maximizeWin() { if (Qt.platform.os === "windows") System.maximize(win); else if (mac) macAsk("max"); else win.showMaximized(); }   // #134
   property var settingsWin: null
   property bool devPages: openAtStart.indexOf("components") >= 0   // the design system page (testing)
   function openSettings(page) {
@@ -449,8 +457,8 @@ C.ApplicationWindow {
   // #73: after fullscreen back to how the window was (maximised or not), and maximised again after a restart
   property bool wasMaximized: false
   property var fsNormalRect: null   // #148: the normal window before full screen
-  function enterFs() { settling++; wasMaximized = maximized; fsNormalRect = visibility === Window.Windowed ? { x: x, y: y, w: width, h: height } : null; fsWanted = true; showFullScreen(); }
-  function leaveFs() { fsNormalRect = null; fsWanted = false; if (wasMaximized) { if (Qt.platform.os === "windows") { showNormal(); timerAt(50, maximizeWin); } else showMaximized(); } else showNormal(); settle(wasMaximized); }
+  function enterFs() { wasMaximized = maximized; fsNormalRect = visibility === Window.Windowed ? { x: x, y: y, w: width, h: height } : null; fsWanted = true; if (mac) macAsk("fs"); else showFullScreen(); }
+  function leaveFs() { fsNormalRect = null; fsWanted = false; if (mac) macAsk(wasMaximized ? "max" : "normal"); else if (wasMaximized) { if (Qt.platform.os === "windows") { showNormal(); timerAt(50, maximizeWin); } else showMaximized(); } else showNormal(); }
   property bool stateKept: false   // set a moment after the start: the first states are the app's own
   // #148: the normal window's size and place, kept for the next start (Settings → Interface → Window at start)
   Timer { id: rectSave; interval: 700; onTriggered: if (win.stateKept && !shotPath && win.visibility === Window.Windowed && !Theme.mobile) Settings.set("winRect", { x: win.x, y: win.y, w: win.width, h: win.height }) }
@@ -467,7 +475,7 @@ C.ApplicationWindow {
     // #148: Windows maximised the full-screen window itself (Windows 11 handles a click on the maximise button, for its
     // snap layouts): the full screen became the window's "normal" size, and Restore came back to a window as large as
     // the screen (which counts as full screen). Then the window it was before full screen comes back.
-    if (visibility === Window.FullScreen && !fsWanted && fsNormalRect && !Theme.mobile) {
+    if (visibility === Window.FullScreen && !fsWanted && fsNormalRect && !Theme.mobile && !mac) {
       const r = fsNormalRect; fsNormalRect = null; showNormal();
       timerAt(60, () => { win.x = r.x; win.y = r.y; win.width = r.w; win.height = r.h; });
       return;

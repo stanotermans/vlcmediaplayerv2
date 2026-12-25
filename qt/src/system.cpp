@@ -462,6 +462,13 @@ void System::styleWindow(QWindow *w, const QString &kind) {
   Q_UNUSED(w); Q_UNUSED(kind);
 #endif
 }
+int System::macFullScreen(QWindow *w) const {
+#ifdef Q_OS_MACOS
+  return Mac::fullScreen(w);
+#else
+  return w && w->visibility() == QWindow::FullScreen ? 1 : 0;
+#endif
+}
 void System::mediaState(const QString &state, double position, double duration) {
 #ifdef Q_OS_MACOS
   Mac::mediaState(state, position, duration);

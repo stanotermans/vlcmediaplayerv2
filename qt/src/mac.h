@@ -6,6 +6,7 @@ class QWindow;
 
 namespace Mac {
 void styleWindow(QWindow *w);     // the system title bar, see-through, the app's content under it
+int fullScreen(QWindow *w);       // 0 no, 1 yes, 2 on its way in or out (the animation)
 void pipWindow(QWindow *w);       // floats over full-screen apps, on every Space
 void mediaAttach(std::function<void(const QString &)> button);   // "play", "pause", "next", "previous", "stop" (main thread)
 void mediaState(const QString &state, double position, double duration);   // "playing", "paused", "stopped", "closed"; seconds
