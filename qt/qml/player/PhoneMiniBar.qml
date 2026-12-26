@@ -22,7 +22,7 @@ Rectangle {
     spacing: 2
     T { width: parent.width; text: root.it ? root.it.name : ""; color: Theme.text; px: 14 }
     T { width: parent.width; px: 12; color: Theme.muted
-        text: root.ctl.pb.fmt(root.ctl.player.time / 1000).replace(/^00:/, "") + (root.ctl.player.length > 0 ? " / " + root.ctl.pb.fmt(root.ctl.player.length / 1000).replace(/^00:/, "") : "") }
+        text: root.ctl.pb.fmt(root.ctl.pb.barTime()).replace(/^00:/, "") + (root.ctl.player.length > 0 ? " / " + root.ctl.pb.fmt(root.ctl.player.length / 1000).replace(/^00:/, "") : "") }
   }
   Row {
     id: buttons
@@ -32,6 +32,6 @@ Rectangle {
   }
   Rectangle {   // the progress
     anchors.bottom: parent.bottom; x: 12; width: parent.width - 24; height: 2; color: Theme.accentDark
-    Rectangle { height: 2; color: Theme.accent; width: root.ctl.player.length > 0 ? parent.width * root.ctl.player.time / root.ctl.player.length : 0 }
+    Rectangle { height: 2; color: Theme.accent; width: root.ctl.player.length > 0 ? parent.width * Math.min(1, root.ctl.pb.barTime() * 1000 / root.ctl.player.length) : 0 }
   }
 }

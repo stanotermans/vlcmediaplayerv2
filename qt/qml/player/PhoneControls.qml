@@ -154,7 +154,7 @@ Item {
         x: 16; y: 10; width: parent.width - 32; spacing: 6
         Item {
           width: parent.width; height: 16
-          T { px: 12; color: "#dddddd"; text: root.pb.fmt(root.player.time / 1000) }
+          T { px: 12; color: "#dddddd"; text: root.pb.fmt(root.pb.barTime()) }
           T { anchors.right: parent.right; px: 12; color: "#dddddd"; text: root.pb.fmt(root.pb.curDur()) }
         }
         SeekBar { id: seek; ctl: root.ctl; width: parent.width }

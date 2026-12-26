@@ -1,0 +1,21 @@
+Vela Player (#167): seeking back in live TV gave a green picture, or one that stood still, with decoding on the graphics card.
+libVLC starts a new decoder there, with a Direct3D device of its own, while the video output stayed as it was because the
+size and format are the same: its converter went on with the old device. Now it is made again for such pictures.
+
+--- a/src/video_output/video_output.c
++++ b/src/video_output/video_output.c
+@@ -1630,7 +1630,13 @@
+      * previous format). */
+     vout->p->original.i_sar_num = original.i_sar_num;
+     vout->p->original.i_sar_den = original.i_sar_den;
+-    if (video_format_IsSimilar(&original, &vout->p->original)) {
++    /* Vela Player (#167): not with pictures on the graphics card (no planes): this
++     * can be a new decoder with a Direct3D device of its own (after a seek in live
++     * TV), and the filters made for the old one fail on each of its pictures. */
++    const vlc_chroma_description_t *p_chroma =
++        vlc_fourcc_GetChromaDescription(original.i_chroma);
++    const bool on_card = p_chroma == NULL || p_chroma->plane_count == 0;
++    if (!on_card && video_format_IsSimilar(&original, &vout->p->original)) {
+         if (cfg->dpb_size <= vout->p->dpb_size) {
+             video_format_Clean(&original);
+             return VLC_SUCCESS;

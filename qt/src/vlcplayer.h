@@ -43,6 +43,9 @@ class VlcPlayer : public QObject {
   // Settings → General → Save a log: libVLC's messages (errors only, or all) go to this file ("" = no log)
   Q_PROPERTY(QString logFile READ logFile WRITE setLogFile NOTIFY logChanged)
   Q_PROPERTY(bool logAll READ logAll WRITE setLogAll NOTIFY logChanged)              // more libVLC start options (passthrough), before the first file
+  // #167: live TV (HLS): the channel keeps only its last seconds or minutes (length), and they move on. Where they begin, on
+  // time's scale (libVLC counts from what the channel had when it was opened); 0 for anything else
+  Q_PROPERTY(qint64 liveStart READ liveStart NOTIFY lengthChanged)
   Q_PROPERTY(bool isDvd READ isDvd NOTIFY stateChanged)
   Q_PROPERTY(QSize frameSize READ frameSize NOTIFY videoSizeChanged)   // the picture in pixels (before the pixel aspect)
   Q_PROPERTY(int projection READ projection NOTIFY projectionChanged)  // #78: 1 = a 360° video (equirectangular), 0 = flat
@@ -66,6 +69,7 @@ public:
   void setExtraSink(QVideoSink *s) { if (m_extra != s) { m_extra = s; if (s && m_last.isValid()) s->setVideoFrame(m_last); emit videoSinkChanged(); } }
   qint64 time() const { return m_time; }
   qint64 length() const { return m_length; }
+  qint64 liveStart() const { return m_liveStart; }
   QString hdr() const { return m_hdr; }
   void setHdr(const QString &h);
   // through FFmpeg (#66) the length comes from the library; when its look at the file finishes after the file opened,
@@ -201,6 +205,7 @@ private:
   QVariantMap m_pendingOpen;                  // a file asked for meanwhile
   bool m_pendingPause = false;                // … and paused before it could play
   bool m_logAll = false;
+  qint64 m_liveStart = 0; bool m_hls = false;   // #167
   bool m_dvd = false, m_recording = false, m_fastSeek = false;
   // #66: playing through FFmpeg (the time counts from where FFmpeg started)
   bool m_tc = false, m_pauseWhenPlaying = false;

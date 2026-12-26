@@ -917,7 +917,6 @@
   "Getting the video…": "Video wird geholt…",
   "Downloading yt-dlp…": "yt-dlp wird heruntergeladen…",
   "Updating…": "Wird aktualisiert…",
-  "Update now": "Jetzt aktualisieren",
   "yt-dlp could not be downloaded: %1": "yt-dlp konnte nicht heruntergeladen werden: %1",
   "Keep me logged in": "Angemeldet bleiben",
   "Stores your password on this computer, encrypted by Windows": "Speichert dein Passwort auf diesem Computer, von Windows verschlüsselt",
@@ -925,5 +924,7 @@
   "The connection was broken off each time. Try again in a moment.": "Die Verbindung wurde jedes Mal abgebrochen. Versuche es gleich noch einmal.",
   "These subtitles don't seem to belong to this version of the video": "Diese Untertitel scheinen nicht zu dieser Fassung des Videos zu gehören",
   "Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one.": "Zum Herunterladen von Untertiteln brauchst du ein kostenloses OpenSubtitles.com-Konto (20 Downloads pro Tag). Suchen geht auch ohne.",
-  "Your password is not stored.": "Dein Passwort wird nicht gespeichert."
+  "Your password is not stored.": "Dein Passwort wird nicht gespeichert.",
+  "Up to date": "Aktuell",
+  "This channel keeps only the last %1": "Dieser Sender behält nur die letzten %1"
 }

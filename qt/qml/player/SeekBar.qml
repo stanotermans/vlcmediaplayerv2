@@ -9,7 +9,7 @@ Item {
   property var ctl: null
   readonly property var pb: ctl.pb
   readonly property real dur: pb.curDur()
-  readonly property real now: ctl.player.time / 1000
+  readonly property real now: pb.barTime()
   property bool dragging: false
   property real dragF: 0
   readonly property real f: dragging ? dragF : dur > 0 ? Math.min(1, Math.max(0, now / dur)) : 0
@@ -82,7 +82,7 @@ Item {
     readonly property real hf: Math.min(1, Math.max(0, mouseX / width))
     onPressed: m => { if (!root.dur) return; root.dragging = true; root.dragF = hf; }
     onPositionChanged: { if (root.dragging) root.dragF = hf; preview.move(hf); }
-    onReleased: m => { if (!root.dragging) return; root.dragging = false; root.pb.seekTo(hf * root.dur); }
+    onReleased: m => { if (!root.dragging) return; root.dragging = false; root.pb.seekBar(hf * root.dur); }
     onExited: if (!root.dragging) preview.leave()
     onContainsMouseChanged: if (containsMouse) preview.move(hf)
     // #157: the mouse wheel over the bar seeks, like VLC: a notch is the skip interval (Settings → Playback), up is forward

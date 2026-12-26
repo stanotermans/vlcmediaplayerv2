@@ -35,6 +35,9 @@ Channels::Channels(QObject *parent) : QAbstractListModel(parent) {
     if (!c.url.isEmpty() && !m_favUrls.contains(c.url)) { m_favs << c; m_favUrls << c.url; }
   }
   m_list = o["list"].toString();   // (read when the page asks for it: setList)
+  const QJsonObject gs = o["groups"].toObject();
+  for (auto it = gs.begin(); it != gs.end(); ++it) m_chosen[it.key()] = it.value().toString();
+  takeGroup();
 }
 
 QString Channels::root() const {
@@ -46,13 +49,14 @@ int Channels::indexOf(const QString &id) const {
   return -1;
 }
 void Channels::save() const {
-  QJsonArray ls, fs;
+  QJsonArray ls, fs; QJsonObject gs;
+  for (auto it = m_chosen.begin(); it != m_chosen.end(); ++it) if (it.key() == "fav" || indexOf(it.key()) >= 0) gs[it.key()] = it.value();
   for (const List &l : m_lists) if (!l.fresh) ls << QJsonObject{ { "where", l.where }, { "name", l.name }, { "ext", l.ext }, { "updated", double(l.updated) } };
   for (const Channel &c : m_favs)
     fs << QJsonObject{ { "name", c.name }, { "url", c.url }, { "logo", c.logo }, { "tvgId", c.tvgId }, { "userAgent", c.userAgent }, { "referrer", c.referrer },
                        { "radio", c.radio }, { "groups", QJsonArray::fromStringList(c.groups) } };
   QSaveFile f(root() + "/lists.json");
-  if (f.open(QIODevice::WriteOnly)) { f.write(QJsonDocument(QJsonObject{ { "lists", ls }, { "favourites", fs }, { "list", m_list } }).toJson()); f.commit(); }
+  if (f.open(QIODevice::WriteOnly)) { f.write(QJsonDocument(QJsonObject{ { "lists", ls }, { "favourites", fs }, { "list", m_list }, { "groups", gs } }).toJson()); f.commit(); }
 }
 
 // ---------- reading a list ----------
@@ -157,7 +161,7 @@ QString Channels::add(const QString &given, const QString &name) {
 void Channels::remove(const QString &id) {
   const int i = indexOf(id); if (i < 0) return;
   m_lists.removeAt(i); QFile::remove(cacheFile(id)); QFile::remove(cacheFile(id) + ".urls");
-  if (m_list == id) { m_list = m_lists.isEmpty() ? QString() : m_lists.first().id; m_group.clear(); emit listChanged(); show(); }
+  if (m_list == id) { m_list = m_lists.isEmpty() ? QString() : m_lists.first().id; takeGroup(); emit listChanged(); show(); }
   save(); emit listsChanged();
 }
 void Channels::rename(const QString &id, const QString &name) {
@@ -243,7 +247,7 @@ void Channels::syncExtensions(const QVariantList &want) {
 void Channels::setList(const QString &given) {
   QString id = given;
   if (id != "fav" && indexOf(id) < 0) id = !m_lists.isEmpty() ? m_lists.first().id : m_favs.isEmpty() ? QString() : QString("fav");
-  if (id != m_list) { m_list = id; m_group.clear(); emit listChanged(); save(); }
+  if (id != m_list) { m_list = id; takeGroup(); emit listChanged(); save(); }
   show();
   const int i = indexOf(id);
   if (i >= 0 && (m_all.isEmpty() || QDateTime::currentMSecsSinceEpoch() - m_lists[i].updated > DAY)) refresh(id);   // (the last copy shows meanwhile)
@@ -254,12 +258,16 @@ void Channels::show() {
   else if (!m_list.isEmpty()) { QFile f(cacheFile(m_list)); QString e; if (f.open(QIODevice::ReadOnly)) m_all = parse(f.readAll(), &e); }
   filter();
 }
-void Channels::setGroup(const QString &g) { if (g == m_group) return; m_group = g; filter(); }
+void Channels::setGroup(const QString &g) {
+  if (g == m_group) return;
+  m_group = g; if (g.isEmpty()) m_chosen.remove(m_list); else m_chosen[m_list] = g;
+  save(); filter();
+}
 void Channels::setQuery(const QString &q) { const QString t = q.trimmed(); if (t == m_query) return; m_query = t; filter(); }
 void Channels::filter() {
   QHash<QString, int> n;
   for (const Channel &c : std::as_const(m_all)) for (const QString &g : c.groups) n[g]++;
-  if (!m_group.isEmpty() && !n.contains(m_group)) m_group.clear();   // (gone from the list)
+  if (!m_all.isEmpty() && !m_group.isEmpty() && !n.contains(m_group)) m_group.clear();   // (gone from the list)
   QStringList names = n.keys();
   std::sort(names.begin(), names.end(), [](const QString &a, const QString &b) { return QString::localeAwareCompare(a, b) < 0; });
   QVariantList groups;

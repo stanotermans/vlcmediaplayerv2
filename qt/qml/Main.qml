@@ -559,9 +559,12 @@ C.ApplicationWindow {
     Qt.callLater(() => {
       const chromeW = win.width - playerView.width, chromeH = win.height - playerView.height;
       const sw = Screen.desktopAvailableWidth, sh = Screen.desktopAvailableHeight;
-      const s = Math.min((sw * 0.7 - chromeW) / size.width, (sh * 0.7 - chromeH) / size.height, Math.max(1, 720 / size.width));
+      let s = Math.min((sw * 0.7 - chromeW) / size.width, (sh * 0.7 - chromeH) / size.height, Math.max(1, 720 / size.width));
+      // #167: never so narrow that the controls make way (a tall video: black bars beside it rather than that)
+      const least = Math.min(controls.roomy, sw * 0.9);
+      if (chromeW + size.width * s < least) s = Math.max(s, Math.min((least - chromeW) / size.width, (sh * 0.7 - chromeH) / size.height));
       if (!(s > 0)) return;
-      const w = Math.round(chromeW + size.width * s), h = Math.round(chromeH + size.height * s);
+      const w = Math.max(Math.round(chromeW + size.width * s), Math.ceil(least)), h = Math.round(chromeH + size.height * s);
       const cx = win.x + win.width / 2, cy = win.y + win.height / 2;
       win.x = Math.round(Math.min(Math.max(cx - w / 2, Screen.virtualX), Screen.virtualX + sw - w));
       win.y = Math.round(Math.min(Math.max(cy - h / 2, Screen.virtualY), Screen.virtualY + sh - h));
@@ -935,8 +938,8 @@ C.ApplicationWindow {
     anchors { left: parent.left; right: parent.right }
     y: win.fsMode ? (win.fsTop ? 0 : -height) : win.safeTop
     opacity: win.fsMode && !win.fsTop ? 0 : 1
-    Behavior on y { enabled: win.fsMode; NumberAnimation { duration: 200 } }
-    Behavior on opacity { NumberAnimation { duration: 200 } }
+    Behavior on y { enabled: win.fsMode && win.fsSlide; NumberAnimation { duration: 200 } }
+    Behavior on opacity { enabled: win.fsMode && win.fsSlide; NumberAnimation { duration: 200 } }
     z: 30
     height: win.phone ? 0 : 36; color: Theme.bg
     topLeftRadius: win.corner; topRightRadius: win.corner
@@ -1319,8 +1322,8 @@ C.ApplicationWindow {
     anchors { left: parent.left; right: parent.right }
     y: win.fsMode ? (win.fsBottom ? win.height - height : win.height) : win.height - height - win.safeBottom
     opacity: win.fsMode && !win.fsBottom ? 0 : 1
-    Behavior on y { enabled: win.fsMode; NumberAnimation { duration: 200 } }
-    Behavior on opacity { NumberAnimation { duration: 200 } }
+    Behavior on y { enabled: win.fsMode && win.fsSlide; NumberAnimation { duration: 200 } }
+    Behavior on opacity { enabled: win.fsMode && win.fsSlide; NumberAnimation { duration: 200 } }
     z: 30
   }
 
@@ -1352,7 +1355,10 @@ C.ApplicationWindow {
   }
   Timer { id: hideCursorT; interval: (Settings.values.hideCursorDelay || 2.5) * 1000
           onTriggered: win.cursorHidden = win.fsMode && Settings.values.hideCursor !== false && player.playing && !win.fsTop && !win.fsBottom && win.dialogs === 0 }
-  onFsModeChanged: { fsTop = fsBottom = false; cursorHidden = false; if (fsMode) hideCursorT.restart(); }
+  // #168: the bars slide only once the window fills the screen: before, they slid from where they were in the window, across the picture
+  property bool fsSlide: false
+  Timer { id: fsSlideT; interval: 400; onTriggered: win.fsSlide = win.fsMode }
+  onFsModeChanged: { fsSlide = false; fsSlideT.restart(); fsTop = fsBottom = false; cursorHidden = false; if (fsMode) hideCursorT.restart(); }
   // #60: Settings, dialogs and menus take the mouse moves, so the cursor stays visible while one is open
   onDialogsChanged: { if (dialogs > 0) cursorHidden = false; else if (fsMode) hideCursorT.restart(); }
   readonly property int scrollSpeed: Number(Settings.values.scrollSpeed) || 150   // #109

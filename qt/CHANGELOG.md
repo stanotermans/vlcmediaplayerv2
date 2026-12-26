@@ -1,3 +1,11 @@
+## 3.2.52
+- 📺 **Live TV: jumping back works** (#167): after watching for a while, 10 seconds back could land somewhere else, because a channel keeps only its last seconds or minutes and Vela counted from the wrong place. Jumps are now exact, the timeline shows where you are in what the channel keeps, and Vela says so when you want to go further back than that. With decoding on the graphics card, a jump could also give a green picture or one that stood still: libVLC's video output is now started again with the new decoder.
+- 📺 **TV channels: your list and group stay** (#167): after a restart you are back in the group you chose, for each list.
+- 🪟 **The window stays wide enough for the controls** (#167): when it takes the shape of a small video or channel, the timeline, quality, speed and volume keep their room.
+- ⏩ **YouTube: a jump inside the loaded part is immediate** (#163): what has come in is kept (about five minutes at 1080p) instead of downloaded again. Damaged pictures after a jump or a pause are no longer shown.
+- 🔄 **yt-dlp** (#163): the button in *Settings → Network* now says *Check for updates*, and *Up to date* when you have the newest.
+- 🖥️ **No more flash on the way into full screen** (#168): the control bar slid across the middle of the picture.
+
 ## 3.2.51
 - 💬 **Sync subtitles automatically listens to the whole film** (#174): ten minutes were often too little to be sure, because music and effects sound like speech to the detector and quiet talk isn't heard. It then said there was too little speech. Going through a whole film takes about half a minute on a fast computer. It now also finds subtitles that are up to ten minutes off, and ones made for another frame rate, which drift further and further away. When the subtitles belong to another version of the film, it says so. For streams it still listens to ten minutes.
 - 🔑 **Stay logged in to OpenSubtitles** (#174): OpenSubtitles ends a login by itself after some time, which looked as if an update of Vela logged you out. On Windows you can now turn on *Keep me logged in* when you log in: Vela then logs in again by itself. Your password is only stored if you turn this on, encrypted by Windows, on your own computer.

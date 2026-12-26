@@ -71,6 +71,7 @@ static struct {
   int64_t (*mp_get_time)(libvlc_media_player_t *);
   void (*mp_set_time)(libvlc_media_player_t *, int64_t);
   int64_t (*mp_get_length)(libvlc_media_player_t *);
+  float (*mp_get_position)(libvlc_media_player_t *);
   int (*mp_get_state)(libvlc_media_player_t *);
   int (*audio_set_volume)(libvlc_media_player_t *, int);
   void (*audio_set_mute)(libvlc_media_player_t *, int);
@@ -201,6 +202,7 @@ static libvlc_instance_t *startLib(const QStringList &startArgs, bool quiet, QSt
   LOAD(mp_new_from_media, "libvlc_media_player_new_from_media") LOAD(mp_release, "libvlc_media_player_release")
   LOAD(mp_play, "libvlc_media_player_play") LOAD(mp_set_pause, "libvlc_media_player_set_pause") LOAD(mp_stop, "libvlc_media_player_stop")
   LOAD(mp_get_time, "libvlc_media_player_get_time") LOAD(mp_set_time, "libvlc_media_player_set_time")
+  LOAD(mp_get_position, "libvlc_media_player_get_position")
   LOAD(mp_get_length, "libvlc_media_player_get_length") LOAD(mp_get_state, "libvlc_media_player_get_state")
   LOAD(audio_set_volume, "libvlc_audio_set_volume")
   LOAD(video_set_callbacks, "libvlc_video_set_callbacks") LOAD(video_set_format_callbacks, "libvlc_video_set_format_callbacks")
@@ -438,6 +440,8 @@ void VlcPlayer::open(const QString &src, qint64 startMs, const QStringList &opti
   m_seenFrames = 0; m_seenAt = 0; m_countedAt = 0; m_longest = 0; m_movedAt = steadyNs() / 1'000'000; m_movedTime = -1; m_testFrozen = false;
   m_hwAt = g_hwUsed.load(); m_diedAt = g_decoderDied.load(); m_oneThread = opts.contains(ONE_THREAD);
   m_url = url;
+  static const QRegularExpression hls("\\.(m3u8|mpd)([?#]|$)", QRegularExpression::CaseInsensitiveOption);
+  m_hls = url && src.contains(hls); m_liveStart = 0;
   if (m_stalled) { m_stalled = false; emit stalledChanged(); }
   m_slave = !opts.filter(QRegularExpression("^:input-slave=https?:")).isEmpty(); m_stillT = -1;
   if (m_projection) { m_projection = 0; emit projectionChanged(); }
@@ -471,7 +475,7 @@ void VlcPlayer::reopen(const QStringList &options) {
   if (!m_mp || m_src.isEmpty()) return;
   const bool paused = !m_playing && m_state != 6;
   const int audio = m_audioChosen, spu = m_spu; const qint64 delay = m_spuDelay;
-  open(m_src, m_state == 6 || (m_url && m_length <= 0) ? 0 : time(), options);   // (live: on from now)
+  open(m_src, m_state == 6 || (m_url && m_length <= 0) ? 0 : qMax<qint64>(0, time() - m_liveStart), options);   // (live: on from now; #167: its time starts again at what the channel has now)
   m_pauseWhenPlaying = paused; m_audioChosen = audio; m_spu = spu; m_spuDelay = delay;   // (the chosen tracks too, once it plays: see poll)
 }
 // #154: an HDR video's frames use the BT.2020 matrix; the PQ / HLG curve and the tone mapping are done in Vela's
@@ -504,7 +508,10 @@ void VlcPlayer::seek(qint64 ms) {
     m_pauseWhenPlaying = paused;
     return;
   }
-  ms = qMax<qint64>(0, m_length > 0 ? qMin(ms, m_length - 300) : ms);
+  if (m_liveStart > 0 && m_length > 0) {   // #167: not to what the channel has thrown away, nor to what it doesn't have yet
+    const qint64 edge = qMin<qint64>(10000, m_length / 4);
+    ms = qBound(m_liveStart + qMin<qint64>(4000, m_length / 4), ms, m_liveStart + m_length - edge);
+  } else ms = qMax<qint64>(0, m_length > 0 ? qMin(ms, m_length - 300) : ms);
   if (m_ogg && QFileInfo(oggCopy(m_src)).size() > 0) {   // #114: its exact copy is ready: on from there
     const bool paused = !m_playing && m_state != 6;
     open(m_src, ms, m_opts);
@@ -680,6 +687,13 @@ void VlcPlayer::poll() {
   if (m_pauseWhenPlaying && st == 3) { m_pauseWhenPlaying = false; vlc.mp_set_pause(mp, 1); }
   const bool p = st == 3, ld = st == 1 || st == 2;
   if (t >= 0 && t != m_time && st != 6) { m_time = t; emit timeChanged(); if (gone()) return; }
+  if (m_url && !m_tc && !m_slave && st == 3 && l > 0 && t > 0) {
+    if (t > l + 1500) m_hls = true;   // (past its own end: only a live stream does that)
+    if (const double pos = m_hls ? vlc.mp_get_position(mp) : 0; pos > 0) {
+      qint64 from = t - qint64(pos * l); if (from < 1500) from = 0;
+      if (qAbs(from - m_liveStart) > 1000) { m_liveStart = from; emit lengthChanged(); if (gone()) return; }
+    }
+  }
   if (l != m_length) { m_length = l; emit lengthChanged(); if (gone()) return; }
   if (p != m_playing || ld != m_loading) { m_playing = p; m_loading = ld; emit stateChanged(); if (gone()) return; }
   // once playing, libVLC's own subtitle choice is replaced by ours (off, or the image subtitle that was chosen)

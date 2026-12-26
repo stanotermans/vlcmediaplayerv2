@@ -28,6 +28,10 @@ QtObject {
   }
   function fmt(s) { if (!isFinite(s) || s < 0) s = 0; s = Math.floor(s); return [Math.floor(s / 3600), Math.floor(s % 3600 / 60), s % 60].map(n => String(n).padStart(2, "0")).join(":"); }
   function curTime() { return player.time / 1000; }
+  // #167: live TV: where the part begins that the channel still has (it moves on), and the place in it, for the timeline
+  function liveStart() { return player.liveStart / 1000; }
+  function barTime() { return Math.max(0, curTime() - liveStart()); }
+  function seekBar(t) { seekTo(liveStart() + t); }
   function curDur() { return player.length > 0 ? player.length / 1000 : (it && it.duration) || 0; }
   function osd(t) { ctl.osd(t); }
 
@@ -192,8 +196,8 @@ QtObject {
     if (pos < 0) pos = Settings.values.repeat === "all" ? q.length - 1 : 0;
     playItem(q[pos]);
   }
-  function prev() { if (curTime() > 3) return seekTo(0); step(-1); }
-  function seekTo(t) { const d = curDur(); t = Math.max(0, d ? Math.min(d - 0.5, t) : t); player.seek(t * 1000); }
+  function prev() { if (curTime() > 3 && !(it && it.channel)) return seekTo(0); step(-1); }
+  function seekTo(t) { const d = curDur(), a = liveStart(); t = Math.max(a, d ? Math.min(a + d - 0.5, t) : t); player.seek(t * 1000); }
   // #119: a held skip key seeks at most every 250 ms (the steps in between add up): a seek every key repeat could
   // leave libVLC's sound out of step for a while (with MP3 the pitch dropped for a few seconds)
   property real seekGoal: -1
@@ -202,7 +206,8 @@ QtObject {
   function jumpBy(d, label) {
     if (!it) return;
     const dur = curDur(), from = seekGoal >= 0 ? seekGoal : curTime();
-    const t = Math.max(0, dur ? Math.min(dur - 0.5, from + d) : from + d);
+    const a = liveStart(), t = Math.max(a, dur ? Math.min(a + dur - 0.5, from + d) : from + d);
+    if (it.channel && dur && d < 0 && from + d < a) label = qsTr("This channel keeps only the last %1").arg(fmt(dur).replace(/^00:/, ""));   // #167
     if (Date.now() - lastJump < 250 || jumpLater.running) { seekGoal = t; if (!jumpLater.running) jumpLater.start(); }
     else { lastJump = Date.now(); seekTo(t); }
     osd(label);
@@ -470,7 +475,7 @@ QtObject {
     const act = keyMap[name];
     if (act === "fastHold") { if (!repeat) fastStart(code); return true; }
     if (act) { runAction(act, /^Media/.test(name)); return true; }
-    if (/^[0-9]$/.test(name) && it && curDur()) { seekTo(curDur() * (+name / 10)); return true; }
+    if (/^[0-9]$/.test(name) && it && curDur()) { seekBar(curDur() * (+name / 10)); return true; }
     return false;
   }
   function keyUp(code) { if (fast && fastKey === code) fastEnd(); }

@@ -22,7 +22,7 @@ Column {
                 : YtDlp.state ? YtDlp.state
                 : YtDlp.installed ? (YtDlp.version ? (YtDlp.latest ? qsTr("Version %1, the newest") : qsTr("Version %1")).arg(YtDlp.version) : qsTr("Installed")) : qsTr("Not downloaded") }
         Button { visible: !YtDlp.installed && !YtDlp.busy; text: qsTr("Download"); kind: "ghost"; onClicked: YtDlp.install() }
-        Button { visible: YtDlp.installed && !YtDlp.busy; text: qsTr("Update now"); kind: "ghost"; onClicked: YtDlp.update(true) }
+        Button { visible: YtDlp.installed && !YtDlp.busy; text: YtDlp.latest ? qsTr("Up to date") : qsTr("Check for updates"); enabled: !YtDlp.latest; opacity: enabled ? 1 : 0.5; kind: "ghost"; onClicked: YtDlp.update(true) }
         Button { visible: YtDlp.installed && !YtDlp.busy; text: qsTr("Remove"); kind: "ghost"; onClicked: YtDlp.remove() }
       } }
     SettingRow { label: "Sign in with the cookies of"   // #173

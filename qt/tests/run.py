@@ -29,6 +29,17 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
                 self.send_response(403); self.send_header('Content-Length', '0'); self.end_headers(); return
             GUARD['allowed'] += 1
             self.path = self.path[len('/guarded'):]
+        if self.path.startswith('/mark'):   # (how many pieces were asked for by then)
+            PIECES[self.path[1:]] = PIECES['asked']; d = b'ok'; self.send_response(200); self.send_header('Content-Length', str(len(d))); self.end_headers(); self.wfile.write(d); return
+        if self.path.startswith('/live/'):   # #167: a live channel: its last 40 seconds, which move on with the clock
+            n = self.path[len('/live/'):].split('?')[0]; last = int((44 + time.time() - LIVE['t0']) // 2)
+            if n.endswith('.m3u8'):
+                d = ('#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:%d\n' % (last - 20) + ''.join('#EXTINF:2.0,\ns%03d.ts\n' % k for k in range(last - 20, last))).encode()
+            else:
+                f = os.path.join(A.media, 'web', 'live', n); k = int(n[1:4])
+                if k < last - 22 or not os.path.exists(f): self.send_response(404); self.send_header('Content-Length', '0'); self.end_headers(); return
+                d = open(f, 'rb').read()
+            self.send_response(200); self.send_header('Content-Type', 'application/vnd.apple.mpegurl' if n.endswith('.m3u8') else 'video/mp2t'); self.send_header('Content-Length', str(len(d))); self.end_headers(); self.wfile.write(d); return
         if self.path.startswith('/refused/'):   # (the start is given, the rest refused: an address that expired)
             self.send_response(403); self.send_header('Content-Length', '0'); self.end_headers(); return
         # #163: under /pieces/ as YouTube does: only a request for a small piece is answered (and one fails now and then)
@@ -46,6 +57,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
             self.send_response(206); self.send_header('Content-Type', 'video/mp4'); self.send_header('Content-Range', f'bytes {a}-{b}/{size}')
             self.send_header('Content-Length', str(len(d))); self.end_headers(); self.wfile.write(d); return
         return super().do_GET()
+LIVE = {'t0': 0}
 GUARD = {'denied': 0, 'allowed': 0}
 PIECES = {'refused': 0, 'asked': 0}
 class Server(socketserver.ThreadingTCPServer):
@@ -1049,6 +1061,58 @@ def web_refused(c):   # #163: a stream the site refuses after a while (an expire
     c.ok('youtube.com refuses' in (c.get('no') or ''), f'refused each time: {c.get("no")!r}')
 
 @test
+def web_keep(c):   # #163: a jump inside the loaded part of a YouTube video uses what is here: nothing is downloaded again
+    if not os.path.exists(os.path.join(A.media, 'web', 'yt2', 'v.mp4')): return c.ok(True, 'older test media: skipped')
+    if 'flatpak' in A.app: return c.ok(True, 'the stand-in for yt-dlp needs Python, which is not in the sandbox: skipped')
+    d = os.path.join(OUT, c.name); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    fake = stand_in(d, FAKE_YTDLP.replace("/yt/v.mp4'", "/pieces/yt2/v.mp4', 'downloader_options': {'http_chunk_size': 262144}").replace("/yt/a.m4a'", "/pieces/yt2/a.m4a', 'downloader_options': {'http_chunk_size': 262144}"))
+    PIECES.update(refused=0, asked=0, mark0=0, mark1=-1)
+    c.vals, _ = run(c.name, ['wait:300', 'log:(addSources(["https://www.youtube.com/watch?v=keep"]), "add")', 'until:15000:player.time > 1500', 'until:15000:pb.buffered >= 0.999', 'wait:500',
+        f'log:([new XMLHttpRequest()].map(x => (x.open("GET", "{WEB}/mark0"), x.send(), 1)), "n")', 'wait:300',
+        'log:(pb.seekTo(30), "seek")', 'until:12000:player.time > 31000', 'log:(pb.seekTo(5), "seek")', 'until:12000:player.time > 6000 && player.time < 15000', 'log:"f1=" + player.framesShown', 'wait:1500',
+        'log:"s=" + player.time + " " + player.playing + " " + pb.buffered.toFixed(2)', 'log:"f2=" + player.framesShown',
+        f'log:([new XMLHttpRequest()].map(x => (x.open("GET", "{WEB}/mark1"), x.send(), 1)), "n")', 'wait:300'],
+        extra_env={'VLCR_YTDLP': fake, 'FAKE_YTDLP_ARGS': os.path.join(d, 'args.txt'), 'FAKE_YTDLP_WEB': WEB})
+    s = (c.get('s') or '0 false 0').split()
+    c.ok(6000 < int(s[0]) < 15000 and s[1] == 'true' and s[2] == '1.00' and int(c.get('f2') or 0) > int(c.get('f1') or 0), f'forward and back, it goes on, all still here: {s}, frames {c.get("f1")} to {c.get("f2")}')
+    c.ok(PIECES['mark0'] > 5 and PIECES['mark0'] == PIECES['mark1'], f'nothing asked again: {PIECES}')
+
+@test
+def live_tv(c):   # #167: live TV: after a while a jump back goes back by just that, never past what the channel keeps, and the timeline shows the place in it
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = os.path.join(A.media, 'web', 'live'); os.makedirs(d, exist_ok=True)
+    subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=25', '-t', '160', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '50', '-keyint_min', '50', '-sc_threshold', '0',
+                    '-hls_time', '2', '-hls_list_size', '0', '-f', 'hls', '-hls_segment_filename', os.path.join(d, 's%03d.ts'), os.path.join(d, 'all.m3u8')], check=True)
+    LIVE['t0'] = time.time()
+    # (time is counted from the start of what the channel had: with the first jump the place in the picture itself is known too)
+    st = lambda k: f'log:"{k}=" + player.time + " " + player.liveStart + " " + player.length + " " + pb.barTime().toFixed(1) + " " + player.playing'
+    c.vals, _ = run(c.name, ['set:hwDecode="off"', 'wait:300', f'log:(playItem({{ src: "{WEB}/live/ch.m3u8", name: "Live", remote: true, type: "video", channel: true, opts: [] }}), "play")', 'until:40000:player.liveStart > 12000 && player.time > 4000', st('a'),
+        'log:(pb.jumpBy(-5, "x"), "j")', 'log:"o=" + osdText.text', 'wait:1200', st('b'), 'log:(pb.jumpBy(-60, "x"), "j")', 'log:"o2=" + osdText.text', 'wait:1200', st('d'), 'log:"f1=" + player.framesShown', 'wait:1000', 'log:"f2=" + player.framesShown'])
+    v = {k: (c.get(k) or '0 0 0 0 x').split() for k in 'abd'}; n = lambda k, i: float(v[k][i])
+    c.ok(n('a', 1) > 12000 and 34000 <= n('a', 2) <= 44000 and 9 < n('a', 3) <= 40, f'the part the channel keeps has moved on: {v["a"]}')
+    c.ok(-5500 < n('b', 0) - n('a', 0) < 500 and v['b'][4] == 'true' and c.get('o') == 'x', f'5 s back: {v["a"]} to {v["b"]}')
+    c.ok(n('d', 0) >= n('d', 1) - 500 and n('d', 3) < 9 and v['d'][4] == 'true' and 'keeps only the last' in (c.get('o2') or ''), f'60 s back: to the start of it: {v["d"]}, {c.get("o2")!r}')
+    c.ok(int(c.get('f2') or 0) > int(c.get('f1') or 0), f'the picture goes on: {c.get("f1")} to {c.get("f2")}')
+
+@test
+def fs_no_flash(c):   # #168: on the way into full screen the bars never lie over the picture
+    c.vals, _ = run(c.name, PLAY('video.mp4', 1500) + ['log:(pb.trashQueue = [], win.frameSwapped.connect(() => { if (win.fsMode && ((controls.opacity > 0.02 && controls.y < win.height - 1) || (titlebar.opacity > 0.02 && titlebar.y > 1 - titlebar.height))) pb.ab = { a: null, b: null, seen: (pb.ab.seen || 0) + 1 } }), "hook")',
+        'log:(win.toggleFs(), "fs")', 'wait:1200', 'log:"fs=" + win.fsMode + " " + (pb.ab.seen || 0)', 'log:(win.fsBottom = true, "show")', 'wait:600', 'log:"bar=" + (controls.y === win.height - controls.height) + " " + controls.opacity', 'log:(win.toggleFs(), "back")', 'wait:1200',
+        'log:"end=" + win.fsMode + " " + (controls.y === win.height - controls.height) + " " + controls.opacity'])
+    c.eq('fs', 'true 0'); c.eq('bar', 'true 1'); c.eq('end', 'false true 1')
+
+@test
+def fit_controls(c):   # #167: the window that takes a small video's shape stays wide enough for all the controls
+    if not A.ffmpeg: return c.ok(True, 'no ffmpeg: skipped')
+    d = os.path.join(OUT, c.name); os.makedirs(d, exist_ok=True)
+    for n, size in (('wide', '640x360'), ('tall', '360x640')):
+        f = os.path.join(d, n + '.mp4')
+        subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-f', 'lavfi', '-i', f'testsrc=size={size}:rate=25', '-t', '8', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', f], check=True)
+        v, _ = run(c.name + '_' + n, ['set:fitWindow=true', f'playfile:{f}', 'wait:2500', 'log:"r=" + win.width + " " + controls.squeeze + " " + controls.roomy + " " + win.visibility'])
+        r = (v.get('r') or ['0 9 0 0'])[0].split()
+        c.ok(int(r[0]) >= int(r[2]) - 1 and r[1] == '0', f'{n}: {r[0]} px wide, {r[1]} controls hidden (needs {r[2]})')
+
+@test
 def ytdlp_update(c):   # #163: "Update now" gets yt-dlp's newest itself (checked), says when there is nothing newer, and what went wrong
     import hashlib
     if 'flatpak' in A.app: return c.ok(True, 'the sandbox: skipped')
@@ -1291,6 +1355,13 @@ def tv_channels(c):   # #165: channel lists: read (names, groups, user agent), s
     v, _ = run(c.name, ['nowait', 'view:tv', 'wait:700', 'log:"list=" + Channels.list + " " + Channels.count', 'log:(Channels.list = Channels.lists[0].id, "copy=" + Channels.total)', 'log:(Channels.refresh(Channels.list), "r")', 'wait:1200', 'log:"after=" + Channels.total',
                         'log:(Channels.list = "fav", "moved=" + Channels.item(0).src)', 'log:(Channels.remove(Channels.lists[0].id), "left=" + Channels.lists.length + " " + Channels.favourites)'], profile=prof)
     c.vals = v
+    # #167: the list and the group you chose are there again at the next start
+    for x in ('_g1', '_g2'): os.makedirs(os.path.join(OUT, c.name + x), exist_ok=True)
+    p2 = os.path.join(OUT, c.name, 'prof2'); shutil.rmtree(p2, ignore_errors=True); open(lst, 'w', encoding='utf-8').write('\n'.join(rows) + '\n')
+    run(c.name + '_g1', ['nowait', 'view:tv', 'wait:600', f'log:(Channels.add({J(url)}, "Mine"), "a")', 'wait:1200', f'log:(Channels.add({J(url + "?b")}, "Other"), "a")', 'wait:1200', 'log:(Channels.group = "News", "g")', 'wait:300'], profile=p2)
+    g, _ = run(c.name + '_g2', ['nowait', 'view:tv', 'wait:900', 'log:"g=" + Channels.lists.find(l => l.id === Channels.list).name + " " + Channels.group + " " + Channels.count', 'log:(Channels.list = Channels.lists[0].id, "g=" + Channels.group + "|" + Channels.count)',
+                                'log:(Channels.list = Channels.lists[1].id, "g=" + Channels.group)'], profile=p2)
+    c.ok(g.get('g') == ['Other News 2', '|3', 'News'], f'the list and its group stay: {g.get("g")}')
     c.eq('list', 'fav 1'); c.eq('copy', 12003); c.eq('after', 3); c.has('moved', '?moved'); c.eq('left', '0 1')
 
 @test

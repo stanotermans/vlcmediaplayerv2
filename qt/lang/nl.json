@@ -917,7 +917,6 @@
   "Getting the video…": "Video ophalen…",
   "Downloading yt-dlp…": "yt-dlp downloaden…",
   "Updating…": "Bijwerken…",
-  "Update now": "Nu bijwerken",
   "yt-dlp could not be downloaded: %1": "yt-dlp kon niet worden gedownload: %1",
   "Keep me logged in": "Ingelogd blijven",
   "Stores your password on this computer, encrypted by Windows": "Bewaart je wachtwoord op deze computer, versleuteld door Windows",
@@ -925,5 +924,7 @@
   "The connection was broken off each time. Try again in a moment.": "De verbinding werd steeds verbroken. Probeer het zo nog eens.",
   "These subtitles don't seem to belong to this version of the video": "Deze ondertitels lijken niet bij deze versie van de video te horen",
   "Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one.": "Ondertitels downloaden kan met een gratis OpenSubtitles.com-account (20 downloads per dag). Zoeken lukt ook zonder.",
-  "Your password is not stored.": "Je wachtwoord wordt niet bewaard."
+  "Your password is not stored.": "Je wachtwoord wordt niet bewaard.",
+  "Up to date": "Bijgewerkt",
+  "This channel keeps only the last %1": "Deze zender bewaart alleen de laatste %1"
 }

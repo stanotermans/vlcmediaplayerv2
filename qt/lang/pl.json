@@ -918,7 +918,6 @@
   "Getting the video…": "Pobieranie filmu…",
   "Downloading yt-dlp…": "Pobieranie yt-dlp…",
   "Updating…": "Aktualizowanie…",
-  "Update now": "Aktualizuj teraz",
   "yt-dlp could not be downloaded: %1": "Nie udało się pobrać yt-dlp: %1",
   "Keep me logged in": "Nie wylogowuj mnie",
   "Stores your password on this computer, encrypted by Windows": "Zapisuje hasło na tym komputerze, zaszyfrowane przez Windows",
@@ -926,5 +925,7 @@
   "The connection was broken off each time. Try again in a moment.": "Połączenie było za każdym razem przerywane. Spróbuj ponownie za chwilę.",
   "These subtitles don't seem to belong to this version of the video": "Te napisy chyba nie pasują do tej wersji filmu",
   "Downloading subtitles needs a free OpenSubtitles.com account (20 downloads per day). Searching works without one.": "Pobieranie napisów wymaga darmowego konta OpenSubtitles.com (20 pobrań dziennie). Wyszukiwanie działa bez konta.",
-  "Your password is not stored.": "Twoje hasło nie jest zapisywane."
+  "Your password is not stored.": "Twoje hasło nie jest zapisywane.",
+  "Up to date": "Aktualne",
+  "This channel keeps only the last %1": "Ten kanał przechowuje tylko ostatnie %1"
 }

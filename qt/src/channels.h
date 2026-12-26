@@ -4,6 +4,7 @@
 // Kept in <data>/channels: lists.json (the lists, the favourites) and each list's last copy, refreshed once a day.
 #pragma once
 #include <QAbstractListModel>
+#include <QHash>
 #include <QNetworkAccessManager>
 #include <QSet>
 #include <QVariantMap>
@@ -77,5 +78,7 @@ private:
   QVariantList m_groups;
   qsizetype m_shown = 0;               // how many channels the groups were last counted over
   QString m_list, m_group, m_query;
+  QHash<QString, QString> m_chosen;    // #167: the group you chose last in each list, kept for the next start
+  void takeGroup() { m_group = m_chosen.value(m_list); }
   QNetworkAccessManager m_net;
 };

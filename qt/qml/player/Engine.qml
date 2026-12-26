@@ -112,7 +112,7 @@ QtObject {
     // #145: no damaged frames. After a seek or a resume, frames whose reference frames are missing come out with gray
     // blocks (what FFmpeg fills in); VLC shows them by default. Without them the last good picture stays until a whole one.
     // Files only: a stream that loses data (IPTV, a weak connection) is better with a few damaged blocks than a frozen picture.
-    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(src) || /^file:/i.test(src)) o.push(":no-avcodec-corrupted");
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(src) || /^file:/i.test(src) || ctl.pb.webLink(ctl.library.item(src) || { src: src, remote: true })) o.push(":no-avcodec-corrupted");   // (#163: YouTube comes in whole too)
     if (byFfmpeg(src)) o.push(":vlcr-ffmpeg=" + ((ctl.library.item(src) || {}).duration || 0));   // #66: converted by FFmpeg
     // #126: deinterlacing off / on (default: libVLC decides), sound only (no picture is decoded), and power saving
     // (H.264's in-loop filter skipped, the decoder's faster shortcuts on, no post-processing)

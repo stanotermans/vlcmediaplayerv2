@@ -17,14 +17,16 @@ Rectangle {
   readonly property bool compact: ctl.compact
   // #168: in a small window the timeline keeps at least 120 px: first the speed button goes, then the quality, then the
   // volume bar (its button stays, and so do their keys)
-  readonly property int squeeze: {
-    if (compact) return 0;
+  readonly property int squeeze: fits.n
+  readonly property int roomy: fits.w     // #167: the width where all of them fit
+  readonly property var fits: {
+    if (compact) return { n: 0, w: 0 };
     const w = (k, px) => c[k] !== false ? px : 0, few = w("volume", 96), speedW = w("speed", 50), qualW = quality.wanted ? quality.width + 6 : 0;
     let room = width - 26 - w("prevnext", 72) - w("play", 52) - w("time", 152) - w("volume", 36) - few - speedW - qualW
                - (c.audio !== false || c.subs !== false ? 7 : 0) - ["audio", "subs", "settings", "queue", "library"].reduce((n, k) => n + w(k, 36), 0);
-    let n = 0;
+    let n = 0; const all = Math.ceil(width - room + 120);
     for (const x of [speedW, qualW, few]) { if (room >= 120) break; room += x; n++; }
-    return n;
+    return { n: n, w: all };
   }
   height: compact ? 60 : 52; color: Theme.bg
   Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.edge }
@@ -53,7 +55,7 @@ Rectangle {
                  tip: parent.skip ? qsTr("Forward %1 s").arg(parent.skip) : qsTr("Next (N)")
                  onClicked: parent.skip ? root.pb.jumpBy(parent.skip, "+" + parent.skip + " s") : root.pb.step(1) }
     T { visible: root.c.time !== false && !root.compact; width: 70; horizontalAlignment: Text.AlignHCenter; anchors.verticalCenter: parent.verticalCenter
-        text: root.pb.fmt(root.player.time / 1000); color: Theme.muted; px: 12; font.features: { "tnum": 1 } }
+        text: root.pb.fmt(root.pb.barTime()); color: Theme.muted; px: 12; font.features: { "tnum": 1 } }
   }
   Row {
     id: rightCtl
@@ -96,7 +98,7 @@ Rectangle {
     }
     T {   // #69: a click switches between the length and the time left ("-00:53"), like VLC; the choice is kept
       visible: root.c.time !== false; width: root.compact ? 56 : 70; horizontalAlignment: Text.AlignHCenter; anchors.verticalCenter: parent.verticalCenter
-      text: Settings.values.showRemaining ? "-" + root.pb.fmt(Math.max(0, root.pb.curDur() - root.player.time / 1000)) : root.pb.fmt(root.pb.curDur())
+      text: Settings.values.showRemaining ? "-" + root.pb.fmt(Math.max(0, root.pb.curDur() - root.pb.barTime())) : root.pb.fmt(root.pb.curDur())
       color: tm.containsMouse ? Theme.text : Theme.muted; px: 12; font.features: { "tnum": 1 }
       MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                   onClicked: Settings.set("showRemaining", !Settings.values.showRemaining) }
