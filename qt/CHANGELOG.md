@@ -1,3 +1,9 @@
+## 3.2.53
+- 🪟 **Open files in a new window** (#176): a new setting in *Settings → Interface*. With it on, a file you open from a folder gets its own window, and what plays goes on. Files you open together share one window. It is off by default: a file then opens in the window that is already there, as before.
+- 🌐 **Files on a server: `ftp://`, `sftp://` and `smb://` links** (#177): *Open network stream* refused them, although the player can read them. A name and password go in the link: `ftp://name:password@server/film.mkv`.
+- 🌍 **The interface is translated again**: more than 200 newer texts were still English in Dutch, German, French, Spanish, Italian, Portuguese and Polish, such as the window for converting, the extensions and the explanations of many settings.
+- 🛡️ **AVG and Avast**: they try a new version in a sandbox before its first start, and there the sound output of libVLC crashed. Vela now notices this and uses another output.
+
 ## 3.2.52
 - 📺 **Live TV: jumping back works** (#167): after watching for a while, 10 seconds back could land somewhere else, because a channel keeps only its last seconds or minutes and Vela counted from the wrong place. Jumps are now exact, the timeline shows where you are in what the channel keeps, and Vela says so when you want to go further back than that. With decoding on the graphics card, a jump could also give a green picture or one that stood still: libVLC's video output is now started again with the new decoder.
 - 📺 **TV channels: your list and group stay** (#167): after a restart you are back in the group you chose, for each list.

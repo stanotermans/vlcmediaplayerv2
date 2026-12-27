@@ -282,17 +282,17 @@ C.ApplicationWindow {
     if (a === "files") filesDlg.open();
     else if (a === "folder") folderDlg.open();
     else if (a === "addfolder") mediaFolderDlg.open();
-    else if (a === "url") dialog("dialogs/Network.qml", {}, r => {
-      if (!r) return;
-      const list = r.urls.split(/\s+/).map(s => s.trim()).filter(u => /^(https?|rtsp|rtmp|mms):\/\//i.test(u));
-      if (!list.length) return osd(qsTr("No valid URL entered"));
-      Settings.set("networkHistory", list.concat((Settings.values.networkHistory || []).filter(u => list.indexOf(u) < 0)).slice(0, 30));
-      if (r.name.trim()) library.createPlaylist(r.name.trim(), list, "");
-      if (r.extra) { const x = Object.assign({}, en.extra); list.forEach(u => x[u] = r.extra); en.extra = x; }
-      addSources(list);
-    });
+    else if (a === "url") dialog("dialogs/Network.qml", {}, r => { if (r) openLinks(r); });
     else if (a === "newpl") newPlaylist();
     else if (a === "importpl") importDlg.open();
+  }
+  function openLinks(r) {   // what "Open network stream" was given
+    const list = r.urls.split(/\s+/).filter(u => System.isLink(u));
+    if (!list.length) return osd(qsTr("No valid URL entered"));
+    Settings.set("networkHistory", list.concat((Settings.values.networkHistory || []).filter(u => list.indexOf(u) < 0)).slice(0, 30));
+    if (r.name.trim()) library.createPlaylist(r.name.trim(), list, "");
+    if (r.extra) { const x = Object.assign({}, en.extra); list.forEach(u => x[u] = r.extra); en.extra = x; }
+    addSources(list);
   }
   function newPlaylist(then) {
     dialog("dialogs/NewPlaylist.qml", { library: library }, r => {
@@ -745,6 +745,15 @@ C.ApplicationWindow {
   Connections {
     target: System
     function onOpenPaths(paths, opts) { player.log("opened by another start: " + paths.join(", ")); win.raiseMain(); if (paths.length) { en.addSrcOpts(opts || {}); win.queueList = null; win.addSources(paths); } }
+    // #176: files chosen together with the one this window started with: after it, by name
+    function onOpenMore(paths, opts) {
+      en.addSrcOpts(opts || {});
+      if (!win.current) { win.queueList = null; win.addSources(paths); return; }
+      const added = library.addSources(paths, true, paths.some(s => /\.(m3u8?|xspf|pls)$/i.test(s))).map(s => library.item(s)), cur = win.current.src;
+      const q = (win.queueList || [win.current]).concat(added.filter(i => i.src !== cur));
+      const at = q.findIndex(i => i.src === cur);
+      win.queueList = q.slice(0, at + 1).concat(q.slice(at + 1).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })));
+    }
     function onMediaButton(b) {
       if (b === "play" || b === "pause") pb.runAction("playPause", true);
       else if (b === "next") pb.runAction("next", true);
@@ -779,6 +788,7 @@ C.ApplicationWindow {
       if ((Settings.values.startWindow || "last") === "last" && r && r.w >= 400 && r.h >= 300
           && Qt.application.screens.some(s => r.x + 80 < s.virtualX + s.width && r.x + r.w - 80 > s.virtualX && r.y >= s.virtualY - 8 && r.y + 40 < s.virtualY + s.height)) {
         win.width = r.w; win.height = r.h; win.x = r.x; win.y = r.y;
+        if (extraWindow) { win.x += 36; win.y += 36; }   // #176: not exactly over the other one
       }
     }
     const startMode = Settings.values.startWindow || "last";   // #148
@@ -809,7 +819,7 @@ C.ApplicationWindow {
       if (mc.status === Component.Ready) mc.createObject(win, { ctl: win }); else console.warn(mc.errorString());
     }
     if (opened.length) Qt.callLater(() => { en.addSrcOpts(System.startOptions()); queueList = null; addSources(opened); });   // (#128: with their VLC options)
-    if (Settings.values.autoUpdate !== false && !shotPath && selfUpdates) updateTimer.start();
+    if (Settings.values.autoUpdate !== false && !shotPath && selfUpdates && !extraWindow) updateTimer.start();
     sideHidden = !!Settings.values.sideHidden;   // #91
     if (startFolder) Settings.set("mediaFolders", [startFolder]);
     // Android (#53): the phone's own media folders, and Android's question for access to them

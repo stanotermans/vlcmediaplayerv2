@@ -5,6 +5,7 @@
 #pragma once
 #include <QAbstractListModel>
 #include <QHash>
+#include "jsonmerge.h"
 #include <QNetworkAccessManager>
 #include <QSet>
 #include <QVariantMap>
@@ -68,6 +69,7 @@ private:
   QString cacheFile(const QString &id) const { return root() + "/" + id + ".m3u"; }
   int indexOf(const QString &id) const;
   void save() const;
+  mutable JsonMerge::File m_store;   // #176
   void show();                         // the chosen list's channels into the model
   void filter();
   void received(const QString &id, const QByteArray &data, const QString &error);

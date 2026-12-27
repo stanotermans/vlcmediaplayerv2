@@ -14,6 +14,8 @@ Column {
                  Toggle { path: "cleanTitles" } }
     SettingRow { label: "Window at start"; info: "As last time: the size, place and maximised or not, as you left it."   // #148
                  Select { path: "startWindow"; options: [["last", "As last time"], ["maximized", "Maximized"], ["normal", "Normal size"]] } }
+    SettingRow { label: "Open files in a new window"; info: "A file you open from a folder gets its own window, and what plays goes on. Off: it opens in the window that is already there."   // #176
+                 shown: !Theme.mobile; Toggle { path: "newWindow" } }
     SettingRow { label: "Picture-in-picture button in the title bar"; info: "Next to the window buttons while a video plays."; Toggle { path: "titlePip" } }   // #143
     SettingRow { label: "Call the music section \"Audio\""; Toggle { path: "audioLabel" } }
     SettingRow { label: "Rounded window corners"; info: "Windows 11 rounds window corners automatically."; shown: Qt.platform.os === "windows"

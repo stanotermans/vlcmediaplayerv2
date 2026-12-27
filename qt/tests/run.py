@@ -5,7 +5,7 @@
 #   python qt/tests/run.py <app> <test media (make-media.sh)> [--vlc <libVLC folder>] [--ffmpeg <ffmpeg>]
 #                          [--soundfont <sf2/sf3>] [--out <folder>] [name …]
 # The app's own libVLC, FFmpeg and SoundFont are used when it is a packaged app; for a development build pass them.
-import argparse, functools, re, http.server, json, os, shutil, socketserver, subprocess, sys, tempfile, threading, time
+import argparse, functools, re, http.server, json, os, shutil, socket, socketserver, subprocess, sys, tempfile, threading, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument('app'); ap.add_argument('media')
@@ -74,6 +74,7 @@ def run(name, steps, extra_env=None, profile=None, _again=0):
     prof = profile or os.path.join(OUT, name, 'profile')
     if not profile: shutil.rmtree(prof, ignore_errors=True)   # every test starts from a fresh profile
     os.makedirs(prof, exist_ok=True)
+    os.makedirs(os.path.join(OUT, name), exist_ok=True)
     log = os.path.join(OUT, name, 'log.txt')
     if os.path.exists(log): os.remove(log)
     ms = 1500 + sum(int(s[5:]) if s.startswith('wait:') else 60 if s.startswith('set:') else 500 for s in steps)
@@ -87,7 +88,7 @@ def run(name, steps, extra_env=None, profile=None, _again=0):
     env.update(extra_env or {})
     for k in [k for k, v in env.items() if v is None]: env.pop(k)   # (None: leave that variable out)
     cmd = [A.app] if not A.app.endswith('.app') else [os.path.join(A.app, 'Contents', 'MacOS', os.path.basename(A.app)[:-4])]
-    cmd += env.pop('ARGS', '').split()   # (extra_env ARGS: arguments for the app)
+    args = env.pop('ARGS', ''); cmd += args.strip('\n').split('\n') if '\n' in args else args.split()   # (extra_env ARGS: arguments for the app; one per line when they hold spaces)
     p = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try: out = p.communicate(timeout=(ms + extra) / 1000 + 60)[0]
     except subprocess.TimeoutExpired:   # it hangs: what its threads do (macOS), and what it printed
@@ -1484,6 +1485,38 @@ def handover_hang(c):   # #131: a running Vela that doesn't answer (closing, han
     c.ok('did not answer' in line and 'window shown' in line, f'second start opened its own window: {line!r} ({took:.1f} s)')
 
 @test
+def new_window(c):   # #176: with "Open files in a new window" a file gets a window beside the one that plays, files chosen together share one, and neither window wipes what the other keeps
+    srv, prof, got = 'vela-new-%d' % os.getpid(), os.path.join(OUT, c.name, 'profile'), {}
+    shutil.rmtree(prof, ignore_errors=True); os.makedirs(prof)
+    json.dump({'newWindow': True}, open(os.path.join(prof, 'settings.json'), 'w'))
+    video, song, clip = (os.path.join(OUT, c.name, n) for n in ('one.mp4', 'two.mp4', 'three.mp4'))
+    for f in (video, song, clip): shutil.copy(os.path.join(MEDIA, 'video.mp4'), f)
+    def start(k, steps, *files):
+        def go(): got[k] = run(c.name + '-' + k, steps, extra_env={'VLCR_SERVER': srv, 'ARGS': '\n'.join(files) + '\n' if files else ''}, profile=prof)[0]
+        t = threading.Thread(target=go); t.start(); return t
+    kept = lambda k: ['log:(library.setPosition(%r, %d), library.createPlaylist(%r, [%r], ""), Settings.set(%r, true), "kept")' % (k + '.mkv', len(k), 'List ' + k, k + '.mkv', 'test' + k)]
+    a = start('a', ['wait:7000'] + kept('A') + ['wait:3000', 'log:"src=" + win.current.name + " " + player.playing'], video); time.sleep(4)
+    b = [start(k, ['wait:4500'] + kept('B') + ['log:"src=" + (win.queueList || []).map(i => i.name).sort().join(" ") + " " + player.playing', 'wait:9000', 'log:"end=" + win.visible'], f) for k, f in (('b', song), ('c', clip))]
+    a.join(); time.sleep(1.5)
+    t0 = time.time(); start('d', ['wait:3000', 'log:"own=true"']).join(); took = time.time() - t0
+    for t in b: t.join()
+    c.ok((got['a'].get('src') or [''])[0] in ('one true', 'one.mp4 true'), f"the first window keeps playing its own file: {got['a'].get('src')}")
+    wins = [k for k in 'bc' if got[k].get('src')]
+    c.ok(len(wins) == 1 and got[wins[0]]['src'][0].replace('.mp4', '') == 'three two true', f"two files opened together: one window with both: {[got[k].get('src') for k in 'bc']}")
+    c.ok(not got['d'] and took < 4, f"started again after the first window closed: the other window answers ({took:.1f} s, {got['d']})")
+    lib = json.load(open(os.path.join(prof, 'library.json'), encoding='utf-8')); st = json.load(open(os.path.join(prof, 'settings.json'), encoding='utf-8'))
+    c.ok({'A.mkv', 'B.mkv'} <= set(lib['positions']), f"positions of both: {list(lib['positions'])}")
+    c.ok({'List A', 'List B'} <= {p['name'] for p in lib['playlists']}, f"playlists of both: {[p['name'] for p in lib['playlists']]}")
+    c.ok(st.get('testA') is True and st.get('testB') is True, f"settings of both: {st.get('testA')} {st.get('testB')}")
+
+@test
+def new_window_mac(c):   # #176: macOS gives opened files to the Vela that runs, which starts another one for them (with the setting on)
+    c.vals, _ = run(c.name, ['wait:2500', 'log:(System.testFileOpen(["/x/a.mp4", "/x/b.mp4"]), "off")', 'wait:900', 'set:newWindow=true', 'wait:600', 'log:(System.testFileOpen(["/x/c.mp4", "/x/d.mp4"]), "on")', 'wait:900'],
+                    extra_env={'VLCR_SERVER': 'vela-open-%d' % os.getpid(), 'VLCR_TEST_START': '1'})
+    v = [x.replace('\\', '/') for x in c.vals.get('started', [])]
+    c.ok(v == ['/x/c.mp4|/x/d.mp4'], f'one start for the two files, only with the setting on: {v}')
+
+@test
 def mouse_buttons(c):   # #124: right and middle click actions in the player
     c.vals, _ = run(c.name, PLAY('video.mp4', 1500) + ['log:(playerView.mouseAction("mute"), "muted=" + player.muted)',
                     'log:(playerView.mouseAction("play"), "x")', 'wait:600', 'log:"playing=" + player.playing'])
@@ -1880,6 +1913,87 @@ def os_keep(c):   # #174: "Keep me logged in": a login that has run out is renew
     good.clear()                                                         # (the password was changed)
     v3, _ = run(c.name + '3', ['wait:500', hook] + get + end, profile=prof, extra_env=env); srv.shutdown()
     if can: c.ok(v3.get('d') == ['expired'] and v3.get('u') == [' true'] and '"pw"' not in open(store).read() and len(logins) == 3, f'refused: forgotten, and asked: {v3} {len(logins)}')
+
+class Ftp(socketserver.ThreadingTCPServer):   # a small FTP server (#177): one folder, read only; asked = the commands it got
+    daemon_threads = True
+    def __init__(self, root, user=None, pw=None): self.root, self.user, self.pw, self.asked = root, user, pw, []; super().__init__(('127.0.0.1', 0), FtpLine)
+    def handle_error(self, *a): pass
+class FtpLine(socketserver.StreamRequestHandler):
+    def handle(self):
+        s, data, rest, name = self.server, None, 0, ''
+        say = lambda t: self.wfile.write((t + '\r\n').encode())
+        say('220 ready')
+        for line in self.rfile:
+            cmd, _, arg = line.decode('utf-8', 'replace').strip().partition(' '); cmd = cmd.upper(); s.asked.append((cmd + ' ' + arg).strip())
+            f = os.path.join(s.root, os.path.basename(arg))
+            if cmd == 'USER': name = arg; say('331 password')
+            elif cmd == 'PASS': say('230 in' if s.user is None or (name, arg) == (s.user, s.pw) else '530 no')
+            elif cmd == 'TYPE': say('200 ok')
+            elif cmd == 'CWD': say('250 ok' if arg in ('/', '') else '550 not a folder')
+            elif cmd == 'SIZE': say(f'213 {os.path.getsize(f)}' if os.path.isfile(f) else '550 no such file')
+            elif cmd in ('EPSV', 'PASV'):
+                if data: data.close()
+                data = socket.create_server(('127.0.0.1', 0)); port = data.getsockname()[1]
+                say(f'229 ok (|||{port}|)' if cmd == 'EPSV' else f'227 ok (127,0,0,1,{port >> 8},{port & 255})')
+            elif cmd == 'REST': rest = int(arg); say('350 ok')
+            elif cmd == 'RETR' and data and os.path.isfile(f):
+                say('150 here'); con = data.accept()[0]
+                try:
+                    with open(f, 'rb') as h, con: h.seek(rest); shutil.copyfileobj(h, con.makefile('wb'))
+                except OSError: pass                                     # (the player jumped: it hangs up)
+                rest = 0; say('226 done')
+            elif cmd == 'QUIT': say('221 bye'); break
+            else: say('502 not here')
+
+@test
+def ftp(c):   # #177: a file on an FTP server through Open network stream, without and with a name and password; it can jump; other text is refused
+    open_, pw = Ftp(MEDIA), Ftp(MEDIA, 'me', 'pa55')
+    for s in (open_, pw): threading.Thread(target=s.serve_forever, daemon=True).start()
+    a, b = ('ftp://127.0.0.1:%d/video.mp4' % open_.server_address[1]), ('ftp://me:pa55@127.0.0.1:%d/video.mp4' % pw.server_address[1])
+    go = lambda u: f'log:(openLinks({{ urls: {js(u)}, name: "", extra: "" }}), "go")'
+    look = lambda k: f'log:"{k}=" + player.playing + " " + (player.framesShown > 10) + " " + (player.length > 3000)'
+    c.vals, _ = run(c.name, ['wait:500', 'log:"clip=" + System.clipboardLinks()', 'log:"is=" + ["ftp://h/a.mkv", "ftps://h/a", "sftp://u@h/a", "smb://h/s/a", "https://h", "RTSP://h/a", "file:///C:/a", "javascript:1", "hello", "dvd:///C:/"].map(u => System.isLink(u) ? 1 : 0).join("")',
+        go(a), 'until:9000:player.framesShown > 10 && player.length > 3000', look('open'), 'log:"name=" + current.name',
+        'log:(player.seek(player.length * 0.6), "jump")', 'wait:1500', 'log:"at=" + (player.time >= player.length * 0.55) + " " + player.playing',
+        go(b), 'until:9000:player.framesShown > 10 && player.length > 3000 && current.src.indexOf("me:") > 0', look('login')], extra_env={'VLCR_CLIPBOARD': a})
+    for s in (open_, pw): s.shutdown()
+    c.eq('clip', a); c.eq('is', '1111110000'); c.eq('open', 'true true true'); c.eq('at', 'true true'); c.eq('login', 'true true true')
+
+@test
+def no_session_volume(c):   # Windows refuses the sound session's volume (AVG's sandbox): libVLC plays through DirectSound instead of crashing
+    if sys.platform != 'win32': return
+    c.vals, _ = run(c.name, PLAY('video.mp4', 2500) + ['log:"p=" + player.playing + " " + (player.framesShown > 10) + " " + player.audioTracks().filter(t => t.id >= 0).length', 'log:"heard=" + (player.stats().playedAudio || 0)'], extra_env={'VLCR_TEST_NO_VOLUME': '1'})
+    c.eq('p', 'true true 1')
+
+@test
+def translations(c):   # every text of the interface is in every language: the same texts in each file, and none that the code has and they don't
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); S = r'"(?:[^"\\]|\\.)*"'
+    langs = {f[:-5]: json.load(open(os.path.join(root, 'lang', f), encoding='utf-8')) for f in os.listdir(os.path.join(root, 'lang')) if f.endswith('.json')}
+    def ways(d):   # as i18n.cpp: "{n} items" is also "%1 items"
+        out = set(d)
+        for k in d:
+            names = list(dict.fromkeys(re.findall(r'\{(\w+)\}', k)))
+            for i, n in enumerate(names): k = k.replace('{' + n + '}', f'%{i + 1}')
+            out.add(k)
+        return out
+    texts, NAMES = {}, {'MIDI', 'SoundFont', 'SoundFonts', 'Vela Player', 'Vela Player Pro', 'DVD', 'yt-dlp', 'Firefox', 'Chrome', 'Edge', 'Brave', 'Opera', 'Vivaldi', 'UTF-8', 'PNG', 'JPG'}
+    for d, _, files in list(os.walk(os.path.join(root, 'qml'))) + list(os.walk(os.path.join(root, 'src'))):
+        for f in files:
+            if not f.endswith(('.qml', '.cpp')) or f == 'ComponentsPage.qml': continue
+            src = re.sub(r'(?m)^\s*//.*$', '', open(os.path.join(d, f), encoding='utf-8').read())
+            found = re.findall(r'(?:qsTr|\btr)\(\s*(' + S + r')\s*[),]', src)
+            if f.endswith('.qml'):
+                found += re.findall(r'\b(?:label|info|title|placeholder|okLabel|cancelLabel)\s*:\s*(' + S + r')\s*(?=[;,}\n/])', src)
+                for o in re.findall(r'options\s*:\s*(\[\[.*?\]\])', src, re.S): found += re.findall(r'\[\s*(?:"[^"]*"|[-\w.]+)\s*,\s*(' + S + ')', o)
+            for x in found:
+                k = json.loads(x)
+                if k not in NAMES and re.search('[A-Za-z]{2}', k) and not re.match(r'(Ctrl|Shift|Alt)\b|https?:', k): texts.setdefault(k, f)
+    c.ok(len(texts) > 800 and len(langs) == 7, f'looked at {len(texts)} texts, {len(langs)} languages')
+    for l, d in sorted(langs.items()):
+        have = ways(d); gone = [f'{k[:60]!r} ({f})' for k, f in texts.items() if k not in have]
+        c.ok(not gone, f'{l}: {len(gone)} without a translation: {"; ".join(gone[:12])}')
+        ph = lambda x: set(re.findall(r'\{\w+\}|%\d', x)); odd = [k[:50] for k, v in d.items() if ph(k) != ph(v)]
+        c.ok(not odd, f'{l}: a translation without its place for a number or name: {odd[:8]}')
 
 # ---------- run ----------
 # a first start: libVLC makes its plugin cache, Windows and macOS look at the new program; later starts are quicker

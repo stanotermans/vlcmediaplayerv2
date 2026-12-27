@@ -39,6 +39,7 @@
   "navExpanded": false,
   "autoHideSide": true,
   "fitWindow": true,
+  "newWindow": false,
   "hdrToSdr": true,
   "miniPlayer": true,
   "seekPreview": true,

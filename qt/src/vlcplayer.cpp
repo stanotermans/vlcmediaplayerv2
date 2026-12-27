@@ -32,6 +32,8 @@
 #include <QAbstractVideoBuffer>
 #ifdef _WIN32
 #include <windows.h>
+#include <mmdeviceapi.h>
+#include <audiopolicy.h>
 #else
 #include <dlfcn.h>
 #endif
@@ -156,6 +158,27 @@ static QList<QPair<QByteArray, QPair<int, double>>> fxParams;
 // #131: libVLC's DLLs and libvlc_new, without touching the player (it may run on a worker thread). On some PCs this
 // sometimes takes 15–45 seconds (a virus scanner checking libVLC's files, a slow disk after waking up); on the
 // interface's thread the window stayed away all that time.
+#ifdef _WIN32
+// libVLC 3's audio output for Windows (mmdevice) crashes when Windows refuses the volume of its sound session: it goes on
+// with a pointer that was never set. That happens in AVG's and Avast's sandbox, which tries a program they don't know yet
+// before it may start. The same question is asked here first; when it is refused, libVLC gets its older output (DirectSound).
+static bool sessionVolumeRefused() {
+  if (qEnvironmentVariableIsSet("VLCR_TEST_NO_VOLUME")) return true;   // (testing)
+  const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+  bool refused = false;
+  IMMDeviceEnumerator *e = nullptr; IMMDevice *d = nullptr; IAudioSessionManager *m = nullptr; ISimpleAudioVolume *v = nullptr;
+  if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), reinterpret_cast<void **>(&e)))
+      && SUCCEEDED(e->GetDefaultAudioEndpoint(eRender, eConsole, &d))
+      && SUCCEEDED(d->Activate(__uuidof(IAudioSessionManager), CLSCTX_ALL, nullptr, reinterpret_cast<void **>(&m))))
+    refused = FAILED(m->GetSimpleAudioVolume(nullptr, FALSE, &v));
+  if (!refused && v) v->Release();
+  if (m) m->Release();
+  if (d) d->Release();
+  if (e) e->Release();
+  if (SUCCEEDED(co)) CoUninitialize();
+  return refused;
+}
+#endif
 static libvlc_instance_t *startLib(const QStringList &startArgs, bool quiet, QString *err) {
 #ifdef _WIN32
   QString dir = qEnvironmentVariable("VLCR_VLC", QCoreApplication::applicationDirPath() + "/vlc");
@@ -252,6 +275,7 @@ static libvlc_instance_t *startLib(const QStringList &startArgs, bool quiet, QSt
   bool cacheReset = false;
   if (!cacheOk) { QFile f(cacheNote); cacheReset = f.open(QIODevice::WriteOnly | QIODevice::Append); }
   if (cacheReset) keep << "--reset-plugins-cache";
+  if (sessionVolumeRefused()) { keep << "--aout=directsound"; writeLog(1, "Windows refuses the volume of a sound session: libVLC plays through DirectSound"); }
 #endif
   QList<QByteArray> all = keep;
   for (const QString &a : startArgs) all << a.toUtf8();

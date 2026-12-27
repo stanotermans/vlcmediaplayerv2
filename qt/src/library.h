@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QHash>
 #include <QObject>
+#include "jsonmerge.h"
 #include <QSet>
 #include <QThreadPool>
 #include <QTimer>
@@ -117,6 +118,7 @@ private:
   QVariantMap readPlaylist(const QString &file) const;
   void changed();                              // items changed: tell QML (at most every 250 ms) and save
   void save();
+  JsonMerge::File m_store;   // #176
   QString dataDir() const;
 
   QVariantList m_items, m_playlists;

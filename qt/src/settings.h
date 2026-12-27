@@ -3,6 +3,7 @@
 // Settings.values (which changes with every set).
 #pragma once
 #include <QObject>
+#include "jsonmerge.h"
 #include <QTimer>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
@@ -28,5 +29,6 @@ private:
   QVariantMap m_values, m_defaults;
   QStringList m_accents;
   QString m_file;
+  JsonMerge::File m_store;   // #176
   QTimer m_saveTimer;
 };

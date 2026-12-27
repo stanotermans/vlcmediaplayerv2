@@ -23,7 +23,9 @@ static QString idOf(const QString &where) { return QString::fromLatin1(QCryptogr
 Channels::Channels(QObject *parent) : QAbstractListModel(parent) {
   QFile f(root() + "/lists.json");
   if (!f.open(QIODevice::ReadOnly)) return;
-  const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+  const QByteArray raw = f.readAll(); f.close();
+  const QJsonObject o = QJsonDocument::fromJson(raw).object();
+  m_store.loaded(raw, o);
   for (const QJsonValue &v : o["lists"].toArray()) {
     List l; l.where = v["where"].toString(); l.id = idOf(l.where); l.name = v["name"].toString(); l.ext = v["ext"].toString(); l.updated = qint64(v["updated"].toDouble());
     if (!l.where.isEmpty() && indexOf(l.id) < 0) m_lists << l;
@@ -55,8 +57,7 @@ void Channels::save() const {
   for (const Channel &c : m_favs)
     fs << QJsonObject{ { "name", c.name }, { "url", c.url }, { "logo", c.logo }, { "tvgId", c.tvgId }, { "userAgent", c.userAgent }, { "referrer", c.referrer },
                        { "radio", c.radio }, { "groups", QJsonArray::fromStringList(c.groups) } };
-  QSaveFile f(root() + "/lists.json");
-  if (f.open(QIODevice::WriteOnly)) { f.write(QJsonDocument(QJsonObject{ { "lists", ls }, { "favourites", fs }, { "list", m_list }, { "groups", gs } }).toJson()); f.commit(); }
+  m_store.write(root() + "/lists.json", QJsonObject{ { "lists", ls }, { "favourites", fs }, { "list", m_list }, { "groups", gs } }, QJsonDocument::Indented);
 }
 
 // ---------- reading a list ----------

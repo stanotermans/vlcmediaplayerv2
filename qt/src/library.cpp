@@ -297,7 +297,9 @@ void Library::load() {
                     QVariantMap{ { "name", "Anime to Watch" }, { "srcs", QStringList() }, { "cover", QString() } } };
     emit playlistsChanged(); System::mark("library read"); return;
   }
-  const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+  const QByteArray raw = f.readAll(); f.close();
+  const QJsonObject o = QJsonDocument::fromJson(raw).object();
+  m_store.loaded(raw, o);
   m_playlists = o["playlists"].toArray().toVariantList();
   m_recent = o["recent"].toVariant().toStringList();
   for (const auto &w : o["watched"].toArray()) m_watched[w.toString()] = true;
@@ -321,10 +323,13 @@ void Library::save() {
   o["positions"] = QJsonObject::fromVariantMap(m_positions);
   o["bookmarks"] = QJsonObject::fromVariantMap(m_bookmarks);
   o["names"] = QJsonObject::fromVariantMap(m_names);
-  QSaveFile f(dataDir() + "/library.json");
-  if (f.open(QIODevice::WriteOnly)) { f.write(QJsonDocument(o).toJson(QJsonDocument::Compact)); f.commit(); }
+  const bool others = m_store.write(dataDir() + "/library.json", o, QJsonDocument::Compact);
   QJsonObject cache;   // only the files that are still in the library
   for (auto it = m_probeCache.cbegin(); it != m_probeCache.cend(); ++it) if (m_index.contains(it.key())) cache[it.key()] = QJsonObject::fromVariantMap(it.value());
+  if (others) {   // #176: what another window read of its own files stays too
+    QFile r(dataDir() + "/probe-cache.json");
+    if (r.open(QIODevice::ReadOnly)) { const QJsonObject d = QJsonDocument::fromJson(r.readAll()).object(); for (auto it = d.begin(); it != d.end(); ++it) if (!cache.contains(it.key())) cache[it.key()] = it.value(); }
+  }
   QSaveFile c(dataDir() + "/probe-cache.json");
   if (c.open(QIODevice::WriteOnly)) { c.write(QJsonDocument(cache).toJson(QJsonDocument::Compact)); c.commit(); }
 }

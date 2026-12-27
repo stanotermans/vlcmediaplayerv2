@@ -42,8 +42,10 @@ Settings::Settings(QObject *parent) : QObject(parent) {
   m_file = dir + "/settings.json";
   QFile f(m_file);
   QVariantMap stored;
-  if (f.open(QIODevice::ReadOnly)) stored = QJsonDocument::fromJson(f.readAll()).object().toVariantMap();
+  QByteArray raw;
+  if (f.open(QIODevice::ReadOnly)) { raw = f.readAll(); f.close(); stored = QJsonDocument::fromJson(raw).object().toVariantMap(); }
   m_values = merge(m_defaults, stored);
+  m_store.loaded(raw, QJsonObject::fromVariantMap(m_values));
   m_saveTimer.setSingleShot(true); m_saveTimer.setInterval(150);
   connect(&m_saveTimer, &QTimer::timeout, this, &Settings::save);
 }
@@ -60,8 +62,5 @@ void Settings::set(const QString &path, const QVariant &value) {
 }
 void Settings::reset(const QString &path) { set(path, defaultValue(path)); }
 void Settings::save() {
-  QSaveFile f(m_file);
-  if (!f.open(QIODevice::WriteOnly)) return;
-  f.write(QJsonDocument(QJsonObject::fromVariantMap(m_values)).toJson(QJsonDocument::Indented));
-  f.commit();
+  m_store.write(m_file, QJsonObject::fromVariantMap(m_values), QJsonDocument::Indented);
 }

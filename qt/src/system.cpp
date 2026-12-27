@@ -136,53 +136,135 @@ QVariantMap System::optionsFromArgs(const QStringList &args) {
   for (const QVariant &v : sourcesFromArgs(args)) { const QVariantMap m = v.toMap(); if (!m["opts"].toStringList().isEmpty()) out[m["src"].toString()] = m; }
   return out;
 }
-bool System::forwardToRunning(const QStringList &paths, const QVariantMap &opts) {
+// "ok": taken; "new": it runs, but wants a window of its own for this (#176); "": none runs, or no answer
+static QByteArray handTo(const QString &name, const QStringList &paths, const QVariantMap &opts, bool window, int wait) {
   QLocalSocket s;
-  s.connectToServer(serverName());
-  if (!s.waitForConnected(500)) return false;
+  s.connectToServer(name);
+  if (!s.waitForConnected(500)) return {};
   // (#128: with the options, as an object; a plain list of paths still works)
-  const QJsonDocument d = opts.isEmpty() ? QJsonDocument(QJsonArray::fromStringList(paths))
-                                         : QJsonDocument(QJsonObject{ { "paths", QJsonArray::fromStringList(paths) }, { "opts", QJsonObject::fromVariantMap(opts) } });
+  QJsonObject o{ { "paths", QJsonArray::fromStringList(paths) }, { "opts", QJsonObject::fromVariantMap(opts) } };
+  if (window) o["window"] = true;
+  const QJsonDocument d = opts.isEmpty() && !window ? QJsonDocument(QJsonArray::fromStringList(paths)) : QJsonDocument(o);
   s.write(d.toJson(QJsonDocument::Compact) + "\n");
   s.waitForBytesWritten(1000);
   // #131: only handed over when the running Vela answers. One that is closing (or hangs) took the files and did nothing
   // with them, so the new start ended at once and Vela seemed to take ages to open; now this start goes on by itself.
-  const bool ok = s.waitForReadyRead(3000) && s.readAll().startsWith("ok");
+  const QByteArray r = s.waitForReadyRead(wait) ? s.readAll().trimmed() : QByteArray();
   s.disconnectFromServer();
-  System::mark(ok ? "handed to the running Vela" : "running Vela did not answer");
-  return ok;
+  System::mark(r == "ok" ? "handed to the running Vela" : r == "new" ? "a window of its own" : "running Vela did not answer");
+  return r;
 }
+bool System::forwardToRunning(const QStringList &paths, const QVariantMap &opts) { return handTo(serverName(), paths, opts, false, 3000) == "ok"; }
+
+// ---------- #176: files in a new window ----------
+static QString dataFolder() { return qEnvironmentVariable("VLCR_USER_DATA", QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)); }
+bool System::opensNewWindow() {
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+  return false;
+#else
+  QFile f(dataFolder() + "/settings.json");   // (read from the file: this runs before QML, and another window may have changed it)
+  return f.open(QIODevice::ReadOnly) && QJsonDocument::fromJson(f.readAll()).object()["newWindow"].toBool();
+#endif
+}
+QString System::enter(const QStringList &paths, const QVariantMap &opts) {
+  if (handTo(serverName() + "-new", paths, opts, true, 6000) == "ok") return {};
+  const QByteArray r = handTo(serverName(), paths, opts, true, 6000);
+  return r == "ok" ? QString() : r == "new" ? "extra" : "main";
+}
+void System::testFileOpen(const QStringList &files) { for (const QString &f : files) { QFileOpenEvent e(f); QCoreApplication::sendEvent(qApp, &e); } }
 // #105: on macOS a file opened from Finder arrives as a FileOpen event (also the file the app was started with)
 bool System::eventFilter(QObject *o, QEvent *e) {
   if (e->type() == QEvent::FileOpen) {
     auto *f = static_cast<QFileOpenEvent *>(e);
     const QString p = !f->file().isEmpty() ? QDir::toNativeSeparators(f->file()) : f->url().toString();
-    if (!p.isEmpty()) QMetaObject::invokeMethod(this, [this, p]() { emit openPaths({ p }, {}); }, Qt::QueuedConnection);
+    if (p.isEmpty()) return true;
+    if (opensNewWindow()) {   // #176: macOS gives them all to the app that runs; the ones chosen together come right after each other
+      if (!m_isYoung) { m_asked << p; m_askedTimer.start(); return true; }
+      m_young.start();
+      if (m_gotFile) { QMetaObject::invokeMethod(this, [this, p]() { emit openMore({ p }, {}); }, Qt::QueuedConnection); return true; }
+    }
+    m_gotFile = true;
+    QMetaObject::invokeMethod(this, [this, p]() { emit openPaths({ p }, {}); }, Qt::QueuedConnection);
     return true;
   }
   return QObject::eventFilter(o, e);
 }
-void System::listen() {
-  QLocalServer::removeServer(serverName());   // a crashed run may have left it
-  connect(&m_server, &QLocalServer::newConnection, this, [this]() {
-    while (QLocalSocket *c = m_server.nextPendingConnection()) {
+void System::listen(bool extra, bool withFiles) {
+  serve(&m_server); serve(&m_extra);
+  m_askedTimer.setSingleShot(true); m_askedTimer.setInterval(300);
+  connect(&m_askedTimer, &QTimer::timeout, this, [this]() {
+    const QStringList files = std::exchange(m_asked, {});
+    if (qEnvironmentVariableIsSet("VLCR_TEST_START")) { testLog("started=" + files.join('|')); return; }   // (testing: not really)
+    QProcess::startDetached(QCoreApplication::applicationFilePath(), files);
+  });
+  m_gotFile = withFiles;
+#ifdef Q_OS_MACOS
+  m_isYoung = true;   // (the file it is started with comes as an event)
+#else
+  m_isYoung = withFiles;
+#endif
+  // (counted from the moment the window is there: what waited until then is still taken in)
+  m_young.setSingleShot(true); m_young.setInterval(1500);
+  connect(&m_young, &QTimer::timeout, this, [this]() { m_isYoung = false; m_extra.close(); });
+  if (m_isYoung) QTimer::singleShot(0, this, [this]() { m_young.start(); });
+  const QString name = serverName() + (extra ? "-new" : "");
+  QLocalServer::removeServer(name);   // a crashed run may have left it
+  (extra ? m_extra : m_server).listen(name);
+  if (extra) linkToMain();
+}
+void System::serve(QLocalServer *server) {
+  connect(server, &QLocalServer::newConnection, this, [this, server]() {
+    while (QLocalSocket *c = server->nextPendingConnection()) {
       // read the whole message once it is complete (up to its newline), and answer "ok" (#131)
       auto take = [this, c](bool closing) {
+        if (c->property("link").toBool()) { if (c->readAll().contains("quit")) quitAll(); return; }   // #176
         if (c->property("done").toBool()) return;
         QByteArray data = c->property("buf").toByteArray() + c->readAll();
         if (!data.contains('\n') && !closing) { c->setProperty("buf", data); return; }
-        c->setProperty("done", true);
-        if (!closing && !qEnvironmentVariableIsSet("VLCR_TEST_NO_ACK")) { c->write("ok\n"); c->flush(); }   // (testing: a Vela that hangs)
         const QJsonDocument d = QJsonDocument::fromJson(data.trimmed());
+        if (d.isObject() && d.object()["link"].toBool()) { c->setProperty("link", true); m_links << c; return; }
+        c->setProperty("done", true);
+        const bool window = d.isObject() && d.object()["window"].toBool(), refuse = window && !m_isYoung;
+        if (!closing && !qEnvironmentVariableIsSet("VLCR_TEST_NO_ACK")) { c->write(refuse ? "new\n" : "ok\n"); c->flush(); }   // (testing: a Vela that hangs)
+        if (refuse) return;
         const QJsonArray a = d.isObject() ? d.object()["paths"].toArray() : d.array();
         QStringList paths; for (const auto &v : a) paths << v.toString();
-        emit openPaths(paths, d.isObject() ? d.object()["opts"].toObject().toVariantMap() : QVariantMap());
+        const QVariantMap opts = d.isObject() ? d.object()["opts"].toObject().toVariantMap() : QVariantMap();
+        if (window) { m_young.start(); emit openMore(paths, opts); } else emit openPaths(paths, opts);
       };
       connect(c, &QLocalSocket::readyRead, this, [take]() { take(false); });
-      connect(c, &QLocalSocket::disconnected, this, [take, c]() { take(true); c->deleteLater(); });
+      connect(c, &QLocalSocket::disconnected, this, [this, take, c]() { take(true); m_links.removeAll(c); c->deleteLater(); });
+      if (c->bytesAvailable()) take(false);
     }
   });
-  m_server.listen(serverName());
+}
+// an extra window: when the main one closes, this one (or another extra window) takes its place, so that starting Vela
+// still brings up a window that is there
+void System::linkToMain() {
+  if (m_server.isListening()) return;
+  auto *s = m_link = new QLocalSocket(this);
+  const auto again = [this, s]() {
+    if (m_link != s) return;
+    m_link = nullptr; s->deleteLater();
+    QTimer::singleShot(100 + QCoreApplication::applicationPid() % 16 * 60, this, &System::linkToMain);
+  };
+  connect(s, &QLocalSocket::connected, s, [s]() { s->write("{\"link\":true}\n"); s->flush(); });
+  connect(s, &QLocalSocket::readyRead, this, [s]() { if (s->readAll().contains("quit")) QCoreApplication::quit(); });
+  connect(s, &QLocalSocket::disconnected, this, again);
+  connect(s, &QLocalSocket::errorOccurred, this, [this, s](QLocalSocket::LocalSocketError e) {
+    if (m_link != s || e == QLocalSocket::PeerClosedError) return;   // (that one: disconnected follows)
+    m_link = nullptr; s->deleteLater();
+    QLocalServer::removeServer(serverName());
+    m_server.listen(serverName());
+    mark("now the main window");
+  });
+  s->connectToServer(serverName());
+}
+// before an update every window closes: the installer can't replace files that are in use
+void System::quitAll() {
+  if (m_link) { m_link->write("quit\n"); m_link->flush(); }
+  for (QLocalSocket *c : std::as_const(m_links)) { c->write("quit\n"); c->flush(); }
+  QTimer::singleShot(400, qApp, &QCoreApplication::quit);
 }
 
 QString System::version() const { return QCoreApplication::applicationVersion(); }
@@ -237,12 +319,15 @@ void System::fileFacts(const QString &path) {
     QMetaObject::invokeMethod(qApp, [self, path, size, at]() { if (self) emit self->factsRead(path, size, at); }, Qt::QueuedConnection);
   });
 }
+bool System::isLink(const QString &text) const {
+  static const QRegularExpression link("^(https?|rtsp|rtmp|mms|ftp|ftps|ftpes|sftp|smb)://\\S+$", QRegularExpression::CaseInsensitiveOption);   // (#177: files on a server)
+  return link.match(text).hasMatch();
+}
 QString System::clipboardLinks() const {
   const QString text = qEnvironmentVariableIsSet("VLCR_CLIPBOARD") ? qEnvironmentVariable("VLCR_CLIPBOARD")   // (testing)
                      : QGuiApplication::clipboard() ? QGuiApplication::clipboard()->text().left(20000) : QString();
-  static const QRegularExpression link("^(https?|rtsp|rtmp|mms)://\\S+$", QRegularExpression::CaseInsensitiveOption);
   QStringList out;
-  for (const QString &l : text.split('\n')) { const QString t = l.trimmed(); if (t.isEmpty()) continue; if (!link.match(t).hasMatch()) return {}; out << t; }
+  for (const QString &l : text.split('\n')) { const QString t = l.trimmed(); if (t.isEmpty()) continue; if (!isLink(t)) return {}; out << t; }
   return out.size() <= 50 ? out.join('\n') : QString();
 }
 double System::fileSize(const QString &path) const { const QFileInfo f(path); return f.isFile() ? double(f.size()) : 0; }
@@ -409,13 +494,13 @@ void System::installUpdate() {
 #ifdef Q_OS_WIN
     if (mode == "install") {   // the installer, silent; it starts the new version when it is done
       QProcess::startDetached(file, { "/S", "--force-run" });
-      setUpdate("installing"); QTimer::singleShot(400, qApp, &QCoreApplication::quit); return;
+      setUpdate("installing"); quitAll(); return;
     }
 #else
     if (mode == "install" && qEnvironmentVariableIsSet("APPIMAGE")) {
       QFile(file).setPermissions(QFile(file).permissions() | QFileDevice::ExeOwner | QFileDevice::ExeUser);
       const QString old = qEnvironmentVariable("APPIMAGE"); if (QFileInfo(old).absoluteFilePath() != QFileInfo(file).absoluteFilePath()) QFile::remove(old);
-      QProcess::startDetached(file, {}); setUpdate("installing"); QTimer::singleShot(400, qApp, &QCoreApplication::quit); return;
+      QProcess::startDetached(file, {}); setUpdate("installing"); quitAll(); return;
     }
 #endif
     QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(file).absolutePath()));

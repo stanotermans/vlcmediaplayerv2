@@ -351,7 +351,7 @@ QtObject {
     if (!it) return;
     const now = curTime(), times = markTimes();
     const target = dir > 0 ? times.find(x => x > now + 0.5) : times.slice().reverse().find(x => x < now - 2);
-    if (target === undefined) { if (dir < 0) seekTo(0); return osd(dir > 0 ? qsTr("No next chapter") : qsTr("Start")); }
+    if (target === undefined) { if (dir < 0) seekTo(0); return osd(dir > 0 ? qsTr("No next chapter") : qsTr("Beginning")); }
     seekTo(target);
     const label = markLabel(target + 0.01);
     osd(label ? label + " · " + fmt(target) : fmt(target));

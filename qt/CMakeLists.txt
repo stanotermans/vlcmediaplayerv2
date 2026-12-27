@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(velaplayer VERSION 3.2.52 LANGUAGES C CXX)
+project(velaplayer VERSION 3.2.53 LANGUAGES C CXX)
 if(APPLE)
   enable_language(OBJC OBJCXX)   # (here: whisper.cpp's Metal code needs them, and languages must be enabled at the top)
 endif()
@@ -29,7 +29,7 @@ qt_add_executable(vlcr
   src/converter.cpp src/converter.h
   src/extensions.cpp src/extensions.h
   src/ytdlp.cpp src/ytdlp.h src/webrelay.cpp src/webrelay.h src/vsync.cpp src/vsync.h
-  src/channels.cpp src/channels.h
+  src/channels.cpp src/channels.h src/jsonmerge.h
 )
 set_source_files_properties(qml/Theme.qml qml/SettingsSearch.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(vlcr

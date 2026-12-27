@@ -5,11 +5,13 @@
 #include <QLocalServer>
 #include <QNetworkAccessManager>
 #include <QObject>
+#include <QTimer>
 #include <QVariantMap>
 #include <QPointF>
 #include <QtQml/qqmlregistration.h>
 
 class QWindow;
+class QLocalSocket;
 
 class System : public QObject {
   Q_OBJECT
@@ -28,10 +30,15 @@ public:
   static System *instance;
   // at startup: true when another copy runs (the paths were handed to it and this one should quit)
   static bool forwardToRunning(const QStringList &paths, const QVariantMap &opts = {});
+  // #176: Settings → Interface → "Open files in a new window". enter() is what a start does then: "" handed over (quit),
+  // "main" this is the only Vela, "extra" a window beside the one that runs
+  static bool opensNewWindow();
+  static QString enter(const QStringList &paths, const QVariantMap &opts);
+  Q_INVOKABLE void testFileOpen(const QStringList &files);   // testing (#176): macOS' "open this file"
   static QStringList pathsFromArgs(const QStringList &args);
   static QVariantList sourcesFromArgs(const QStringList &args);   // #128: VLC's command line: [{ src, opts, title }]
   static QVariantMap optionsFromArgs(const QStringList &args);
-  void listen();
+  void listen(bool extra = false, bool withFiles = false);
 
   QString version() const;
   Q_INVOKABLE QString changelog() const;                 // CHANGELOG.md, built in (#71)
@@ -44,6 +51,7 @@ public:
   Q_INVOKABLE int gpuPreference(const QString &exe = QString()) const;
   Q_INVOKABLE static void testLog(const QString &line);   // testing: a line in VLCR_LOG
   Q_INVOKABLE void fileFacts(const QString &path);          // its size and date, read in the background → factsRead (#168)
+  Q_INVOKABLE bool isLink(const QString &text) const;       // a link "Open network stream" takes
   Q_INVOKABLE QString clipboardLinks() const;               // the links on the clipboard, one per line ("": something else) (#170)
   Q_INVOKABLE double fileSize(const QString &path) const;   // bytes (0: none) (#150)
   Q_INVOKABLE QString moveToTrash(const QString &path) const;   // #172: into the Recycle Bin / Trash; where it is now ("": it could not)
@@ -95,7 +103,7 @@ public:
   Q_INVOKABLE static void writeStartup();        // once the window shows and the start has settled
   Q_INVOKABLE static QString startupLine();
   static bool hasMark(const QString &stage);
-  void stopListening() { m_server.close(); }    // #131: while closing, a new start no longer hands its files to this one   // testing (#129): what a click on the taskbar button does to a minimised window
+  void stopListening() { m_server.close(); m_extra.close(); }    // #131: while closing, a new start no longer hands its files to this one   // testing (#129): what a click on the taskbar button does to a minimised window
   Q_INVOKABLE void testClick(QWindow *w, qreal x, qreal y);   // testing: a left click at this window point
   Q_INVOKABLE void testDrag(QWindow *w, qreal x0, qreal y0, qreal x1, qreal y1);   // testing: press, move in steps, release
   bool mediaAccess() const;
@@ -110,6 +118,7 @@ public:
 signals:
   void factsRead(const QString &path, double size, double modified);   // bytes, ms since 1970 (0: not known)
   void insetsChanged();
+  void openMore(const QStringList &paths, const QVariantMap &opts);   // #176: chosen together with the file this window started with
   void openPaths(const QStringList &paths, const QVariantMap &opts);   // from "Open with" / a second start (#128: with VLC options)
   void mediaButton(const QString &button);               // "play", "pause", "next", "previous", "stop"
   void updateChanged();
@@ -119,6 +128,18 @@ private:
   QVariantMap m_insets{ { "top", 0 }, { "bottom", 0 }, { "left", 0 }, { "right", 0 } };
   void setUpdate(const QString &state, const QString &error = {});
   QLocalServer m_server;
+  // #176: several files opened at once in the Explorer come as a start each: the first makes the window, and for a moment
+  // it takes the others in (m_young). m_extra: the name an extra window listens on meanwhile. m_link: from an extra window
+  // to the main one, to take its place when it closes, and to close together for an update.
+  QLocalServer m_extra;
+  QTimer m_young;
+  bool m_isYoung = false, m_gotFile = false;
+  QLocalSocket *m_link = nullptr;
+  QList<QLocalSocket *> m_links;
+  QStringList m_asked; QTimer m_askedTimer;   // (macOS)
+  void serve(QLocalServer *s);
+  void linkToMain();
+  void quitAll();
   QStringList m_startPaths;
   QVariantMap m_startOptions;
   QNetworkAccessManager m_net;

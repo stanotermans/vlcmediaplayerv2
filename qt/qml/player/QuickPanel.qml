@@ -207,7 +207,7 @@ Rectangle {
         SettingRow { label: "Load file"; Button { text: ".srt / .ass / .vtt…"; onClicked: root.ctl.addSubtitleFile() } }
         SettingRow { label: "Search online"; Button { text: "OpenSubtitles…"; onClicked: { root.open = false; root.ctl.searchSubtitles(); } } }
         SettingRow { label: "Live subtitles"; info: "Whisper writes what is said as subtitles, on this computer (Shift+V)."
-                     Button { text: root.sb.liveOn ? "Stop" : "Start"; kind: root.sb.liveOn ? "ghost" : "primary"; onClicked: root.sb.toggleLive() } }   // #132
+                     Button { text: root.sb.liveOn ? qsTr("Stop") : qsTr("Start"); kind: root.sb.liveOn ? "ghost" : "primary"; onClicked: root.sb.toggleLive() } }   // #132
       }
       Section { title: "Synchronization"
         Slider { label: "Subtitle delay"; box: true; min: -max; max: Math.max(60, Math.ceil(Math.abs(root.sb.delay))); step: 0.05; center: true; controlled: true; value: root.sb.delay; fmt: v => v.toFixed(3) + " s"

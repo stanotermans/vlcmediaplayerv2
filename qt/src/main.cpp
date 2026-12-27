@@ -24,6 +24,7 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
+#include <QLockFile>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
@@ -121,8 +122,21 @@ int main(int argc, char *argv[]) {
   // #150: --convert <file> (the Explorer's "Compress or convert with Vela Player"): only that dialog, in a window of its own
   const int convertAt = app.arguments().indexOf("--convert");
   const QString convertFile = convertAt > 0 && convertAt + 1 < app.arguments().size() ? QDir::toNativeSeparators(QFileInfo(app.arguments()[convertAt + 1]).absoluteFilePath()) : QString();
-  if (!testing && convertFile.isEmpty() && System::forwardToRunning(paths, argOpts)) return 0;
-  if (!testing && convertFile.isEmpty()) sys.listen();
+  bool extraWindow = false;   // #176: a window beside the one that runs
+  if (!testing && convertFile.isEmpty()) {
+    if (!paths.isEmpty() && System::opensNewWindow()) {
+      // (files opened together start at the same moment: one after another, so that the first makes the window and the rest join it)
+      QLockFile turn(qEnvironmentVariable("VLCR_USER_DATA", QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)) + "/window.lock");
+      turn.tryLock(15000);
+      const QString as = System::enter(paths, argOpts);
+      if (as.isEmpty()) return 0;
+      extraWindow = as == "extra";
+      sys.listen(extraWindow, true);
+    } else {
+      if (System::forwardToRunning(paths, argOpts)) return 0;
+      sys.listen(false, !paths.isEmpty());
+    }
+  }
 #ifdef Q_OS_WIN
   if (convertFile.isEmpty())   // (the convert window needs neither)
   // #142: libVLC's DLLs (and the plugins nearly every film needs) are read from disk while Qt builds the window, instead
@@ -195,6 +209,7 @@ int main(int argc, char *argv[]) {
   engine->rootContext()->setContextProperty("System", &sys);
   engine->rootContext()->setContextProperty("startMaximized", startMax);
   auto *ctx = engine->rootContext();
+  ctx->setContextProperty("extraWindow", extraWindow);
   ctx->setContextProperty("startFolder", qEnvironmentVariable("VLCR_FOLDER"));
   ctx->setContextProperty("autoPlay", qEnvironmentVariable("VLCR_PLAY"));
   // testing: VLCR_OPEN=settings[:<page>] opens a window at start; VLCR_SHOT=<file.png> saves the window after
