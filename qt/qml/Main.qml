@@ -1346,6 +1346,8 @@ C.ApplicationWindow {
       const pos = point.position;
       if (Math.abs(pos.x - last.x) < 1 && Math.abs(pos.y - last.y) < 1) return;
       last = Qt.point(pos.x, pos.y);
+      // (#168: while the window grows to the screen, a mouse that stands still seems to move along the edges)
+      if (win.fsMode && !win.fsSlide) return;
       const y = pos.y;
       win.fsTop = win.fsMode && y <= 60 && win.dialogs === 0;
       win.fsBottom = win.fsMode && y >= win.height - 90;
@@ -1357,7 +1359,7 @@ C.ApplicationWindow {
           onTriggered: win.cursorHidden = win.fsMode && Settings.values.hideCursor !== false && player.playing && !win.fsTop && !win.fsBottom && win.dialogs === 0 }
   // #168: the bars slide only once the window fills the screen: before, they slid from where they were in the window, across the picture
   property bool fsSlide: false
-  Timer { id: fsSlideT; interval: 400; onTriggered: win.fsSlide = win.fsMode }
+  Timer { id: fsSlideT; interval: win.mac ? 1100 : 400; onTriggered: win.fsSlide = win.fsMode }
   onFsModeChanged: { fsSlide = false; fsSlideT.restart(); fsTop = fsBottom = false; cursorHidden = false; if (fsMode) hideCursorT.restart(); }
   // #60: Settings, dialogs and menus take the mouse moves, so the cursor stays visible while one is open
   onDialogsChanged: { if (dialogs > 0) cursorHidden = false; else if (fsMode) hideCursorT.restart(); }

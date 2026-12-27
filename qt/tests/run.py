@@ -1096,10 +1096,11 @@ def live_tv(c):   # #167: live TV: after a while a jump back goes back by just t
 
 @test
 def fs_no_flash(c):   # #168: on the way into full screen the bars never lie over the picture
-    c.vals, _ = run(c.name, PLAY('video.mp4', 1500) + ['log:(pb.trashQueue = [], win.frameSwapped.connect(() => { if (win.fsMode && ((controls.opacity > 0.02 && controls.y < win.height - 1) || (titlebar.opacity > 0.02 && titlebar.y > 1 - titlebar.height))) pb.ab = { a: null, b: null, seen: (pb.ab.seen || 0) + 1 } }), "hook")',
-        'log:(win.toggleFs(), "fs")', 'wait:1200', 'log:"fs=" + win.fsMode + " " + (pb.ab.seen || 0)', 'log:(win.fsBottom = true, "show")', 'wait:600', 'log:"bar=" + (controls.y === win.height - controls.height) + " " + controls.opacity', 'log:(win.toggleFs(), "back")', 'wait:1200',
+    c.vals, _ = run(c.name, PLAY('video.mp4', 1500) + ['log:(win.fsModeChanged.connect(() => { if (win.fsMode) Qt.callLater(() => System.testMouseMove(win, 300, 30)) }), "mouse")',
+        'log:(pb.trashQueue = [], win.frameSwapped.connect(() => { if (win.fsMode && ((controls.opacity > 0.02 && controls.y < win.height - 1) || (titlebar.opacity > 0.02 && titlebar.y > 1 - titlebar.height))) pb.ab = { a: null, b: null, seen: (pb.ab.seen || 0) + 1, why: pb.ab.why || [win.fsTop, win.fsBottom, win.fsSlide, controls.opacity, controls.y, titlebar.opacity, titlebar.y, win.width, win.height, hover.last.y].join(" ") } }), "hook")',
+        'log:(win.toggleFs(), "fs")', 'wait:1700', 'log:"why=" + pb.ab.why', 'log:"fs=" + win.fsMode + " " + (pb.ab.seen || 0)', 'log:(win.fsBottom = true, "show")', 'wait:600', 'log:"bar=" + (controls.y === win.height - controls.height) + " " + controls.opacity', 'log:(win.toggleFs(), "back")', 'wait:1200',
         'log:"end=" + win.fsMode + " " + (controls.y === win.height - controls.height) + " " + controls.opacity'])
-    c.eq('fs', 'true 0'); c.eq('bar', 'true 1'); c.eq('end', 'false true 1')
+    c.ok(c.get('fs') == 'true 0', f'no bar over the picture: {c.get("fs")}, the first time (top, bottom, slide, controls, title bar, window, mouse): {c.get("why")}'); c.eq('bar', 'true 1'); c.eq('end', 'false true 1')
 
 @test
 def fit_controls(c):   # #167: the window that takes a small video's shape stays wide enough for all the controls
