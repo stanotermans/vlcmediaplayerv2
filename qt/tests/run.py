@@ -1495,12 +1495,12 @@ def new_window(c):   # #176: with "Open files in a new window" a file gets a win
         def go(): got[k] = run(c.name + '-' + k, steps, extra_env={'VLCR_SERVER': srv, 'ARGS': '\n'.join(files) + '\n' if files else ''}, profile=prof)[0]
         t = threading.Thread(target=go); t.start(); return t
     kept = lambda k: ['log:(library.setPosition(%r, %d), library.createPlaylist(%r, [%r], ""), Settings.set(%r, true), "kept")' % (k + '.mkv', len(k), 'List ' + k, k + '.mkv', 'test' + k)]
-    a = start('a', ['wait:7000'] + kept('A') + ['wait:3000', 'log:"src=" + win.current.name + " " + player.playing'], video); time.sleep(4)
+    a = start('a', ['wait:7000'] + kept('A') + ['log:(player.seek(1000), "again")', 'wait:3000', 'log:"src=" + win.current.name + " " + player.playing + " " + player.time'], video); time.sleep(4)
     b = [start(k, ['wait:4500'] + kept('B') + ['log:"src=" + (win.queueList || []).map(i => i.name).sort().join(" ") + " " + player.playing', 'wait:9000', 'log:"end=" + win.visible'], f) for k, f in (('b', song), ('c', clip))]
     a.join(); time.sleep(1.5)
     t0 = time.time(); start('d', ['wait:3000', 'log:"own=true"']).join(); took = time.time() - t0
     for t in b: t.join()
-    c.ok((got['a'].get('src') or [''])[0] in ('one true', 'one.mp4 true'), f"the first window keeps playing its own file: {got['a'].get('src')}")
+    c.ok(re.match(r'one(\.mp4)? true ', (got['a'].get('src') or [''])[0]), f"the first window keeps playing its own file: {got['a'].get('src')}")
     wins = [k for k in 'bc' if got[k].get('src')]
     c.ok(len(wins) == 1 and got[wins[0]]['src'][0].replace('.mp4', '') == 'three two true', f"two files opened together: one window with both: {[got[k].get('src') for k in 'bc']}")
     c.ok(not got['d'] and took < 4, f"started again after the first window closed: the other window answers ({took:.1f} s, {got['d']})")
