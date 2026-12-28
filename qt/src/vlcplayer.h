@@ -111,6 +111,7 @@ public:
   Q_INVOKABLE void togglePause() { m_playing ? pause() : play(); }
   Q_INVOKABLE void seek(qint64 ms);
   Q_INVOKABLE void reopen(const QStringList &options);   // the same file with other options, from where it is (paused stays paused)
+  Q_INVOKABLE void answerLogin(bool ok, const QString &user = QString(), const QString &password = QString());   // #177
   Q_INVOKABLE void stop();
   static QString oggCopy(const QString &src);   // #114: where the Matroska copy of an Ogg file is kept
   Q_INVOKABLE void nextFrame();
@@ -164,6 +165,8 @@ signals:
   void projectionChanged();
   void errorChanged();
   void ended();          // played to the end
+  void loginAsked(const QString &host, const QString &user, bool again);   // #177: the server wants a name and password: answerLogin
+  void loginOver();      // … and doesn't any more (stopped, another file)
   void failed();         // libVLC could not play it
   void pictureStopped(bool card); // #171: the sound goes on, but no new picture came for some seconds; card: the graphics card's decoder gave up
   void stalledChanged();
@@ -175,6 +178,7 @@ signals:
 public:
   // a stalled network stream can keep libVLC's stop busy for long: the app then ends without unloading libVLC
   static bool stopsPending();
+  void askLogin(const QString &user);   // (from libVLC's thread, through the event loop)
 
 private:
   static void release(void *mp, int waitMs);   // stop and release on a worker thread, waiting at most waitMs
@@ -204,6 +208,7 @@ private:
   bool m_playing = false, m_loading = false, m_muted = false;
   qreal m_boost = 1;
   void applyBoost() const;
+  bool nothingPlayed() const;
   int m_volume = 80, m_state = 0;
   double m_rate = 1;
   QStringList m_startArgs;
@@ -212,6 +217,7 @@ private:
   bool m_pendingPause = false;                // … and paused before it could play
   bool m_logAll = false;
   qint64 m_liveStart = 0; bool m_hls = false;   // #167
+  int m_logins = 0; bool m_loginRefused = false;   // #177: how often this server asked; no answer was given
   bool m_dvd = false, m_recording = false, m_fastSeek = false;
   // #66: playing through FFmpeg (the time counts from where FFmpeg started)
   bool m_tc = false, m_pauseWhenPlaying = false;

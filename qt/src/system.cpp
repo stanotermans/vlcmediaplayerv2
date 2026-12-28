@@ -329,6 +329,10 @@ void System::fileFacts(const QString &path) {
     QMetaObject::invokeMethod(qApp, [self, path, size, at]() { if (self) emit self->factsRead(path, size, at); }, Qt::QueuedConnection);
   });
 }
+QString System::withoutPassword(const QString &link) const {
+  static const QRegularExpression password("^([a-z][a-z0-9+.-]*://[^/?#:@]*):[^/?#]*@", QRegularExpression::CaseInsensitiveOption);
+  return QString(link).replace(password, "\\1@");
+}
 bool System::isLink(const QString &text) const {
   static const QRegularExpression link("^(https?|rtsp|rtmp|mms|ftp|ftps|ftpes|sftp|smb)://\\S+$", QRegularExpression::CaseInsensitiveOption);   // (#177: files on a server)
   return link.match(text).hasMatch();

@@ -297,10 +297,25 @@ C.ApplicationWindow {
     else if (a === "newpl") newPlaylist();
     else if (a === "importpl") importDlg.open();
   }
+  function cleanHistory() {   // #177: 3.2.53 and before kept the passwords in the links
+    const old = Settings.values.networkHistory || [], clean = [...new Set(old.map(u => System.withoutPassword(u)))];
+    if (clean.join("\n") !== old.join("\n")) Settings.set("networkHistory", clean);
+  }
+  property var loginDlg: null
+  Connections {   // #177: a server asks for a name and password
+    target: player
+    function onLoginAsked(host, user, again) {
+      if (win.current && win.current.channel) return player.answerLogin(false);   // (not while zapping)
+      if (win.pipOpen) win.togglePip();
+      win.loginDlg = win.dialog("dialogs/Login.qml", { host: host, user: user, again: again }, r => { win.loginDlg = null; player.answerLogin(!!r, r ? r.user : "", r ? r.password : ""); });
+    }
+    function onLoginOver() { if (win.loginDlg) win.loginDlg.close(); }
+  }
   function openLinks(r) {   // what "Open network stream" was given
     const list = r.urls.split(/\s+/).filter(u => System.isLink(u));
     if (!list.length) return osd(qsTr("No valid URL entered"));
-    Settings.set("networkHistory", list.concat((Settings.values.networkHistory || []).filter(u => list.indexOf(u) < 0)).slice(0, 30));
+    const seen = [...new Set(list.map(u => System.withoutPassword(u)))];   // (#177: the password never goes into the history)
+    Settings.set("networkHistory", seen.concat((Settings.values.networkHistory || []).filter(u => seen.indexOf(u) < 0)).slice(0, 30));
     if (r.name.trim()) library.createPlaylist(r.name.trim(), list, "");
     if (r.extra) { const x = Object.assign({}, en.extra); list.forEach(u => x[u] = r.extra); en.extra = x; }
     addSources(list);
@@ -794,6 +809,7 @@ C.ApplicationWindow {
   WindowFrame { id: frame; maximizeButton: maxBtn; corner: win.corner; aspect: win.lockAspect; extra: Qt.size(win.width - playerView.width, win.height - playerView.height) }
   Component.onCompleted: {
     System.mark("window ready");   // #131
+    cleanHistory();
     // #64: never bigger than the screen (1600 × 1000 is too big at 150 % on a 1080p screen), and in its middle
     // testing: the window on the screen VLCR_SCREEN names (before its size and a maximised start)
     const ts = testScreen ? Qt.application.screens.find(x => x.name === testScreen) : null;

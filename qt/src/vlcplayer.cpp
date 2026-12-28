@@ -56,6 +56,15 @@ struct media_stats {   // libvlc_media_stats_t (libVLC 3), for the statistics pa
   int read_bytes; float input_bitrate; int demux_read_bytes; float demux_bitrate; int demux_corrupted, demux_discontinuity;
   int decoded_video, decoded_audio, displayed_pictures, lost_pictures, played_abuffers, lost_abuffers, sent_packets, sent_bytes; float send_bitrate;
 };
+struct vlc_event { int type; void *obj; };   // the beginning of libvlc_event_t
+struct dialog_cbs {                          // libvlc_dialog_cbs (libVLC 3)
+  void (*error)(void *, const char *, const char *);
+  void (*login)(void *, void *, const char *, const char *, const char *, bool);
+  void (*question)(void *, void *, const char *, const char *, int, const char *, const char *, const char *);
+  void (*progress)(void *, void *, const char *, const char *, bool, float, const char *);
+  void (*cancel)(void *, void *);
+  void (*update_progress)(void *, void *, float, const char *);
+};
 static struct {
   libvlc_instance_t *(*new_)(int, const char *const *);
   const char *(*get_version)();
@@ -105,12 +114,19 @@ static struct {
   void (*set_title)(libvlc_media_player_t *, int);
   void (*log_set)(libvlc_instance_t *, void (*)(void *, int, const void *, const char *, va_list), void *);
   int (*media_get_stats)(libvlc_media_t *, media_stats *);
+  void *(*mp_event_manager)(libvlc_media_player_t *);
+  int (*event_attach)(void *, int, void (*)(const vlc_event *, void *), void *);
+  void (*dialog_set_callbacks)(libvlc_instance_t *, const dialog_cbs *, void *);
+  int (*dialog_post_login)(void *, const char *, const char *, bool);
+  int (*dialog_dismiss)(void *);
 } vlc;
 // the log (Settings → General → Save a log)
 static std::mutex logLock;
 static QString logPath;
 static bool logEverything;
-static void writeLog(int level, const QString &text) {
+static void writeLog(int level, QString text) {
+  static const QRegularExpression password("(://[^/\\s:@]*):[^/\\s]*@");   // #177: ftp://name:password@server
+  text.replace(password, "\\1:***@");
   std::lock_guard<std::mutex> g(logLock);
   if (logPath.isEmpty()) return;
   QFile f(logPath);
@@ -221,6 +237,8 @@ static libvlc_instance_t *startLib(const QStringList &startArgs, bool quiet, QSt
   LOAD(audio_get_track_description, "libvlc_audio_get_track_description") LOAD(audio_get_track, "libvlc_audio_get_track")
   LOAD(audio_set_track, "libvlc_audio_set_track") LOAD(track_description_list_release, "libvlc_track_description_list_release")
   LOAD(video_get_spu_description, "libvlc_video_get_spu_description") LOAD(video_set_spu, "libvlc_video_set_spu") LOAD(video_set_spu_delay, "libvlc_video_set_spu_delay")
+  LOAD(mp_event_manager, "libvlc_media_player_event_manager") LOAD(event_attach, "libvlc_event_attach")
+  LOAD(dialog_set_callbacks, "libvlc_dialog_set_callbacks") LOAD(dialog_post_login, "libvlc_dialog_post_login") LOAD(dialog_dismiss, "libvlc_dialog_dismiss")
   LOAD(media_get_stats, "libvlc_media_get_stats") LOAD(mp_get_media, "libvlc_media_player_get_media") LOAD(media_tracks_get, "libvlc_media_tracks_get") LOAD(media_tracks_release, "libvlc_media_tracks_release")
   LOAD(mp_new_from_media, "libvlc_media_player_new_from_media") LOAD(mp_release, "libvlc_media_player_release")
   LOAD(mp_play, "libvlc_media_player_play") LOAD(mp_set_pause, "libvlc_media_player_set_pause") LOAD(mp_stop, "libvlc_media_player_stop")
@@ -333,11 +351,45 @@ void VlcPlayer::startAsync() {
   }).detach();
 #endif
 }
+// #177: a file that couldn't be opened goes from "error" to "ended" at once in libVLC 3, so that poll() only saw "ended":
+// no message, the file counted as watched, and with "to the trash after playing" it could be thrown away. The event says so
+static std::atomic<void *> g_failed{ nullptr };
+static void onFailed(const vlc_event *e, void *) { g_failed = e->obj; }
+// #177: libVLC asks for a name and password on its own thread and waits for the answer. The one who takes the id out of
+// g_login answers it (once: after that it is gone)
+static std::mutex loginLock;
+static void *g_login = nullptr;
+static void *takeLogin() { std::lock_guard<std::mutex> g(loginLock); return std::exchange(g_login, nullptr); }
+static void onLogin(void *p, void *id, const char *, const char *, const char *user, bool) {
+  { std::lock_guard<std::mutex> g(loginLock); if (!g_login) { g_login = id; id = nullptr; } }
+  if (id) { vlc.dialog_dismiss(id); return; }   // (one at a time)
+  const QString name = QString::fromUtf8(user ? user : "");
+  auto *self = static_cast<VlcPlayer *>(p);
+  QMetaObject::invokeMethod(self, [self, name]() { self->askLogin(name == "anonymous" ? QString() : name); }, Qt::QueuedConnection);
+}
+static void onLoginCancel(void *p, void *id) {
+  { std::lock_guard<std::mutex> g(loginLock); if (g_login != id) return; g_login = nullptr; }
+  vlc.dialog_dismiss(id);
+  auto *self = static_cast<VlcPlayer *>(p);
+  QMetaObject::invokeMethod(self, [self]() { emit self->loginOver(); }, Qt::QueuedConnection);
+}
+void VlcPlayer::askLogin(const QString &user) {
+  { std::lock_guard<std::mutex> g(loginLock); if (!g_login) return; }   // (stopped meanwhile)
+  emit loginAsked(QUrl(m_src).host(), user, m_logins++ > 0);
+}
+void VlcPlayer::answerLogin(bool ok, const QString &user, const QString &password) {
+  void *id = takeLogin();
+  if (!id) return;
+  if (ok) vlc.dialog_post_login(id, user.toUtf8().constData(), password.toUtf8().constData(), false);
+  else { m_loginRefused = true; vlc.dialog_dismiss(id); }
+}
 bool VlcPlayer::started(void *instance, const QString &err) {
   if (!instance) { m_error = err; m_pendingOpen.clear(); emit errorChanged(); return false; }
   inst = static_cast<libvlc_instance_t *>(instance);
   m_version = QString::fromUtf8(vlc.get_version());
   vlc.log_set(inst, onLog, nullptr);
+  static const dialog_cbs dialogs{ nullptr, onLogin, nullptr, nullptr, onLoginCancel, nullptr };   // (the rest stays with libVLC's own answers)
+  vlc.dialog_set_callbacks(inst, &dialogs, this);
   writeLog(2, "libVLC " + m_version + " started");
   System::mark("libVLC started");   // #131
   emit versionChanged();
@@ -455,6 +507,8 @@ void VlcPlayer::open(const QString &src, qint64 startMs, const QStringList &opti
   }
   for (const QString &o : opts) vlc.media_add_option(m, o.toUtf8().constData());
   auto *mp = vlc.mp_new_from_media(m); vlc.media_release(m);
+  g_failed = nullptr; m_logins = 0; m_loginRefused = false;
+  vlc.event_attach(vlc.mp_event_manager(mp), 0x10A, onFailed, nullptr);   // libvlc_MediaPlayerEncounteredError (#177)
   m_mp = mp; m_frames = 0; m_toWindow = 0; m_skipped = 0; m_state = 0; m_last = QVideoFrame();
   m_ideal = m_period = m_prevIdeal = 0; m_arrive = 0; m_target = 0; m_steady = 0;   // (#140: libVLC has stopped this file)
   { std::lock_guard<std::mutex> g(m_lock); m_due.clear(); m_fresh = false; m_fmtFit = QSize(); }
@@ -695,13 +749,26 @@ void VlcPlayer::checkPicture() {
 
 void VlcPlayer::testFreeze(bool said) { m_testFrozen = true; if (said) g_decoderDied++; }
 
+// #177: a damaged file (or one another program holds) often gives no error at all, only "ended": no picture, no sound,
+// no length. Even a sound of 0.05 s has those
+bool VlcPlayer::nothingPlayed() const {
+  if (m_frames > 0) return false;
+  media_stats q{};
+  if (libvlc_media_t *m = vlc.mp_get_media(MP(m_mp))) { vlc.media_get_stats(m, &q); vlc.media_release(m); }
+  if (q.played_abuffers > 0) return false;
+  return (m_length <= 0 && m_time <= 0) || q.decoded_video + q.decoded_audio == 0;
+}
 void VlcPlayer::poll() {
   if (!m_mp) return;
   auto *mp = MP(m_mp);
   // #72: what the signals below start can open the next file (at the end: the next episode) and release this player;
   // after each of them, stop when the player is no longer the one this pass began with
   const auto gone = [&] { return MP(m_mp) != mp; };
-  const int st = vlc.mp_get_state(mp);
+  int st = vlc.mp_get_state(mp);
+  // (#177; an error at the very end of a film that played: it has ended)
+  if (st == 6 && g_failed == mp && !(m_length > 0 && m_time > m_length * 0.95)) st = 7;
+  if (st == 6 && m_state != 6 && m_state != 7 && nothingPlayed()) st = 7;
+  if (st == 6 && m_state == 7) st = 7;
   qint64 t = vlc.mp_get_time(mp), l = vlc.mp_get_length(mp);
   if (m_tc) {
     // libVLC gives no time for FFmpeg's stream (fragmented MP4 from a pipe): our own clock while it plays
@@ -736,7 +803,7 @@ void VlcPlayer::poll() {
   if (st != m_state) {
     m_state = st;
     if (st == 6) { m_time = m_length; emit timeChanged(); if (gone()) return; emit ended(); if (gone()) return; }
-    if (st == 7) { m_error = tr("Cannot play this file"); emit errorChanged(); if (gone()) return; emit failed(); if (gone()) return; }
+    if (st == 7) { m_error = m_loginRefused ? tr("This server needs a username and password") : tr("Cannot play this file"); emit errorChanged(); if (gone()) return; emit failed(); if (gone()) return; }
   }
   checkPicture(); if (gone()) return;
   // the picture's visible size (decoders add padding rows): the frames show only that part

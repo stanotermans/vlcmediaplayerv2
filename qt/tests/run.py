@@ -2018,10 +2018,45 @@ def ftp(c):   # #177: a file on an FTP server through Open network stream, witho
     c.eq('clip', a); c.eq('is', '1111110000'); c.eq('open', 'true true true'); c.eq('at', 'true true'); c.eq('login', 'true true true')
 
 @test
+def ftp_login(c):   # #177: a server that wants a name and password: Vela asks, again after a wrong one; Cancel says why nothing plays; the password is not in the history, nor in the log
+    pw, log = Ftp(MEDIA, 'me', 'pa55'), os.path.join(OUT, c.name + '-vlc.log'); threading.Thread(target=pw.serve_forever, daemon=True).start()
+    if os.path.exists(log): os.remove(log)
+    port = pw.server_address[1]; a = 'ftp://127.0.0.1:%d/video.mp4' % port; full = 'ftp://me:pa55@127.0.0.1:%d/video.mp4' % port
+    go = lambda u: f'log:(openLinks({{ urls: {js(u)}, name: "", extra: "" }}), "go")'
+    give = lambda n, p: f'log:(loginDlg.nameField.text = {js(n)}, loginDlg.passField.text = {js(p)}, loginDlg.done(loginDlg.give()), "gave")'
+    c.vals, _ = run(c.name, ['set:logLevel="info"', 'set:logFile=' + js(log), 'set:logOn=true', f'set:networkHistory=["ftp://old:secret@h/a.mkv","https://x/y"]', 'log:(cleanHistory(), "old=" + Settings.values.networkHistory.join(" "))',
+        go(a), 'until:9000:!!loginDlg', 'log:"ask=" + !!loginDlg + " " + (loginDlg && loginDlg.host + " " + loginDlg.again)', 'log:(loginDlg.done(null), "no")', 'until:6000:player.error !== ""',
+        'log:"refused=" + player.error + "|" + !!library.watched[current.src]',
+        go(a), 'until:9000:!!loginDlg', give('me', 'wrong'), 'wait:300', 'until:9000:!!loginDlg', 'log:"again=" + !!loginDlg + " " + (loginDlg && loginDlg.again)', give('me', 'pa55'),
+        'until:9000:player.framesShown > 10', 'log:"plays=" + player.playing + " " + (player.framesShown > 10) + " " + !!loginDlg', go(full), 'wait:1500', 'log:"hist=" + Settings.values.networkHistory[0]',
+        'log:(player.log("x"), "x")'])
+    pw.shutdown()
+    c.eq('old', 'ftp://old@h/a.mkv https://x/y'); c.eq('ask', 'true 127.0.0.1 false'); c.eq('refused', 'This server needs a username and password|false')
+    c.eq('again', 'true true'); c.eq('plays', 'true true false'); c.eq('hist', 'ftp://me@127.0.0.1:%d/video.mp4' % port)
+    text = open(log, encoding='utf-8', errors='replace').read() if os.path.exists(log) else ''
+    c.ok('pa55' not in text, f'the password is not in the log ({len(text)} characters)')
+
+@test
+def unplayable(c):   # #177: a file that can't be opened says so, is not "watched" and never goes to the trash; the next one plays; not on and on when none of them can
+    d = os.path.join(OUT, c.name + '-files'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    bad = [os.path.join(d, n) for n in ('a.mkv', 'b.mkv')]; good = os.path.join(d, 'c.mp4'); shutil.copy(os.path.join(MEDIA, 'video.mp4'), good)
+    short = os.path.join(d, 's.wav'); w = __import__('wave').open(short, 'wb'); w.setparams((2, 2, 48000, 0, 'NONE', '')); w.writeframes(bytes(4 * 2400)); w.close()   # 0.05 s: it does play
+    for f in bad: open(f, 'wb').write(bytes((i * 7919 >> 3) & 255 for i in range(60000)))
+    lst = lambda l: '[' + ','.join('{ src: %s, name: "%s", type: "video" }' % (js(f), os.path.basename(f)[0]) for f in l) + ']'
+    play = lambda l: f'log:((l => playItem(l[0], l))({lst(l)}), "p")'
+    c.vals, _ = run(c.name, ['set:trashAfter=true', 'set:autoNext=true', 'set:repeat="all"', play(bad), 'until:5000:player.error !== ""', 'log:"e=" + player.error + "|" + !!library.watched[current.src] + "|" + pb.trashQueue.length',
+        'wait:6000', 'log:"both=" + pb.failedRow + " " + current.name + " " + pb.trashQueue.length', 'set:trashAfter=false', play([bad[0], good]), 'until:7000:player.framesShown > 5', 'log:"next=" + current.name + " " + player.playing + " " + pb.failedRow', 'set:repeat="off"', play([short]), 'wait:1500', 'log:"short=" + player.error + "|" + !!library.watched[current.src]'], extra_env={'VLCR_TRASH_DIR': d})
+    c.eq('e', 'Cannot play this file|false|0'); c.eq('both', '2 b 0'); c.eq('next', 'c true 0')
+    c.eq('short', '|true'); c.ok(all(os.path.exists(f) for f in bad), 'the files are still there')
+
+@test
 def no_session_volume(c):   # Windows refuses the sound session's volume (AVG's sandbox): libVLC plays through DirectSound instead of crashing
     if sys.platform != 'win32': return
     c.vals, _ = run(c.name, PLAY('video.mp4', 2500) + ['log:"p=" + player.playing + " " + (player.framesShown > 10) + " " + player.audioTracks().filter(t => t.id >= 0).length', 'log:"heard=" + (player.stats().playedAudio || 0)'], extra_env={'VLCR_TEST_NO_VOLUME': '1'})
-    c.eq('p', 'true true 1'); c.more('heard', 0)
+    c.eq('p', 'true true 1')
+    if c.get('heard') == '0':   # a build server without a sound device plays nothing in the ordinary way either
+        usual, _ = run(c.name + '-usual', PLAY('video.mp4', 2500) + ['log:"heard=" + (player.stats().playedAudio || 0)'])
+        c.ok(usual.get('heard') == ['0'], f'no sound was played, but without the refusal there is: {usual.get("heard")}')
 
 @test
 def translations(c):   # every text of the interface is in every language: the same texts in each file, and none that the code has and they don't

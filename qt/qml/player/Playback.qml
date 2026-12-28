@@ -62,7 +62,7 @@ QtObject {
     const mode = Settings.values.resumeMode || "always";
     const resumeAt = mode === "always" ? saved : 0;
     resumeOffer = mode === "ask" ? saved : 0;
-    fit = true;
+    fit = true; failedRow = 0;
     if (player.boost !== top) player.boost = top;
     webUrl = ""; webSound = ""; webSounds = []; webTries = 0; webLang = ""; stopped = 0; ctl.en.softFor = "";
     player.keepSpu = dvdRe.test(i.src);              // a DVD's menus and subtitles stay libVLC's
@@ -189,6 +189,8 @@ QtObject {
     }
     return library.items;
   }
+  property int failedRow: 0   // files after each other that couldn't be played (#177)
+  property Timer failNext: Timer { id: failNext; property string src: ""; interval: 1500; onTriggered: if (pb.it && pb.it.src === src && pb.player.error !== "") { const n = pb.failedRow; pb.step(1, true); pb.failedRow = n; } }
   function step(dir, auto) {
     const q = queue(); if (!q.length) return;
     if (Settings.values.shuffle && q.length > 1) { let n; do { n = q[Math.floor(Math.random() * q.length)]; } while (it && n.src === it.src); return playItem(n, undefined, true); }
@@ -290,8 +292,13 @@ QtObject {
         pb.trashLater(done);
       }
     }
-    function onFailed() { pb.osd(pb.it && pb.it.channel ? qsTr("%1 can't be played now. It may be off the air, or not available in your country.").arg(pb.it.name) : qsTr("Cannot play this file")); }
-    function onStateChanged() { if (!pb.player.playing && pb.player.active) pb.savePos(); }
+    function onFailed() {
+      pb.osd(pb.it && pb.it.channel ? qsTr("%1 can't be played now. It may be off the air, or not available in your country.").arg(pb.it.name) : pb.player.error);
+      // on to the next one, as before; not on and on when none of them plays, and not from a link to some other file
+      const q = pb.it && !pb.it.remote && !pb.it.channel && (Settings.values.autoNext || Settings.values.repeat === "all") ? pb.queue() : [];
+      if (q.length > 1 && ++pb.failedRow < q.length) { failNext.src = pb.it.src; failNext.restart(); }
+    }
+    function onStateChanged() { if (pb.player.playing) pb.failedRow = 0; if (!pb.player.playing && pb.player.active) pb.savePos(); }
     function onVideoSizeChanged() { if (pb.fit && pb.player.videoSize.width > 0) { pb.fit = false; pb.ctl.fitWindow(pb.player.videoSize); } }
   }
 

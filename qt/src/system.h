@@ -53,6 +53,7 @@ public:
   Q_INVOKABLE int gpuPreference(const QString &exe = QString()) const;
   Q_INVOKABLE static void testLog(const QString &line);   // testing: a line in VLCR_LOG
   Q_INVOKABLE void fileFacts(const QString &path);          // its size and date, read in the background → factsRead (#168)
+  Q_INVOKABLE QString withoutPassword(const QString &link) const;   // #177: ftp://name:password@server/… → ftp://name@server/…
   Q_INVOKABLE bool isLink(const QString &text) const;       // a link "Open network stream" takes
   Q_INVOKABLE QString clipboardLinks() const;               // the links on the clipboard, one per line ("": something else) (#170)
   Q_INVOKABLE double fileSize(const QString &path) const;   // bytes (0: none) (#150)

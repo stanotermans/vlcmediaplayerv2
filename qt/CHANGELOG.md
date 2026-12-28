@@ -3,6 +3,8 @@
 - 🔊 **Volume above 100 % changes at once** (#168): with the volume boost on, a change was heard more than a second later on Windows, because the sound was amplified before it went into the system's buffer.
 - 🖱️ **The mouse wheel works on every slider** (#157), in small steps: speed, picture, sound and subtitles in the quick settings, the equalizer, and Settings. While you scroll through a page, a slider that passes under the mouse doesn't change.
 - 🪟 **New picture-in-picture window** (#143): a timeline, the time, skip back and forward, mute and full screen, next to play and close. In a smaller window the time goes first, then the timeline, then the skip buttons. Flat icons, and rounded corners on Windows 11.
+- 🗑️ **A file that can't be opened no longer counts as watched** (#177): Vela now says so, and with *Move files to the trash after playing* on it is never thrown away. Until now a damaged file, or one another program was using, could be.
+- 🔑 **Vela asks for the username and password** (#177) when a server wants them (FTP, SFTP, Windows shares and others), instead of showing nothing. Passwords are no longer kept in the history of *Open network stream*, and are taken out of the links that were already there.
 - ➕ **Play in a new window** (#176): right-click a video or a selection in the library. It opens in a Vela window of its own, and what plays goes on.
 - 🔲 **The mini player stands out** (#176): a frame with a light edge and a shadow, also around a dark picture.
 - 📺 **Episodes keep the name of the show** (#153): *Harry Potter S01E01* instead of only *S01E01*.

@@ -41,7 +41,7 @@ qt_add_qml_module(vlcr
     qml/player/Playback.qml qml/player/PlayerView.qml qml/player/ControlBar.qml qml/player/SeekBar.qml qml/player/SpeedPopup.qml
     qml/player/MiniPlayer.qml qml/player/PhoneMiniBar.qml qml/player/PhoneControls.qml qml/player/PipWindow.qml qml/player/PixelCat.qml
     qml/player/Subtitles.qml qml/player/SubtitleView.qml qml/player/LyricsView.qml qml/player/ReadAloud.qml
-    qml/dialogs/Ask.qml qml/dialogs/NewPlaylist.qml qml/dialogs/Convert.qml qml/dialogs/Network.qml qml/dialogs/AddChannels.qml qml/dialogs/MediaInfo.qml qml/dialogs/Bookmarks.qml qml/dialogs/SearchSubs.qml
+    qml/dialogs/Ask.qml qml/dialogs/NewPlaylist.qml qml/dialogs/Convert.qml qml/dialogs/Network.qml qml/dialogs/Login.qml qml/dialogs/AddChannels.qml qml/dialogs/MediaInfo.qml qml/dialogs/Bookmarks.qml qml/dialogs/SearchSubs.qml
     qml/controls/T.qml qml/controls/Icon.qml qml/controls/IconButton.qml qml/controls/Button.qml
     qml/controls/Toggle.qml qml/controls/Segmented.qml qml/controls/Swatches.qml qml/controls/Slider.qml
     qml/controls/Tip.qml qml/controls/EditMenu.qml qml/player/StatsPanel.qml
