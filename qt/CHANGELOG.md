@@ -3,6 +3,8 @@
 - 🔊 **Volume above 100 % changes at once** (#168): with the volume boost on, a change was heard more than a second later on Windows, because the sound was amplified before it went into the system's buffer.
 - 🖱️ **The mouse wheel works on every slider** (#157), in small steps: speed, picture, sound and subtitles in the quick settings, the equalizer, and Settings. While you scroll through a page, a slider that passes under the mouse doesn't change.
 - 🪟 **New picture-in-picture window** (#143): a timeline, the time, skip back and forward, mute and full screen, next to play and close. In a smaller window the time goes first, then the timeline, then the skip buttons. Flat icons, and rounded corners on Windows 11.
+- ➕ **Play in a new window** (#176): right-click a video or a selection in the library. It opens in a Vela window of its own, and what plays goes on.
+- 🔲 **The mini player stands out** (#176): a frame with a light edge and a shadow, also around a dark picture.
 - 📺 **Episodes keep the name of the show** (#153): *Harry Potter S01E01* instead of only *S01E01*.
 - 👆 **A click that closes a menu only closes it** (#168): the video no longer pauses when you click beside a menu, the speed choices or the queue that lies over the video.
 - ⚙️ **Quick settings in full screen** (#168) end above the control bar, so *Open advanced settings* stays within reach.

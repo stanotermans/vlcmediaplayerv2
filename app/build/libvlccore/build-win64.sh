@@ -24,7 +24,7 @@ LIBS=-lsynchronization ../configure --host=x86_64-w64-mingw32 --prefix=/build/pr
   --disable-srt --disable-gnutls --disable-libxml2 --disable-sparkle --disable-x264 --disable-x26410b --disable-fluidsynth \
   >/build/configure.log 2>&1 || { tail -40 /build/configure.log; exit 1; }
 make -s -C compat -j"$(nproc)" >/dev/null
-make -s -C src -j"$(nproc)" >/build/make.log 2>&1 || { tail -40 /build/make.log; exit 1; }
+make -s -C src -j"$(nproc)" >/build/make.log 2>&1 || { grep -nE "error:|undefined reference|\*\*\*" /build/make.log; tail -40 /build/make.log; exit 1; }
 mkdir -p "$OUT"
 cp src/.libs/libvlccore.dll "$OUT/libvlccore.dll"
 x86_64-w64-mingw32-strip "$OUT/libvlccore.dll"

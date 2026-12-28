@@ -39,6 +39,8 @@ public:
   static QVariantList sourcesFromArgs(const QStringList &args);   // #128: VLC's command line: [{ src, opts, title }]
   static QVariantMap optionsFromArgs(const QStringList &args);
   void listen(bool extra = false, bool withFiles = false);
+  void listenAlone();                                    // "Play in a new window": beside the one that runs, and nothing joins it
+  Q_INVOKABLE bool playInNewWindow(const QStringList &files, const QVariantMap &opts = {}) const;   // opts: { src: [":http-referrer=..."] }; false: nothing to play
 
   QString version() const;
   Q_INVOKABLE QString changelog() const;                 // CHANGELOG.md, built in (#71)

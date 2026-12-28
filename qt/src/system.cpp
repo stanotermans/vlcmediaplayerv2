@@ -190,6 +190,15 @@ bool System::eventFilter(QObject *o, QEvent *e) {
   }
   return QObject::eventFilter(o, e);
 }
+bool System::playInNewWindow(const QStringList &files, const QVariantMap &opts) const {
+  QStringList args{ "--new-window" };
+  for (const QString &f : files) if (f.contains("://") || QFileInfo::exists(f)) { args << f; for (const QString &o : opts[f].toStringList()) if (o.startsWith(':')) args << o; }
+  if (args.size() < 2) return false;
+  if (qEnvironmentVariableIsSet("VLCR_TEST_START")) { testLog("started=" + args.join('|')); return true; }   // (testing: not really)
+  // (an AppImage starts itself: the program inside is only there while that one runs)
+  return QProcess::startDetached(qEnvironmentVariable("APPIMAGE", QCoreApplication::applicationFilePath()), args);
+}
+void System::listenAlone() { serve(&m_server); m_gotFile = true; m_isYoung = false; linkToMain(); }
 void System::listen(bool extra, bool withFiles) {
   serve(&m_server); serve(&m_extra);
   m_askedTimer.setSingleShot(true); m_askedTimer.setInterval(300);

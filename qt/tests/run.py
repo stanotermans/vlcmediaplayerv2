@@ -1544,6 +1544,24 @@ def new_window(c):   # #176: with "Open files in a new window" a file gets a win
     c.ok(st.get('testA') is True and st.get('testB') is True, f"settings of both: {st.get('testA')} {st.get('testB')}")
 
 @test
+def play_new_window(c):   # #176: "Play in a new window" in the library's menu: another window with that file, also with the setting off, and this one plays on
+    srv, prof, got = 'vela-pnw-%d' % os.getpid(), os.path.join(OUT, c.name, 'profile'), {}
+    shutil.rmtree(prof, ignore_errors=True); os.makedirs(prof)
+    one, two = (os.path.join(OUT, c.name, n) for n in ('one.mp4', 'two.mp4'))
+    for f in (one, two): shutil.copy(os.path.join(MEDIA, 'video.mp4'), f)
+    src = json.dumps(two)
+    got['a'] = {}
+    def first(): got['a'] = run(c.name + '-a', ['wait:2500', 'log:(library.addSources([%s], true, false), "add")' % src, 'wait:500', 'log:(win.entryMenu({ kind: "item", it: library.item(%s) }, 200, 200, true), "m")' % src, 'wait:300',
+        'log:(newWindowEntry([library.item(%s)]).action(), "go")' % src, 'wait:300', 'log:(player.seek(1000), "again")', 'wait:4000', 'log:"src=" + win.current.name + " " + player.playing'],
+        extra_env={'VLCR_SERVER': srv, 'VLCR_TEST_START': '1', 'ARGS': one + '\n'}, profile=prof)[0]
+    t = threading.Thread(target=first); t.start(); time.sleep(5)
+    got['b'] = run(c.name + '-b', ['wait:2500', 'log:"src=" + win.current.name + " " + player.playing + " " + extraWindow'], extra_env={'VLCR_SERVER': srv, 'ARGS': '--new-window\n' + two + '\n'}, profile=prof)[0]
+    t.join()
+    c.ok((got['a'].get('started') or [''])[0] == '--new-window|' + two, f"starts another Vela with the file: {got['a'].get('started')}")
+    c.ok(re.match(r'one(\.mp4)? true$', (got['a'].get('src') or [''])[0]), f"the first window plays on: {got['a'].get('src')}")
+    c.ok(re.match(r'two(\.mp4)? true true$', (got['b'].get('src') or [''])[0]), f"the other window has the file: {got['b'].get('src')}")
+
+@test
 def new_window_mac(c):   # #176: macOS gives opened files to the Vela that runs, which starts another one for them (with the setting on)
     c.vals, _ = run(c.name, ['wait:2500', 'log:(System.testFileOpen(["/x/a.mp4", "/x/b.mp4"]), "off")', 'wait:900', 'set:newWindow=true', 'wait:600', 'log:(System.testFileOpen(["/x/c.mp4", "/x/d.mp4"]), "on")', 'wait:900'],
                     extra_env={'VLCR_SERVER': 'vela-open-%d' % os.getpid(), 'VLCR_TEST_START': '1'})

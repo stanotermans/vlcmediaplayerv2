@@ -124,7 +124,10 @@ int main(int argc, char *argv[]) {
   const QString convertFile = convertAt > 0 && convertAt + 1 < app.arguments().size() ? QDir::toNativeSeparators(QFileInfo(app.arguments()[convertAt + 1]).absoluteFilePath()) : QString();
   bool extraWindow = false;   // #176: a window beside the one that runs
   if (!testing && convertFile.isEmpty()) {
-    if (!paths.isEmpty() && System::opensNewWindow()) {
+    if (!paths.isEmpty() && app.arguments().contains("--new-window")) {   // "Play in a new window", whatever the setting says
+      extraWindow = true;
+      sys.listenAlone();
+    } else if (!paths.isEmpty() && System::opensNewWindow()) {
       // (files opened together start at the same moment: one after another, so that the first makes the window and the rest join it)
       QLockFile turn(qEnvironmentVariable("VLCR_USER_DATA", QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)) + "/window.lock");
       turn.tryLock(15000);

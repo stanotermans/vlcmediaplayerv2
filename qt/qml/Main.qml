@@ -92,6 +92,14 @@ C.ApplicationWindow {
 
   // ---------- playing (Playback.qml) ----------
   function playItem(it, list) { pb.playItem(it, list); }
+  // #176: in a Vela window of its own; what plays here goes on
+  function newWindowEntry(list) {
+    return Theme.mobile || list.length > 50 ? null : { label: qsTr("Play in a new window"), icon: "newwindow", action: () => {
+      const o = {}; list.forEach(i => { const w = en.webOpts[i.src]; if (w && w.length) o[i.src] = w; });
+      clearSelection();
+      if (!System.playInNewWindow(list.map(i => i.src), o)) playItem(list[0], list.length > 1 ? list : undefined);   // (not there any more: this window says so)
+    } };
+  }
   // #160: play a list in a random order (shuffled once; Next and Previous walk that order, Shuffle in the queue keeps working as before)
   function shufflePlay(list) {
     const seen = {}, l = (list || []).filter(i => i && i.src && !seen[i.src] && (seen[i.src] = true));
@@ -140,6 +148,7 @@ C.ApplicationWindow {
     const n = list.length, allWatched = list.every(i => library.watched[i.src]), srcs = list.map(i => i.src);
     return [
       { label: qsTr("Play"), icon: "play", accent: true, action: () => { clearSelection(); playItem(list[0], list); } },
+      newWindowEntry(list),
       { label: qsTr("Add %1 items to a playlist…").arg(n), icon: "playlist", action: () => addToPlaylist(srcs) },
       { label: allWatched ? qsTr("Mark as unwatched") : qsTr("Mark as watched"), icon: "eye", action: () => library.setWatched(srcs, !allWatched) },
       { label: qsTr("Remove text from names…"), icon: "general", action: () => removeFromNames(list) },   // #125
@@ -218,6 +227,7 @@ C.ApplicationWindow {
       const p = inOwnPlaylist ? library.playlists[nav.pl] : null, i = p ? p.srcs.indexOf(it.src) : -1;
       return menu([
         { label: qsTr("Play"), icon: "play", accent: true, action: () => playItem(it) },
+        newWindowEntry([it]),
         { label: qsTr("Add to playlist…"), icon: "playlist", action: () => addToPlaylist([it.src]) },
         { label: library.watched[it.src] ? qsTr("Mark as unwatched") : qsTr("Mark as watched"), icon: "eye", action: () => library.setWatched([it.src], !library.watched[it.src]) },
         !it.remote ? { label: qsTr("Show in folder"), icon: "folder", action: () => library.reveal(it.src) } : null,

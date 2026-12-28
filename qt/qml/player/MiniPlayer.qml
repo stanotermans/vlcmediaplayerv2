@@ -5,17 +5,19 @@ import QtQuick.Effects
 import QtMultimedia
 import VLCR
 
-Rectangle {
+Item {
   id: root
   property var ctl: null
   property alias video: video
   readonly property var it: ctl.current
   readonly property bool audio: !!it && it.type === "audio"
-  width: 270; height: col.height
-  radius: 8; color: Theme.bg2; border.width: 1; border.color: Theme.line; clip: true
+  width: 288; height: col.height + 8
+  // #176: a frame with a light edge and a shadow around it all, so that a dark picture doesn't disappear into the page
+  Rectangle { id: card; anchors.fill: parent; radius: 10; color: Theme.panel3; border.width: 1; border.color: Theme.alpha(Theme.text, 0.34); visible: false }
+  MultiEffect { source: card; anchors.fill: card; shadowEnabled: true; shadowColor: Theme.shadow; shadowVerticalOffset: 6; shadowBlur: 1.0; blurMax: 32; paddingRect: Qt.rect(36, 36, 72, 72) }
   Column {
     id: col
-    width: parent.width
+    x: 6; y: 6; width: parent.width - 12
     Rectangle {   // #miniCanvasWrap
       width: parent.width; height: width * 9 / 16; color: Theme.stage; clip: true
       VideoOutput { id: video; anchors.centerIn: parent; visible: !root.audio && root.ctl.player.videoSize.width > 0; fillMode: VideoOutput.Stretch
