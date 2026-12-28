@@ -756,7 +756,8 @@ bool VlcPlayer::nothingPlayed() const {
   media_stats q{};
   if (libvlc_media_t *m = vlc.mp_get_media(MP(m_mp))) { vlc.media_get_stats(m, &q); vlc.media_release(m); }
   if (q.played_abuffers > 0) return false;
-  return (m_length <= 0 && m_time <= 0) || q.decoded_video + q.decoded_audio == 0;
+  const qint64 len = qMax<qint64>(m_length, vlc.mp_get_length(MP(m_mp)));   // (over within one poll: m_length is not filled in yet)
+  return (len <= 0 && m_time <= 0) || q.decoded_video + q.decoded_audio == 0;
 }
 void VlcPlayer::poll() {
   if (!m_mp) return;

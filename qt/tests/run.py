@@ -1051,7 +1051,7 @@ def web_refused(c):   # #163: a stream the site refuses after a while (an expire
         "snd = lambda lang, p: {'url': web + '/pieces/yt2/a.m4a', 'vcodec': 'none', 'acodec': 'mp4a', 'ext': 'm4a', 'protocol': 'https', 'abr': 128, 'language': lang, 'language_preference': p, 'downloader_options': z, 'http_headers': h}\n"
         "print(json.dumps({'formats': [snd('en', 10), snd('nl', -1)], ").replace("web + '/yt/v.mp4',", "web + way + '/yt2/v.mp4', 'downloader_options': z,").replace("web + '/yt/a.m4a',", "web + '/pieces/yt2/a.m4a', 'language': 'en', 'downloader_options': z,")
     fake = stand_in(d, code)
-    c.vals, _ = run(c.name, ['wait:300', 'log:(addSources(["https://www.youtube.com/watch?v=once"]), "add")', 'until:25000:player.framesShown > 40 && player.time > 1500',
+    c.vals, _ = run(c.name, ['wait:300', 'log:(addSources(["https://www.youtube.com/watch?v=once"]), "add")', 'until:25000:pb.webTries === 1 && player.framesShown > 90 && player.time > 1500',
         'log:"p=" + player.playing + " " + pb.webTries + " " + (player.time > 1500)', 'log:"l=" + pb.webSounds.map(s => s.lang + s.current + s.original).join()', 'log:"m=" + System.trackLabel("", pb.webSounds[1].lang)',
         'log:(pb.pickSound(1), "pick")', 'until:9000:player.framesShown > 20', 'log:"l2=" + pb.webSounds.map(s => s.lang + s.current).join() + " " + player.playing + " " + (player.time > 1500) + " " + player.audioTracks().filter(t => t.id >= 0).length',
         'log:(addSources(["https://www.youtube.com/watch?v=never"]), "add")', 'until:40000:/refuses/.test(osdText.text)', 'log:"no=" + osdText.text'],
@@ -1385,7 +1385,7 @@ def click_closes(c):   # #168: the click on the video that closes a menu, the sp
     CLICK = ['log:(System.testClick(win, playerView.mapToItem(null, 0, 0).x + 60, playerView.mapToItem(null, 0, 0).y + playerView.height / 3), "c")', 'wait:600']
     L = lambda k: [f'log:"{k}=" + player.playing + " " + dialogs + " " + queuePanel.open']
     c.vals, _ = run(c.name, ['size:1100x700', 'set:fitWindow=false'] + PLAY('video.mp4', 1200) + ['log:(menu(playerMenu(), 500, 200), "m")', 'wait:300'] + L('m0') + CLICK + L('m1')
-                    + ['log:(controls.speedButton.choose(), "s")', 'wait:300'] + L('s0') + CLICK + L('s1') + ['log:(toggleQueue(), "q")', 'wait:300'] + L('q0') + CLICK + L('q1') + CLICK + L('p'))
+                    + ['log:(controls.speedButton.choose(), "s")', 'wait:300'] + L('s0') + CLICK + L('s1') + ['log:(toggleQueue(), "q")', 'wait:300'] + L('q0') + CLICK + L('q1') + CLICK + ['until:4000:!player.playing'] + L('p'))
     c.eq('m0', 'true 1 false'); c.eq('m1', 'true 0 false'); c.eq('s0', 'true 1 false'); c.eq('s1', 'true 0 false')
     c.eq('q0', 'true 0 true'); c.eq('q1', 'true 0 false'); c.eq('p', 'false 0 false')   # (nothing open: it pauses)
 
@@ -2040,7 +2040,7 @@ def ftp_login(c):   # #177: a server that wants a name and password: Vela asks, 
 def unplayable(c):   # #177: a file that can't be opened says so, is not "watched" and never goes to the trash; the next one plays; not on and on when none of them can
     d = os.path.join(OUT, c.name + '-files'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
     bad = [os.path.join(d, n) for n in ('a.mkv', 'b.mkv')]; good = os.path.join(d, 'c.mp4'); shutil.copy(os.path.join(MEDIA, 'video.mp4'), good)
-    short = os.path.join(d, 's.wav'); w = __import__('wave').open(short, 'wb'); w.setparams((2, 2, 48000, 0, 'NONE', '')); w.writeframes(bytes(4 * 2400)); w.close()   # 0.05 s: it does play
+    short = os.path.join(d, 's.wav'); w = __import__('wave').open(short, 'wb'); w.setparams((2, 2, 48000, 0, 'NONE', '')); w.writeframes(bytes(4 * 24000)); w.close()   # half a second: it does play, also without a sound device
     for f in bad: open(f, 'wb').write(bytes((i * 7919 >> 3) & 255 for i in range(60000)))
     lst = lambda l: '[' + ','.join('{ src: %s, name: "%s", type: "video" }' % (js(f), os.path.basename(f)[0]) for f in l) + ']'
     play = lambda l: f'log:((l => playItem(l[0], l))({lst(l)}), "p")'

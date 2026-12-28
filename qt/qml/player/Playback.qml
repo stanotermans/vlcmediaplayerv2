@@ -293,6 +293,11 @@ QtObject {
       }
     }
     function onFailed() {
+      if (pb.webTries > 2 && pb.webLink(pb.it)) return;   // (webAgain has said why: the site refuses it)
+      if (pb.webUrl && pb.webLink(pb.it)) {               // refused at the start: asked again at once, as when it happens on the way
+        const e = YtDlp.streamError(pb.webUrl) || (pb.webSound ? YtDlp.streamError(pb.webSound) : 0);
+        if (e) return pb.webAgain(e);
+      }
       pb.osd(pb.it && pb.it.channel ? qsTr("%1 can't be played now. It may be off the air, or not available in your country.").arg(pb.it.name) : pb.player.error);
       // on to the next one, as before; not on and on when none of them plays, and not from a link to some other file
       const q = pb.it && !pb.it.remote && !pb.it.channel && (Settings.values.autoNext || Settings.values.repeat === "all") ? pb.queue() : [];
