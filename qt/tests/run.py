@@ -1367,6 +1367,12 @@ def tv_channels(c):   # #165: channel lists: read (names, groups, user agent), s
     c.eq('list', 'fav 1'); c.eq('copy', 12003); c.eq('after', 3); c.has('moved', '?moved'); c.eq('left', '0 1')
 
 @test
+def volume_boost(c):   # #168: the most the volume can be goes to libVLC when a file opens (heard at once above 100 %); not in the middle of one, except for the voice that reads subtitles
+    c.vals, _ = run(c.name, ['set:volume=0', 'set:gain=200', 'set:maxVolume=200', 'log:"b0=" + player.boost'] + PLAY('video.mp4', 1200) + ['log:"b1=" + player.boost', 'set:gain=130', 'wait:900', 'log:"b2=" + player.boost',
+                    'log:(playItem(win.current), "again")', 'wait:900', 'log:"b3=" + player.boost.toFixed(1) + " " + player.playing', 'set:readAloud=true', 'wait:1500', 'log:"b4=" + player.boost + " " + player.playing'])
+    c.eq('b0', 1); c.eq('b1', 2); c.eq('b2', 2); c.eq('b3', '1.3 true'); c.eq('b4', '1 true')
+
+@test
 def slider_wheel(c):   # #157: the wheel over a slider, a notch at a time; a page that is being scrolled goes on when a slider passes under the mouse
     P = 'controls.speedButton.popup'; pt = f'{P}.contentItem.children[1].mapToItem(null, 60, {P}.contentItem.children[1].height - 18)'
     W = lambda n: [f'log:(System.testWheel(win, {pt}.x, {pt}.y, {n}), "w")', 'wait:250']

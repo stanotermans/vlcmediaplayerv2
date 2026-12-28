@@ -548,8 +548,8 @@ void VlcPlayer::seek(qint64 ms) {
   m_time = ms; emit timeChanged();
 }
 void VlcPlayer::setVolume(int v) { v = qBound(0, v, 200); if (v == m_volume) return; m_volume = v; if (m_mp) vlc.audio_set_volume(MP(m_mp), m_volume); emit volumeChanged(); }
-void VlcPlayer::setBoost(qreal b) { b = qBound(1.0, b, 2.0); if (qFuzzyCompare(b, m_boost)) return; m_boost = b; applyBoost(); emit boostChanged(); }
-void VlcPlayer::applyBoost() const {   // (on the player for the next audio output, and on the one that plays, which then starts again: a short gap)
+void VlcPlayer::setBoost(qreal b) { b = qBound(1.0, b, 2.0); if (qFuzzyCompare(b, m_boost)) return; m_boost = b; if (b == 1) applyBoost(); emit boostChanged(); }   // (more: from the next file on, without a gap in the sound; until then the volume works as it did)
+void VlcPlayer::applyBoost() const {   // (on the player for its audio output, and on the one that plays, which then starts again: a short gap)
 #ifdef Q_OS_WIN
   if (!m_mp || !coreOk()) return;
   vlc_value_t v{}; v.f_float = float(m_boost);
