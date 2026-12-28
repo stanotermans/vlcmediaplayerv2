@@ -472,6 +472,7 @@ void VlcPlayer::open(const QString &src, qint64 startMs, const QStringList &opti
   if (!m_error.isEmpty()) { m_error.clear(); emit errorChanged(); }
   vlc.video_set_callbacks(mp, onLock, onUnlock, onDisplay, this);
   vlc.video_set_format_callbacks(mp, onFormat, onCleanup);
+  applyBoost();
   vlc.audio_set_volume(mp, m_volume);
   vlc.mp_set_equalizer(mp, eq);                    // NULL is "off"
   applyFx(mp);
@@ -547,6 +548,15 @@ void VlcPlayer::seek(qint64 ms) {
   m_time = ms; emit timeChanged();
 }
 void VlcPlayer::setVolume(int v) { v = qBound(0, v, 200); if (v == m_volume) return; m_volume = v; if (m_mp) vlc.audio_set_volume(MP(m_mp), m_volume); emit volumeChanged(); }
+void VlcPlayer::setBoost(qreal b) { b = qBound(1.0, b, 2.0); if (qFuzzyCompare(b, m_boost)) return; m_boost = b; applyBoost(); emit boostChanged(); }
+void VlcPlayer::applyBoost() const {   // (on the player for the next audio output, and on the one that plays, which then starts again: a short gap)
+#ifdef Q_OS_WIN
+  if (!m_mp || !coreOk()) return;
+  vlc_value_t v{}; v.f_float = float(m_boost);
+  setVar(m_mp, "vela-boost", VAR_FLOAT, v);
+  if (void *a = holdChild("audio output")) { setVar(a, "vela-boost", VAR_FLOAT, v); core.obj_release(a); }
+#endif
+}
 void VlcPlayer::setMuted(bool m) { if (m == m_muted) return; m_muted = m; if (m_mp) vlc.audio_set_mute(MP(m_mp), m); emit volumeChanged(); }
 void VlcPlayer::setRate(double r) { r = qBound(0.25, r, 4.0); if (qFuzzyCompare(r, m_rate)) return; m_rate = r; if (m_mp) vlc.mp_set_rate(MP(m_mp), float(r)); emit rateChanged(); }
 void VlcPlayer::nextFrame() { if (m_mp) vlc.mp_next_frame(MP(m_mp)); }
@@ -999,7 +1009,7 @@ QVariantMap VlcPlayer::stats() const {
     media_stats s{};
     if (vlc.media_get_stats(md, &s)) {
       m["decoded"] = s.decoded_video; m["displayed"] = s.displayed_pictures; m["lost"] = s.lost_pictures;
-      m["corrupted"] = s.demux_corrupted; m["discontinuity"] = s.demux_discontinuity; m["lostAudio"] = s.lost_abuffers;
+      m["corrupted"] = s.demux_corrupted; m["discontinuity"] = s.demux_discontinuity; m["lostAudio"] = s.lost_abuffers; m["playedAudio"] = s.played_abuffers;
       m["inputKbps"] = double(s.input_bitrate) * 8000.0; m["readBytes"] = s.read_bytes;   // (libVLC's rate: bytes per millisecond)
     }
     media_track **t = nullptr; const unsigned n = vlc.media_tracks_get(md, &t);

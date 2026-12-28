@@ -52,6 +52,7 @@
 #include <QWheelEvent>
 #ifdef Q_OS_WIN
 #include <windows.h>
+#include <dwmapi.h>
 #include <wrl.h>
 #include <wrl/wrappers/corewrappers.h>
 #include <roapi.h>
@@ -543,6 +544,11 @@ void System::mediaAttach(QWindow *w) {
 void System::styleWindow(QWindow *w, const QString &kind) {
 #ifdef Q_OS_MACOS
   if (kind == "pip") Mac::pipWindow(w); else Mac::styleWindow(w);
+#elif defined(Q_OS_WIN)
+  // #143: Windows 11 rounds the corners of a window without a frame only when asked (Windows 10 ignores it)
+  if (kind != "pip" || !w || !w->handle()) return;
+  const DWORD round = 2;   // DWMWCP_ROUND
+  DwmSetWindowAttribute(reinterpret_cast<HWND>(w->winId()), 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &round, sizeof round);
 #else
   Q_UNUSED(w); Q_UNUSED(kind);
 #endif

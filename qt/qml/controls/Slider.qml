@@ -1,6 +1,6 @@
 // The v2.x slider: label and value on top, a thick 20px track (2px track-coloured border) filled with the dark accent
 // up to the value (from 0 with center: true), an 8×24 accent thumb, optional tick marks. Double-click resets a
-// centred slider to 0. Arrow keys step.
+// centred slider to 0. Arrow keys step; so does the mouse wheel (#157), in steps of about 1/50 of the slider.
 import QtQuick
 import VLCR
 
@@ -12,6 +12,11 @@ Column {
   property real step: 1
   property string path: ""
   property var fmt: v => String(v)
+  // #157: one notch of the wheel: a round number (1, 2 or 5 × 10ⁿ), never less than a step
+  property real wheelStep: {
+    const w = (max - min) / 50, e = Math.pow(10, Math.floor(Math.log(w) / Math.LN10)), m = w / e;
+    return Math.max(step, (m >= 5 ? 5 : m >= 2 ? 2 : 1) * e);
+  }
   property int ticks: 0
   property bool center: false
   property bool box: false          // the value in an editable box (v2.x's valbox): type a number, Enter sets it
@@ -99,6 +104,18 @@ Column {
       onPressed: m => { trackBox.forceActiveFocus(); at(m.x); }
       onPositionChanged: m => { if (pressed) at(m.x); }
       onDoubleClicked: if (root.center) root.setValue(0)
+      // #157: (a page that is being scrolled goes on when a slider passes under the mouse)
+      property real acc: 0
+      property real at0: 0
+      onWheel: w => {
+        const now = Date.now();
+        if (now - at0 > 400 && now - Theme.scrolledAt < 400) { w.accepted = false; return; }
+        if (now - at0 > 400) acc = 0;
+        at0 = now; acc += w.angleDelta.y !== 0 ? w.angleDelta.y : -w.angleDelta.x;
+        const n = Math.trunc(acc / 120);
+        if (n) { acc -= n * 120; root.setValue(root.value + n * root.wheelStep); }
+        w.accepted = true;
+      }
     }
   }
 }

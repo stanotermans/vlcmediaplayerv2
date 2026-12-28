@@ -13,6 +13,7 @@ QtObject {
     return Extensions.themes.find(x => "ext:" + x.key === t) || null;
   }
   function ec(name, own) { return extTheme && extTheme.colors[name] ? extTheme.colors[name] : own; }
+  property real scrolledAt: 0   // #157: when a page last moved with the wheel (WheelScroll.qml, Slider.qml)
   readonly property string mode: {
     if (extTheme) return extTheme.base || "dark";
     const t0 = Store.pro ? Settings.values.theme || "dark" : "dark";   // (#53: other themes with Pro)

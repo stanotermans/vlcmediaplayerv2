@@ -1,7 +1,7 @@
 // Picture-in-picture: the video in a small window that stays on top of other windows (v2.x used Chromium's PiP).
 // It opens in the bottom-right corner of the screen (or where you left it), drag it anywhere, resize it at any edge or
-// corner; on hover: back to the app (top left), close (top right), play/pause (bottom middle). I, Space and Esc work
-// in it too (#143).
+// corner; on hover: back to the app (top left), close (top right), and at the bottom the timeline, skip back and
+// forward, play/pause, the time, mute and full screen, as far as they fit (#143). I, Space and Esc work in it too.
 import QtQuick
 import QtQuick.Window
 import QtMultimedia
@@ -49,21 +49,78 @@ Window {
     onPressed: pip.startSystemMove()
     onDoubleClicked: { pip.close(); pip.ctl.raiseMain(); }
   }
-  Rectangle {
-    anchors.fill: parent; color: "#40000000"; opacity: area.containsMouse || b1.hovered || b2.hovered || b3.hovered ? 1 : 0
+  // #143: the controls, on a shade at the top and the bottom so they show on any picture. A smaller window drops the time
+  // first, then the timeline, then the skip buttons; what is left always fits.
+  Item {
+    id: ui
+    anchors.fill: parent
+    readonly property var pb: pip.ctl.pb
+    readonly property var player: pip.ctl.player
+    readonly property real dur: pb.curDur()
+    readonly property bool line: dur > 0 && width >= 300 && height >= 150
+    readonly property bool time: line && width >= 380
+    readonly property bool skips: dur > 0 && width >= 240
+    readonly property int secs: Number(Settings.values.jump) || 10
+    opacity: hov.hovered || seek.dragging || pip.showUi ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: 150 } }
-    // the controls at the edges, so the picture stays free (#143)
-    // (#143: each on a dark round plate, so they show on any picture)
-    component Plate: Rectangle { radius: width / 2; color: "#b0000000"; border.width: 1; border.color: "#33ffffff" }
-    Plate { anchors.centerIn: b2; width: b2.width + 4; height: width }
-    Plate { anchors.centerIn: b3; width: b3.width + 4; height: width }
-    Plate { anchors.centerIn: b1; width: b1.width + 6; height: width }
-    IconButton { id: b2; radius: width / 2; color: hovered ? "#40ffffff" : "transparent"; anchors { left: parent.left; top: parent.top; margins: 12 } width: 34; height: 34; iconSize: 19; name: "pip"; tip: qsTr("Back to the app")
-                 onClicked: { pip.close(); pip.ctl.raiseMain(); } }
-    IconButton { id: b3; radius: width / 2; color: hovered ? "#40ffffff" : "transparent"; anchors { right: parent.right; top: parent.top; margins: 12 } width: 34; height: 34; iconSize: 19; name: "x"; tip: qsTr("Close"); onClicked: pip.close() }
-    IconButton { id: b1; radius: width / 2; color: hovered ? "#40ffffff" : "transparent"; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 } width: 40; height: 40; iconSize: 22
-                 name: pip.ctl.player.playing ? "pause" : "play"; onClicked: pip.ctl.pb.togglePlay() }
+    HoverHandler { id: hov }
+    Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: Math.min(64, parent.height / 2)
+                gradient: Gradient { GradientStop { position: 0; color: "#b0000000" } GradientStop { position: 1; color: "#00000000" } } }
+    Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: Math.min(ui.line ? 104 : 72, parent.height / 2)
+                gradient: Gradient { GradientStop { position: 0; color: "#00000000" } GradientStop { position: 1; color: "#d0000000" } } }
+    component Btn: IconButton { width: 32; height: 32; iconSize: 19; iconColor: "#ffffff"; color: hovered ? "#38ffffff" : "transparent"; activeFocusOnTab: false }
+    Btn { anchors { left: parent.left; top: parent.top; margins: 8 } name: "pip"; tip: qsTr("Back to the app"); onClicked: { pip.close(); pip.ctl.raiseMain(); } }
+    Btn { anchors { right: parent.right; top: parent.top; margins: 8 } name: "x"; tip: qsTr("Close"); onClicked: pip.close() }
+
+    Item {   // the timeline
+      id: seek
+      property bool dragging: false
+      property real dragF: 0
+      readonly property real f: dragging ? dragF : ui.dur > 0 ? Math.min(1, Math.max(0, ui.pb.barTime() / ui.dur)) : 0
+      visible: ui.line
+      anchors { left: parent.left; right: parent.right; bottom: row.top; leftMargin: 14; rightMargin: 14 }
+      height: 20
+      Rectangle {
+        anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: sa.containsMouse || seek.dragging ? 6 : 4; radius: 2; color: "#59ffffff"
+        Rectangle { width: parent.width * seek.f; height: parent.height; radius: 2; color: Theme.accent }
+      }
+      Rectangle { visible: sa.containsMouse || seek.dragging; x: parent.width * seek.f - 6; anchors.verticalCenter: parent.verticalCenter; width: 12; height: 12; radius: 6; color: Theme.accent }
+      MouseArea {
+        id: sa
+        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; preventStealing: true
+        function at(x) { return Math.min(1, Math.max(0, x / width)); }
+        onPressed: m => { seek.dragF = at(m.x); seek.dragging = true; }
+        onPositionChanged: m => { if (pressed) seek.dragF = at(m.x); }
+        onReleased: m => { seek.dragging = false; ui.pb.seekBar(at(m.x) * ui.dur); }
+        onCanceled: seek.dragging = false
+      }
+    }
+    Item {
+      id: row
+      anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 8; rightMargin: 8; bottomMargin: 7 }
+      height: 32
+      Row {
+        id: mid
+        anchors.verticalCenter: parent.verticalCenter
+        x: ui.time ? 0 : (parent.width - width - sound.width) / 2   // (with the time: on the left; else together in the middle)
+        Btn { id: back; visible: ui.skips; html: "replay"; tip: qsTr("Back %1 s").arg(ui.secs); onClicked: ui.pb.jumpBy(-ui.secs, "−" + ui.secs + " s") }
+        Btn { id: play; iconSize: 21; name: ui.player.playing ? "pause" : "play"; tip: ui.player.playing ? qsTr("Pause") : qsTr("Play"); onClicked: ui.pb.togglePlay() }
+        Btn { id: fwd; visible: ui.skips; html: "forward"; tip: qsTr("Forward %1 s").arg(ui.secs); onClicked: ui.pb.jumpBy(ui.secs, "+" + ui.secs + " s") }
+      }
+      T { visible: ui.time; anchors { left: mid.right; leftMargin: 8; verticalCenter: parent.verticalCenter }
+          readonly property var short_: t => ui.pb.fmt(t).replace(/^00:/, "")
+          text: short_(seek.dragging ? seek.dragF * ui.dur : ui.pb.barTime()) + " / " + short_(ui.dur); px: 12; color: "#ffffff"; font.features: { "tnum": 1 } }
+      Row {
+        id: sound
+        anchors.verticalCenter: parent.verticalCenter
+        x: ui.time ? parent.width - width : mid.x + mid.width
+        Btn { id: muteB; name: ui.player.muted || ui.pb.volume === 0 ? "vol_mute" : ui.pb.volume > 0.5 ? "vol_high" : "vol_low"; tip: ui.player.muted ? qsTr("Unmute (M)") : qsTr("Mute (M)"); onClicked: ui.pb.toggleMute() }
+        Btn { id: fsB; name: "fullscreen"; tip: qsTr("Full screen (F)"); onClicked: { pip.close(); pip.ctl.raiseMain(); pip.ctl.showPlayer(); if (!pip.ctl.fullscreen) pip.ctl.toggleFs(); } }
+      }
+    }
   }
+  property bool showUi: false   // (testing)
+  readonly property string shownControls: ["time", "line", "skips"].filter(k => ui[k]).join(" ")   // (testing)
   // resizing at every edge and corner (#143)
   // (#143: resized by Vela itself, not the system's resize: the window scales with the video's shape while you drag,
   // from any edge or corner, the opposite side staying put, and stays on the screen)

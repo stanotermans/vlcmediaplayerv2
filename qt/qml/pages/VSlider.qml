@@ -34,7 +34,17 @@ Column {
       onPressed: m => at(m.y)
       onPositionChanged: m => { if (pressed) at(m.y); }
       onDoubleClicked: root.moved(0)
-      onWheel: w => root.setValue(root.value + (w.angleDelta.y > 0 ? 0.5 : -0.5))
+      property real acc: 0
+      property real at0: 0
+      onWheel: w => {   // (#157: as Slider.qml)
+        const now = Date.now();
+        if (now - at0 > 400 && now - Theme.scrolledAt < 400) { w.accepted = false; return; }
+        if (now - at0 > 400) acc = 0;
+        at0 = now; acc += w.angleDelta.y;
+        const n = Math.trunc(acc / 120);
+        if (n) { acc -= n * 120; root.setValue(root.value + n * 0.5); }
+        w.accepted = true;
+      }
     }
   }
   T { anchors.horizontalCenter: parent.horizontalCenter; px: 12; color: Theme.muted; text: qsTr(root.label) }

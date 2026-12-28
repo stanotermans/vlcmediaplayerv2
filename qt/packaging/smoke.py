@@ -8,7 +8,7 @@ exe = os.path.abspath(sys.argv[1])
 extra = dict(a.split('=', 1) for a in sys.argv[2:])
 tmp = tempfile.mkdtemp(prefix='vlcr-smoke-')
 
-def video(path, w=320, h=240, frames=150, fps=25):
+def video(path, w=320, h=240, frames=500, fps=25):   # (20 s: on a slow server the app can need seconds to show its window, and the measurement comes 4 to 7 s after that)
     with open(path, 'wb') as f:
         f.write(f'YUV4MPEG2 W{w} H{h} F{fps}:1 Ip A1:1 C420jpeg\n'.encode())
         for n in range(frames):

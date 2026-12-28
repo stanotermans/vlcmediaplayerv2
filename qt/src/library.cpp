@@ -55,7 +55,7 @@ static QString baseName(const QString &s) {
 
 // "My DVD" for …/My DVD/VIDEO_TS/VIDEO_TS.IFO, the file name for everything else
 // #153: a title instead of a release file name. The extension, website names, [group] and (1080p) tags go; dots and
-// underscores become spaces; an episode becomes "S01E02 Title" (the show is in its folder); anything else ends before
+// underscores become spaces; an episode becomes "Show S01E02 Title"; anything else ends before
 // the first release tag (1080p, WEB-DL, x265 …), the year kept as "(2023)". When nothing is left, the file name stays.
 static std::atomic<bool> g_cleanNames{ true };
 bool Library::cleanNames() const { return g_cleanNames; }
@@ -76,7 +76,11 @@ QString Library::cleanTitle(const QString &fileName) {
     const auto r = tag.match(rest); if (r.hasMatch()) rest = rest.left(r.capturedStart());
     rest = rest.simplified(); while (rest.startsWith('-') || rest.startsWith(' ')) rest = rest.mid(1).trimmed();
     while (rest.endsWith('-')) rest.chop(1);
-    return (code + " " + rest.trimmed()).trimmed();
+    // the show's name before it ("Show Name - ", "Show Name (2019) ")
+    QString show = t.left(e.capturedStart()).simplified();
+    while (show.endsWith('-') || show.endsWith(' ')) show.chop(1);
+    while (show.startsWith('-') || show.startsWith(' ')) show = show.mid(1);
+    return (show + " " + code + " " + rest.trimmed()).trimmed();
   }
   const auto r = tag.match(t); if (r.hasMatch() && r.capturedStart() > 0) t = t.left(r.capturedStart());
   t = t.simplified();

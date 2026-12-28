@@ -1,3 +1,12 @@
+## 3.2.54
+- 🖥️ **Full screen opens cleanly** (#168): on the way in, Windows showed the small window for a moment in the top left corner, with its control bar in the middle of the screen. Full screen now opens from black.
+- 🔊 **Volume above 100 % changes at once** (#168): with the volume boost on, a change was heard more than a second later on Windows, because the sound was amplified before it went into the system's buffer.
+- 🖱️ **The mouse wheel works on every slider** (#157), in small steps: speed, picture, sound and subtitles in the quick settings, the equalizer, and Settings. While you scroll through a page, a slider that passes under the mouse doesn't change.
+- 🪟 **New picture-in-picture window** (#143): a timeline, the time, skip back and forward, mute and full screen, next to play and close. In a smaller window the time goes first, then the timeline, then the skip buttons. Flat icons, and rounded corners on Windows 11.
+- 📺 **Episodes keep the name of the show** (#153): *Harry Potter S01E01* instead of only *S01E01*.
+- 👆 **A click that closes a menu only closes it** (#168): the video no longer pauses when you click beside a menu, the speed choices or the queue that lies over the video.
+- ⚙️ **Quick settings in full screen** (#168) end above the control bar, so *Open advanced settings* stays within reach.
+
 ## 3.2.53
 - 🪟 **Open files in a new window** (#176): a new setting in *Settings → Interface*. With it on, a file you open from a folder gets its own window, and what plays goes on. Files you open together share one window. It is off by default: a file then opens in the window that is already there, as before.
 - 🌐 **Files on a server: `ftp://`, `sftp://` and `smb://` links** (#177): *Open network stream* refused them, although the player can read them. A name and password go in the link: `ftp://name:password@server/film.mkv`.

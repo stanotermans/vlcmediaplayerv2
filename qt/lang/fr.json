@@ -1008,7 +1008,7 @@
   "Vela Player extensions": "Extensions pour Vela Player",
   "Colour themes that extensions add (Settings → Extensions). Choosing one of the themes above goes back to Vela's own.": "Thèmes de couleur ajoutés par des extensions (Paramètres → Extensions). Choisir un des thèmes ci-dessus revient à ceux de Vela.",
   "Theme from an extension": "Thème d’une extension",
-  "Shows \"Movie Name (2023)\" or \"S01E02 Episode Title\" instead of the file name with dots, website names and tags like 1080p or WEB-DL. Names you set yourself stay.": "Affiche « Nom du film (2023) » ou « S01E02 Titre de l’épisode » au lieu du nom de fichier avec des points, des noms de sites et des mentions comme 1080p ou WEB-DL. Les noms que vous avez choisis restent.",
+  "Shows \"Movie Name (2023)\" or \"Show Name S01E02 Episode Title\" instead of the file name with dots, website names and tags like 1080p or WEB-DL. Names you set yourself stay.": "Affiche « Nom du film (2023) » ou « Nom de la série S01E02 Titre de l’épisode » au lieu du nom de fichier avec des points, des noms de sites et des mentions comme 1080p ou WEB-DL. Les noms que vous avez choisis restent.",
   "As last time: the size, place and maximised or not, as you left it.": "Comme la dernière fois : la taille, la position et l’état agrandi ou non, tels que vous les avez laissés.",
   "Next to the window buttons while a video plays.": "À côté des boutons de la fenêtre pendant la lecture d’une vidéo.",
   "Go to the previous or next file, or skip back and forward in what plays. P and N still go to the previous and next file.": "Passer au fichier précédent ou suivant, ou reculer et avancer dans la lecture en cours. P et N passent toujours au fichier précédent et suivant.",

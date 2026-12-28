@@ -151,7 +151,7 @@ Rectangle {
         const over = root.ctl.contentItem, p = speedB.mapToItem(null, 0, 0);
         const m = Qt.createComponent("SpeedPopup.qml").createObject(over, { pb: root.pb });
         popup = m; root.ctl.dialogs++;
-        m.closed.connect(() => { root.ctl.dialogs--; speedB.closedAt = Date.now(); speedB.popup = null; m.destroy(); });
+        m.closed.connect(() => { root.ctl.dialogs--; speedB.closedAt = root.ctl.popupClosed = Date.now(); speedB.popup = null; m.destroy(); });
         m.open();
         m.x = Math.max(6, Math.min(over.width - m.width - 6, p.x + speedB.width / 2 - m.width / 2)); m.y = Math.max(6, p.y - m.height - 10);
       }

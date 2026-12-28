@@ -97,7 +97,7 @@ public:
   Q_INVOKABLE QStringList expandMedia(const QStringList &paths) const { QStringList l; for (const QString &p : paths) l << toLocal(p); return expand(l); }
 
   static QString itemName(const QString &src);
-  Q_INVOKABLE static QString cleanTitle(const QString &fileName);   // #153: "Show.S01E02.Title.1080p.WEB-DL.mkv" → "S01E02 Title"
+  Q_INVOKABLE static QString cleanTitle(const QString &fileName);   // #153: "Show.S01E02.Title.1080p.WEB-DL.mkv" → "Show S01E02 Title"
   bool cleanNames() const;
   void setCleanNames(bool on);
 signals:

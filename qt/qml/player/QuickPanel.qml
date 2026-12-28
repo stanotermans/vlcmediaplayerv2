@@ -87,6 +87,7 @@ Rectangle {
     anchors { left: parent.left; right: parent.right; top: tabs.bottom; bottom: foot.top; leftMargin: 18; rightMargin: 2 }
     contentHeight: content.implicitHeight + 10
     clip: true; boundsBehavior: Flickable.StopAtBounds
+    WheelScroll {}   // #116
     C.ScrollBar.vertical: ScrollBar {}
     Loader {
       id: content
@@ -99,7 +100,7 @@ Rectangle {
     Column {
       width: body.width - 10
       Section { title: "Defaults"; last: true
-        Slider { label: "Speed"; box: true; min: 0.25; max: 4; step: 0.05; controlled: true; value: root.ctl.pb.speed; fmt: v => v.toFixed(2) + "×"; onMoved: v => Settings.set("speed", v) }
+        Slider { label: "Speed"; box: true; min: 0.25; max: 4; step: 0.05; wheelStep: 0.1; controlled: true; value: root.ctl.pb.speed; fmt: v => v.toFixed(2) + "×"; onMoved: v => Settings.set("speed", v) }
         SettingRow { label: "Repeat"; Select { width: 160; path: "repeat"; options: [["off", "Off"], ["one", "Current"], ["all", "All"]] } }
         SettingRow { label: "Shuffle"; Toggle { path: "shuffle" } }
         SettingRow { label: "Autoplay next item"; Toggle { path: "autoNext" } }
@@ -210,12 +211,12 @@ Rectangle {
                      Button { text: root.sb.liveOn ? qsTr("Stop") : qsTr("Start"); kind: root.sb.liveOn ? "ghost" : "primary"; onClicked: root.sb.toggleLive() } }   // #132
       }
       Section { title: "Synchronization"
-        Slider { label: "Subtitle delay"; box: true; min: -max; max: Math.max(60, Math.ceil(Math.abs(root.sb.delay))); step: 0.05; center: true; controlled: true; value: root.sb.delay; fmt: v => v.toFixed(3) + " s"
+        Slider { label: "Subtitle delay"; box: true; min: -max; max: Math.max(60, Math.ceil(Math.abs(root.sb.delay))); step: 0.05; wheelStep: 0.1; center: true; controlled: true; value: root.sb.delay; fmt: v => v.toFixed(3) + " s"
                  onMoved: v => { root.sb.delay = v; root.ctl.player.setSpuDelay(v); } }
         Item { width: parent.width; height: 14   // .scale
           T { text: "−10 s"; px: 11; color: Theme.muted } T { anchors.horizontalCenter: parent.horizontalCenter; text: "0 s"; px: 11; color: Theme.muted }
           T { anchors.right: parent.right; text: "+10 s"; px: 11; color: Theme.muted } }
-        Slider { label: "Subtitle speed"; box: true; min: 0.5; max: 2; step: 0.001; controlled: true; value: root.sb.speed; fmt: v => v.toFixed(3); onMoved: v => root.sb.speed = v }
+        Slider { label: "Subtitle speed"; box: true; min: 0.5; max: 2; step: 0.001; wheelStep: 0.01; controlled: true; value: root.sb.speed; fmt: v => v.toFixed(3); onMoved: v => root.sb.speed = v }
         Slider { label: "Duration factor"; box: true; min: 0; max: 5; step: 0.05; controlled: true; value: root.sb.dur; fmt: v => v.toFixed(3) + " s"; onMoved: v => root.sb.dur = v }
       }
       Section { title: "Appearance"; last: true

@@ -10,7 +10,7 @@ Column {
     SettingRow { label: "Sidebar with labels"; Toggle { path: "navExpanded" } }
     SettingRow { label: "Show the file name in the title bar"; info: "Off: the title bar and the taskbar only say Vela Player."; Toggle { path: "titleName" } }
     SettingRow { label: "Show the folder in the title bar"; Toggle { path: "titleFolder" } }
-    SettingRow { label: "Clean up titles"; info: "Shows \"Movie Name (2023)\" or \"S01E02 Episode Title\" instead of the file name with dots, website names and tags like 1080p or WEB-DL. Names you set yourself stay."   // #153
+    SettingRow { label: "Clean up titles"; info: "Shows \"Movie Name (2023)\" or \"Show Name S01E02 Episode Title\" instead of the file name with dots, website names and tags like 1080p or WEB-DL. Names you set yourself stay."   // #153
                  Toggle { path: "cleanTitles" } }
     SettingRow { label: "Window at start"; info: "As last time: the size, place and maximised or not, as you left it."   // #148
                  Select { path: "startWindow"; options: [["last", "As last time"], ["maximized", "Maximized"], ["normal", "Normal size"]] } }

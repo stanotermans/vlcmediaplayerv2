@@ -258,6 +258,9 @@ Rectangle {
     onPressed: m => {
       // #98: a click on the video with the quick settings open only closes them (no pause)
       if (root.ctl.quick.open) { root.ctl.quick.open = false; skipClick = true; return; }
+      // #168: the same for the click that closed a menu or the speed popup, and with the queue over the video
+      if (m.button !== Qt.RightButton && Date.now() - root.ctl.popupClosed < 80) { skipClick = true; return; }
+      if (m.button === Qt.LeftButton && root.ctl.queuePanel.open && !root.ctl.fsMode && !Settings.values.queueBeside) { root.ctl.toggleQueue(); skipClick = true; return; }
       last = Qt.point(m.x, m.y); dragged = false; if (m.button === Qt.LeftButton) hold.restart();
     }
     onPositionChanged: m => {   // #78: dragging a 360° video looks around (and is no click or 2× hold)

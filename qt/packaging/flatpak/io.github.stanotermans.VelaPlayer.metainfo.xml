@@ -42,6 +42,7 @@
     <category>Player</category>
   </categories>
   <releases>
+    <release version="3.2.54" date="2026-12-28"/>
     <release version="3.2.53" date="2026-12-27"/>
     <release version="3.2.52" date="2026-12-27"/>
     <release version="3.2.51" date="2026-12-24"/>

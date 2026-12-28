@@ -34,6 +34,7 @@ class VlcPlayer : public QObject {
   Q_PROPERTY(bool stalled READ stalled NOTIFY stalledChanged)       // #163: a stream that waits for data while it plays (the spinner too)
   Q_PROPERTY(bool active READ active NOTIFY stateChanged)           // something is open
   Q_PROPERTY(int volume READ volume WRITE setVolume NOTIFY volumeChanged)   // 0…200 (libVLC's volume, 100 = normal)
+  Q_PROPERTY(qreal boost READ boost WRITE setBoost NOTIFY boostChanged)   // #168: the loudest the volume goes (1: 100 %), for libvlccore's volume-boost-at-once.patch (Windows)
   Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY volumeChanged)
   Q_PROPERTY(double rate READ rate WRITE setRate NOTIFY rateChanged)
   Q_PROPERTY(QSize videoSize READ videoSize NOTIFY videoSizeChanged) // the picture's size on screen (pixel aspect applied)
@@ -79,6 +80,8 @@ public:
   bool loading() const { return m_loading; }
   bool active() const { return m_mp != nullptr; }
   int volume() const { return m_volume; }
+  qreal boost() const { return m_boost; }
+  void setBoost(qreal b);
   void setVolume(int v);
   bool muted() const { return m_muted; }
   void setMuted(bool m);
@@ -155,6 +158,7 @@ signals:
   void hdrChanged();
   void stateChanged();
   void volumeChanged();
+  void boostChanged();
   void rateChanged();
   void videoSizeChanged();
   void projectionChanged();
@@ -198,6 +202,8 @@ private:
   QTimer m_timer;
   qint64 m_time = 0, m_length = 0;
   bool m_playing = false, m_loading = false, m_muted = false;
+  qreal m_boost = 1;
+  void applyBoost() const;
   int m_volume = 80, m_state = 0;
   double m_rate = 1;
   QStringList m_startArgs;

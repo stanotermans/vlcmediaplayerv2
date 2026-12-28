@@ -861,8 +861,8 @@ def hdr_tone(c):   # #154: an HDR video (PQ) is recognised and mapped to SDR in 
     c.eq('s', 'pq pq true', 0); c.eq('s', 'pq  false', 1)
 
 @test
-def clean_titles(c):   # #153: titles without dots, sites and release tags; episodes as S01E02 Title
-    cases = [('Show.Name.S01E01.Episode.Title.1080p.WEB-DL.mkv', 'S01E01 Episode Title'), ('The.Movie.2023.1080p.BluRay.x264-GRP.mkv', 'The Movie (2023)'), ('vegamovies.com - Some Film 2021 720p HEVC.mp4', 'Some Film (2021)'), ('[SubsPlease] Anime Show - 05 (1080p) [ABCD1234].mkv', 'Anime Show - 05'), ('show_name_s2e10_the_finale.avi', 'S02E10 the finale'), ('holiday video.mp4', 'holiday video'), ('1080p.mkv', '1080p')]
+def clean_titles(c):   # #153: titles without dots, sites and release tags; episodes as Show S01E02 Title
+    cases = [('Show.Name.S01E01.Episode.Title.1080p.WEB-DL.mkv', 'Show Name S01E01 Episode Title'), ('Harry.Potter.S01E01.480p.WEB-DL.mkv', 'Harry Potter S01E01'), ('Show Name (2019) - 1x02 - Pilot.mkv', 'Show Name (2019) S01E02 Pilot'), ('S01E03.mkv', 'S01E03'), ('The.Movie.2023.1080p.BluRay.x264-GRP.mkv', 'The Movie (2023)'), ('vegamovies.com - Some Film 2021 720p HEVC.mp4', 'Some Film (2021)'), ('[SubsPlease] Anime Show - 05 (1080p) [ABCD1234].mkv', 'Anime Show - 05'), ('show_name_s2e10_the_finale.avi', 'show name S02E10 the finale'), ('holiday video.mp4', 'holiday video'), ('1080p.mkv', '1080p')]
     c.vals, _ = run(c.name, ['nowait', 'wait:800', 'log:"t=" + ' + repr("|".join(x for x, _ in cases)) + '.split("|").map(f => library.cleanTitle(f)).join("|")'])
     got = (c.get('t') or '').split('|')
     for (f, want), g in zip(cases, got): c.ok(g == want, f'{f} → {g!r}, want {want!r}')
@@ -1365,6 +1365,40 @@ def tv_channels(c):   # #165: channel lists: read (names, groups, user agent), s
                                 'log:(Channels.list = Channels.lists[1].id, "g=" + Channels.group)'], profile=p2)
     c.ok(g.get('g') == ['Other News 2', '|3', 'News'], f'the list and its group stay: {g.get("g")}')
     c.eq('list', 'fav 1'); c.eq('copy', 12003); c.eq('after', 3); c.has('moved', '?moved'); c.eq('left', '0 1')
+
+@test
+def slider_wheel(c):   # #157: the wheel over a slider, a notch at a time; a page that is being scrolled goes on when a slider passes under the mouse
+    P = 'controls.speedButton.popup'; pt = f'{P}.contentItem.children[1].mapToItem(null, 60, {P}.contentItem.children[1].height - 18)'
+    W = lambda n: [f'log:(System.testWheel(win, {pt}.x, {pt}.y, {n}), "w")', 'wait:250']
+    c.vals, _ = run(c.name, ['set:fitWindow=false'] + PLAY('video.mp4', 900) + ['log:(controls.speedButton.choose(), "open")', 'wait:300'] + W(1) + ['log:"s1=" + pb.speed.toFixed(2)'] + W(-3) + ['log:"s2=" + pb.speed.toFixed(2)', 'wait:500',
+                    f'log:(Theme.scrolledAt = Date.now(), System.testWheel(win, {pt}.x, {pt}.y, 2), "page")', 'wait:250'] + ['log:"s3=" + pb.speed.toFixed(2)', 'log:(controls.speedButton.choose(), "close")'])
+    c.eq('s1', '1.10'); c.eq('s2', '0.80'); c.eq('s3', '0.80')
+
+@test
+def click_closes(c):   # #168: the click on the video that closes a menu, the speed popup or the queue over it does nothing else
+    CLICK = ['log:(System.testClick(win, playerView.mapToItem(null, 0, 0).x + 60, playerView.mapToItem(null, 0, 0).y + playerView.height / 3), "c")', 'wait:600']
+    L = lambda k: [f'log:"{k}=" + player.playing + " " + dialogs + " " + queuePanel.open']
+    c.vals, _ = run(c.name, ['size:1100x700', 'set:fitWindow=false'] + PLAY('video.mp4', 1200) + ['log:(menu(playerMenu(), 500, 200), "m")', 'wait:300'] + L('m0') + CLICK + L('m1')
+                    + ['log:(controls.speedButton.choose(), "s")', 'wait:300'] + L('s0') + CLICK + L('s1') + ['log:(toggleQueue(), "q")', 'wait:300'] + L('q0') + CLICK + L('q1') + CLICK + L('p'))
+    c.eq('m0', 'true 1 false'); c.eq('m1', 'true 0 false'); c.eq('s0', 'true 1 false'); c.eq('s1', 'true 0 false')
+    c.eq('q0', 'true 0 true'); c.eq('q1', 'true 0 false'); c.eq('p', 'false 0 false')   # (nothing open: it pauses)
+
+@test
+def fs_cover(c):   # #168: the window is black while it grows to full screen, and F twice in a row stays in the window; the quick settings end above the control bar
+    c.vals, _ = run(c.name, ['set:fitWindow=false'] + PLAY('video.mp4', 1200) + ['log:(win.toggleFs(), "c0=" + win.fsGoing + " " + win.fullscreen)', 'wait:1200', 'log:"c1=" + win.fsGoing + " " + win.fullscreen', 'quick:video', 'wait:300',
+                    'log:"gap=" + (win.height - controls.height - quick.mapToItem(null, 0, quick.height).y)', 'log:(win.toggleFs(), "out")', 'wait:1200', 'log:"c2=" + win.fsGoing + " " + win.fullscreen',
+                    'log:(win.toggleFs(), win.toggleFs(), "twice")', 'wait:900', 'log:"c3=" + win.fsGoing + " " + win.fullscreen + " " + win.fsWanted'])
+    c.eq('c1', 'false true'); c.eq('gap', 12); c.eq('c2', 'false false')
+    if sys.platform != 'darwin': c.eq('c0', 'true false'); c.eq('c3', 'false false false')   # (macOS animates it itself)
+
+@test
+def pip_controls(c):   # #143: what the picture-in-picture window shows on hover, by its size; its buttons work
+    sizes = (420, 340, 260, 210); at = lambda w: [f'log:(pip.width = {w}, "w")', 'wait:500', f'log:"w{w}=" + pip.shownControls']
+    c.vals, _ = run(c.name, PLAY('video.mp4', 1200) + ['key:i', 'wait:700'] + sum((at(w) for w in sizes), []) + ['log:(pip.width = 420, "w")', 'wait:500',
+                    'log:(System.testClick(pip, pip.width - 14, pip.height - 52), "seek")', 'wait:700', 'log:"t=" + (player.time > 10000)',
+                    'log:(System.testClick(pip, pip.width - 24, pip.height - 23), "fs")', 'wait:1500', 'log:"fs=" + pipOpen + " " + win.fullscreen + " " + win.inPlayer'])
+    c.eq('w420', 'time line skips'); c.eq('w340', 'line skips'); c.eq('w260', 'skips'); c.eq('w210', '')
+    c.eq('t', 'true'); c.eq('fs', 'false true true')
 
 @test
 def seek_wheel(c):   # #157: the mouse wheel over the seek bar seeks by the skip interval (up: forward)
@@ -1963,7 +1997,7 @@ def ftp(c):   # #177: a file on an FTP server through Open network stream, witho
 def no_session_volume(c):   # Windows refuses the sound session's volume (AVG's sandbox): libVLC plays through DirectSound instead of crashing
     if sys.platform != 'win32': return
     c.vals, _ = run(c.name, PLAY('video.mp4', 2500) + ['log:"p=" + player.playing + " " + (player.framesShown > 10) + " " + player.audioTracks().filter(t => t.id >= 0).length', 'log:"heard=" + (player.stats().playedAudio || 0)'], extra_env={'VLCR_TEST_NO_VOLUME': '1'})
-    c.eq('p', 'true true 1')
+    c.eq('p', 'true true 1'); c.more('heard', 0)
 
 @test
 def translations(c):   # every text of the interface is in every language: the same texts in each file, and none that the code has and they don't

@@ -168,9 +168,10 @@ C.ApplicationWindow {
   function moveItem(src, target, after) { if (inOwnPlaylist) library.movePlaylistItem(nav.pl, src, target, after); }
 
   // ---------- menus ----------
+  property real popupClosed: 0   // #168: when a menu closed: the click on the video that closed it does nothing else
   function menu(items, x, y) {
     const m = Qt.createComponent("controls/ContextMenu.qml").createObject(C.Overlay.overlay, { items: items });
-    dialogs++; m.closed.connect(() => dialogs--);
+    dialogs++; m.closed.connect(() => { dialogs--; popupClosed = Date.now(); });
     m.open(); m.placeAt(x, y);
     return m;
   }
@@ -457,8 +458,22 @@ C.ApplicationWindow {
   // #73: after fullscreen back to how the window was (maximised or not), and maximised again after a restart
   property bool wasMaximized: false
   property var fsNormalRect: null   // #148: the normal window before full screen
-  function enterFs() { wasMaximized = maximized; fsNormalRect = visibility === Window.Windowed ? { x: x, y: y, w: width, h: height } : null; fsWanted = true; if (mac) macAsk("fs"); else showFullScreen(); }
-  function leaveFs() { fsNormalRect = null; fsWanted = false; if (mac) macAsk(wasMaximized ? "max" : "normal"); else if (wasMaximized) { if (Qt.platform.os === "windows") { showNormal(); timerAt(50, maximizeWin); } else showMaximized(); } else showNormal(); }
+  function enterFs() {
+    wasMaximized = maximized; fsNormalRect = visibility === Window.Windowed ? { x: x, y: y, w: width, h: height } : null;
+    if (mac) { fsWanted = true; macAsk("fs"); return; }
+    if (!current || !visible || Theme.mobile) return goFs();
+    // #168: the system makes the window as large as the screen before Vela has drawn it at that size: for a moment it
+    // shows the last picture of the small window, in the top left corner, with its control bar in the middle of the
+    // screen. So the window goes black first (fsCover) and grows once that is on the screen: it opens from black.
+    fsGoing = true; fsSwaps = 0; fsGoT.restart(); win.update();
+  }
+  property bool fsGoing: false
+  property int fsSwaps: 0
+  Timer { id: fsGoT; interval: 150; onTriggered: win.goFs() }   // (a window that doesn't draw, behind another one)
+  Connections { target: win; enabled: win.fsGoing && fsGoT.running; function onFrameSwapped() { if (++win.fsSwaps >= 3) win.goFs(); else win.update(); } }
+  function goFs() { fsGoT.stop(); fsWanted = true; showFullScreen(); fsShownT.restart(); }
+  Timer { id: fsShownT; interval: 400; onTriggered: win.fsGoing = false }   // (when the system refuses)
+  function leaveFs() { fsGoT.stop(); fsShownT.stop(); fsGoing = false; if (!mac && visibility !== Window.FullScreen) { fsWanted = false; return; } fsNormalRect = null; fsWanted = false; if (mac) macAsk(wasMaximized ? "max" : "normal"); else if (wasMaximized) { if (Qt.platform.os === "windows") { showNormal(); timerAt(50, maximizeWin); } else showMaximized(); } else showNormal(); }
   property bool stateKept: false   // set a moment after the start: the first states are the app's own
   // #148: the normal window's size and place, kept for the next start (Settings → Interface → Window at start)
   Timer { id: rectSave; interval: 700; onTriggered: if (win.stateKept && !shotPath && win.visibility === Window.Windowed && !Theme.mobile) Settings.set("winRect", { x: win.x, y: win.y, w: win.width, h: win.height }) }
@@ -494,7 +509,7 @@ C.ApplicationWindow {
     if (visibility !== Window.FullScreen) fsWanted = false;
     if (stateKept && !shotPath && !fullscreen && visibility !== Window.Minimized && visibility !== Window.Hidden) Settings.set("winMaximized", maximized);
   }
-  onFullscreenChanged: frame.setFullscreen(fullscreen)   // #80
+  onFullscreenChanged: { if (fullscreen) fsGoing = false; frame.setFullscreen(fullscreen); }   // #80
   // #96: what happens to the window, in the log (Settings → General → Save a log) and on the terminal
   function winNote(why) {
     player.note("window " + why + ": visibility " + ["hidden", "auto", "windowed", "minimised", "maximised", "fullscreen"][visibility]
@@ -548,7 +563,7 @@ C.ApplicationWindow {
     inPlayer = false;
   }
   function toggleLibrary() { if (inPlayer) showBrowser(); else if (current) showPlayer(); }
-  function toggleFs() { fsForLibrary = false; if (fullscreen) leaveFs(); else { enterFs(); if (current) inPlayer = true; } }
+  function toggleFs() { fsForLibrary = false; if (fullscreen || fsGoing) leaveFs(); else { enterFs(); if (current) inPlayer = true; } }
   function toggleHideUi() { hideUi = !hideUi; if (hideUi) showPlayer(); osd(hideUi ? qsTr("Interface hidden – press Ctrl+\\ to show it again") : qsTr("Interface visible")); }
   function flashBig(playing) { playerView.flash(playing); }
   function raiseMain() { win.show(); win.raise(); win.requestActivate(); }
@@ -602,7 +617,7 @@ C.ApplicationWindow {
     if (pipOpen) { pip.remember(); pip.close(); return; }
     pip.place(); pip.show(); pipOpen = true;   // (#143: in a corner, or where it was)
     pip.requestActivate();
-    if (mac) System.styleWindow(pip, "pip");
+    System.styleWindow(pip, "pip");
   }
 
   Library {
@@ -941,6 +956,8 @@ C.ApplicationWindow {
     }
   }
 
+  Rectangle { id: fsCover; anchors.fill: parent; z: 300; color: "#000000"; visible: win.fsGoing && !win.fullscreen }   // #168 (enterFs)
+
   // ---------- title bar (36px); in fullscreen it slides in at the top edge ----------
   Rectangle {
     id: titlebar
@@ -1167,7 +1184,7 @@ C.ApplicationWindow {
       QuickPanel {
         id: quick
         ctl: win
-        anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: 12 }
+        anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: 12; bottomMargin: win.fsMode ? controls.height + 12 : 12 }   // (#168: full screen: above the bar that slides in)
         z: 7
       }
       QueuePanel {   // #110

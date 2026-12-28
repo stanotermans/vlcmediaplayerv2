@@ -1,0 +1,194 @@
+Vela Player (#168): above 100 % a change of the volume was heard one to two seconds later on Windows. The sound is
+amplified before it goes into the system's buffer, which holds that much. With the volume boost on, the sound is now
+always amplified by the most it can be, and the system sets the volume, which it does at once.
+
+--- a/src/audio_output/aout_internal.h
++++ b/src/audio_output/aout_internal.h
+@@ -53,6 +53,12 @@
+     aout_filters_t *filters;
+     aout_volume_t *volume;
+ 
++    /* Vela Player: see aout_BoostStart() */
++    float boost;            /**< Fixed amplification (1.: none), volume scale */
++    float gain;             /**< Gain the output plugin asked for */
++    float wanted;           /**< Volume that was set, negative if none */
++    vlc_atomic_float level; /**< Volume the output plugin reported */
++
+     struct
+     {
+         vlc_mutex_t lock;
+--- a/src/audio_output/output.c
++++ b/src/audio_output/output.c
+@@ -31,6 +31,7 @@
+ #include <vlc_common.h>
+ #include <vlc_aout.h>
+ #include <vlc_modules.h>
++#include <math.h>
+ 
+ #include "libvlc.h"
+ #include "aout_internal.h"
+@@ -85,7 +86,10 @@
+  */
+ static void aout_VolumeNotify (audio_output_t *aout, float volume)
+ {
+-    var_SetFloat (aout, "volume", volume);
++    aout_owner_t *owner = aout_owner (aout);
++
++    vlc_atomic_store_float (&owner->level, volume);
++    var_SetFloat (aout, "volume", volume * owner->boost);
+ }
+ 
+ static void aout_MuteNotify (audio_output_t *aout, bool mute)
+@@ -157,7 +161,9 @@
+     aout_owner_t *owner = aout_owner (aout);
+ 
+     aout_OutputAssertLocked (aout);
+-    aout_volume_SetVolume (owner->volume, gain);
++    owner->gain = gain;
++    aout_volume_SetVolume (owner->volume, gain * owner->boost * owner->boost
++                                               * owner->boost);
+     /* XXX: ideally, return -1 if format cannot be amplified */
+     return 0;
+ }
+@@ -190,6 +196,63 @@
+     return VLC_SUCCESS;
+ }
+ 
++static int BoostCallback (vlc_object_t *obj, const char *varname,
++                          vlc_value_t oldval, vlc_value_t newval, void *data)
++{
++    (void) varname; (void) data;
++    if (oldval.f_float != newval.f_float)
++        aout_RestartRequest ((audio_output_t *)obj, AOUT_RESTART_STEREOMODE);
++    return VLC_SUCCESS;
++}
++
++/* Vela Player: above 100 % the Windows output amplifies the sound before it
++ * goes into the system's buffer, which holds up to two seconds: a change of the
++ * volume was heard that much later. With "vela-boost" (the loudest the volume
++ * goes, e.g. 2. for 200 %) the sound is always amplified by that much, and the
++ * volume is only set through the system, which applies it at once.
++ *
++ * The sound must never play amplified with the system's volume still at its old
++ * level, so this only starts once the output reported the lower one; else the
++ * volume works as it always did. */
++static bool aout_BoostWanted (audio_output_t *aout, float *restrict boost)
++{
++    aout_owner_t *owner = aout_owner (aout);
++
++    *boost = var_GetFloat (aout, "vela-boost");
++    return *boost > 1.f && *boost <= 2.f && owner->wanted >= 0.f
++        && aout->volume_set != NULL
++        && !strcmp (module_get_object (owner->module), "mmdevice");
++}
++
++static void aout_BoostStart (audio_output_t *aout,
++                             const audio_sample_format_t *fmt)
++{
++    aout_owner_t *owner = aout_owner (aout);
++    float boost;
++
++    if (!aout_BoostWanted (aout, &boost) || fmt->i_format != VLC_CODEC_FL32)
++        return;
++
++    const float level = owner->wanted / boost;
++
++    vlc_atomic_store_float (&owner->level, -1.f);
++    aout->volume_set (aout, level);
++    for (int i = 0; i < 60; i++)
++    {
++        if (fabsf (vlc_atomic_load_float (&owner->level) - level) < .01f)
++        {
++            owner->boost = boost;
++            aout_GainNotify (aout, owner->gain);
++            msg_Dbg (aout, "volume up to %.0f %% set through the system",
++                     boost * 100.f);
++            return;
++        }
++        msleep (5000);
++    }
++    msg_Warn (aout, "the system did not set the volume: no fixed gain");
++    aout->volume_set (aout, owner->wanted);
++}
++
+ #undef aout_New
+ /**
+  * Creates an audio output object and initializes an output module.
+@@ -214,12 +277,20 @@
+     owner->req.device = (char *)unset_str;
+     owner->req.volume = -1.f;
+     owner->req.mute = -1;
++    owner->boost = 1.f;
++    owner->gain = 1.f;
++    owner->wanted = -1.f;
++    vlc_atomic_init_float (&owner->level, -1.f);
+ 
+     vlc_object_set_destructor (aout, aout_Destructor);
+ 
+     /* Audio output module callbacks */
+     var_Create (aout, "volume", VLC_VAR_FLOAT);
+     var_AddCallback (aout, "volume", var_Copy, parent);
++    if (var_Type (parent, "vela-boost") == 0)
++        var_Create (parent, "vela-boost", VLC_VAR_FLOAT);
++    var_Create (aout, "vela-boost", VLC_VAR_FLOAT | VLC_VAR_DOINHERIT);
++    var_AddCallback (aout, "vela-boost", BoostCallback, NULL);
+     var_Create (aout, "mute", VLC_VAR_BOOL | VLC_VAR_DOINHERIT);
+     var_AddCallback (aout, "mute", var_Copy, parent);
+     var_Create (aout, "device", VLC_VAR_STRING);
+@@ -517,6 +588,8 @@
+ int aout_OutputNew (audio_output_t *aout, audio_sample_format_t *restrict fmt,
+                     aout_filters_cfg_t *filters_cfg)
+ {
++    aout_owner_t *owner = aout_owner (aout);
++
+     aout_OutputAssertLocked (aout);
+ 
+     audio_channel_type_t input_chan_type = fmt->channel_type;
+@@ -547,6 +620,9 @@
+         /* Try to stay in integer domain if possible for no/slow FPU. */
+         fmt->i_format = (fmt->i_bitspersample > 16) ? VLC_CODEC_FL32
+                                                     : VLC_CODEC_S16N;
++        float boost;
++        if (aout_BoostWanted (aout, &boost)) /* (amplified without clipping) */
++            fmt->i_format = VLC_CODEC_FL32;
+ 
+         i_forced_stereo_mode = var_GetInteger (aout, "stereo-mode");
+         if (i_forced_stereo_mode != AOUT_VAR_CHAN_UNSET)
+@@ -564,6 +640,14 @@
+ 
+     aout->current_sink_info.headphones = false;
+ 
++    if (owner->boost != 1.f)
++    {   /* (back to normal; aout_BoostStart() raises it again) */
++        owner->boost = 1.f;
++        aout_GainNotify (aout, owner->gain);
++        if (owner->wanted >= 0.f && aout->volume_set != NULL)
++            aout->volume_set (aout, owner->wanted);
++    }
++
+     if (aout->start (aout, fmt))
+     {
+         msg_Err (aout, "module not functional");
+@@ -576,6 +660,7 @@
+     aout_FormatPrepare (fmt);
+     assert (fmt->i_bytes_per_frame > 0 && fmt->i_frame_length > 0);
+     aout_FormatPrint (aout, "output", fmt);
++    aout_BoostStart (aout, fmt);
+     return 0;
+ }
+ 
+@@ -655,8 +740,13 @@
+ 
+ static int aout_OutputVolumeSet (audio_output_t *aout, float vol)
+ {
++    aout_owner_t *owner = aout_owner (aout);
++
+     aout_OutputAssertLocked (aout);
+-    return (aout->volume_set != NULL) ? aout->volume_set (aout, vol) : -1;
++    owner->wanted = vol;
++    if (aout->volume_set == NULL)
++        return -1;
++    return aout->volume_set (aout, vol / owner->boost);
+ }
+ 
+ static int aout_OutputMuteSet (audio_output_t *aout, bool mute)

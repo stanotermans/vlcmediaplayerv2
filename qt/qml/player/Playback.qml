@@ -301,6 +301,11 @@ QtObject {
   readonly property real maxOut: Math.max(0.1, Math.min(2, (Settings.values.maxVolume || 200) / 100))
   readonly property real volTop: Math.min(1, maxOut * 100 / (Settings.values.gain || 100))   // the highest the bar goes
   property Binding volBinding: Binding { target: pb.player; property: "volume"; value: Math.round(Math.min(pb.maxOut, pb.volume * (Settings.values.gain || 100) / 100) * pb.duck * 100) }
+  // #168: how loud it can get, for a change above 100 % that is heard at once (a moment after the setting: the sound starts
+  // again). Not while subtitles are read aloud: that voice shares the system's volume for Vela
+  readonly property real top: Settings.values.readAloud ? 1 : Math.max(1, Math.min(maxOut, (Settings.values.gain || 100) / 100))
+  onTopChanged: topT.restart()
+  property Timer topT: Timer { interval: 700; running: true; onTriggered: pb.player.boost = pb.top }
   function setVol(v) { Settings.set("volume", Math.round(Math.min(volTop, Math.max(0, v)) * 100) / 100); }
   // #151: what you hear (the bar times the volume boost, never above the maximum), not only where the bar is: with the
   // boost below 100 % the bar could reach 100 % while the sound stayed at the maximum, and the OSD said 100 %
