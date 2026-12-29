@@ -4,7 +4,39 @@ early (the output flushed its buffer) or too late (it played silence). Counted f
 
 --- a/src/input/clock.c
 +++ b/src/input/clock.c
-@@ -315,7 +315,8 @@
+@@ -32,6 +32,7 @@
+ 
+ #include <vlc_common.h>
+ #include <vlc_input.h>
++#include <vlc_codec.h>
+ #include "clock.h"
+ #include <assert.h>
+ 
+@@ -150,6 +151,7 @@
+ 
+     /* Maximal timestamp returned by input_clock_ConvertTS (in system unit) */
+     vlc_tick_t i_ts_max;
++    vlc_tick_t i_ts_sound;  /* Vela Player (#168): the same, of the sound only */
+ 
+     /* Amount of extra buffering expressed in stream clock */
+     vlc_tick_t i_buffering_duration;
+@@ -202,6 +204,7 @@
+     cl->last = clock_point_Create( VLC_TICK_INVALID, VLC_TICK_INVALID );
+ 
+     cl->i_ts_max = VLC_TICK_INVALID;
++    cl->i_ts_sound = VLC_TICK_INVALID;
+ 
+     cl->i_buffering_duration = 0;
+ 
+@@ -261,6 +264,7 @@
+          * stream ?). */
+         msg_Warn( p_log, "clock gap, unexpected stream discontinuity" );
+         cl->i_ts_max = VLC_TICK_INVALID;
++        cl->i_ts_sound = VLC_TICK_INVALID;
+ 
+         /* */
+         msg_Warn( p_log, "feeding synchro with a new reference point trying to recover from clock gap" );
+@@ -315,7 +319,8 @@
      /* It does not take the decoder latency into account but it is not really
       * the goal of the clock here */
      const vlc_tick_t i_system_expected = ClockStreamToSystem( cl, i_ck_stream + AvgGet( &cl->drift ) );
@@ -14,7 +46,15 @@ early (the output flushed its buffer) or too late (it played silence). Counted f
      *pb_late = i_late > 0;
      if( i_late > 0 )
      {
-@@ -352,7 +353,23 @@
+@@ -337,6 +342,7 @@
+     cl->ref = clock_point_Create( VLC_TICK_INVALID, VLC_TICK_INVALID );
+     cl->b_has_external_clock = false;
+     cl->i_ts_max = VLC_TICK_INVALID;
++    cl->i_ts_sound = VLC_TICK_INVALID;
+ 
+     vlc_mutex_unlock( &cl->lock );
+ }
+@@ -352,7 +358,34 @@
      {
          /* Move the reference point (as if we were playing at the new rate
           * from the start */
@@ -23,28 +63,51 @@ early (the output flushed its buffer) or too late (it played silence). Counted f
 +         * soon as it is read, up to i_pts_delay ahead: with the moment of reading as the anchor, what came next was dated
 +         * up to a second before (or after) the end of what the audio output already had. It flushed its buffer, or played
 +         * silence: a gap in the sound at each change of the speed.
-+         * The newest timestamp given out (i_ts_max) is that of the sound; never before that of the newest data, nor more
-+         * than a second past it, and no more than the audio output takes in advance (AOUT_MAX_PREPARE_TIME, 2 s). */
++         * The newest timestamp given out for the sound (i_ts_sound), when there is any: that of the picture (i_ts_max) can
++         * be far from it, with an audio delay or a file that stores the two apart, and the sound had a gap of that
++         * difference. Not one of long ago (a track that ended or was switched off): then the newest of all, as far as a
++         * second past the newest data. And no more than the audio output takes in advance (AOUT_MAX_PREPARE_TIME, 2 s). */
 +        const vlc_tick_t i_old_delay = cl->i_pts_delay + ClockGetTsOffset( cl );
++        const vlc_tick_t i_new_delay = cl->i_pts_delay * i_rate / INPUT_RATE_DEFAULT;
 +        const vlc_tick_t i_now = cl->b_paused ? cl->i_pause_date : mdate();
 +        const vlc_tick_t i_newest = ClockStreamToSystem( cl, cl->last.i_stream + AvgGet( &cl->drift ) );
++        const bool b_sound = cl->i_ts_sound > VLC_TICK_INVALID && cl->i_ts_sound > i_newest - 2 * CLOCK_FREQ;
 +        vlc_tick_t i_anchor = i_newest;
-+        if( cl->i_ts_max > i_anchor )
++        if( b_sound )
++            i_anchor = __MIN( cl->i_ts_sound, i_newest + 2 * CLOCK_FREQ );
++        else if( cl->i_ts_max > i_anchor )
 +            i_anchor = __MIN( cl->i_ts_max, i_newest + CLOCK_FREQ );
 +        i_anchor = __MIN( i_anchor + i_old_delay, i_now + 2 * CLOCK_FREQ );
 +
 +        cl->ref.i_system = i_anchor - (i_anchor - cl->ref.i_system) * i_rate / cl->i_rate;
++        /* (both as they would have been given out at the new speed) */
 +        if( cl->i_ts_max > VLC_TICK_INVALID )
-+            cl->i_ts_max = i_anchor - cl->i_pts_delay * i_rate / INPUT_RATE_DEFAULT;
++            cl->i_ts_max = i_anchor - i_new_delay;
++        if( b_sound )
++            cl->i_ts_sound = i_anchor - (i_anchor - cl->i_ts_sound - i_old_delay) * i_rate / cl->i_rate - i_new_delay;
++        else
++            cl->i_ts_sound = VLC_TICK_INVALID;
      }
      cl->i_rate = i_rate;
  
-@@ -375,6 +392,8 @@
+@@ -375,6 +408,10 @@
          {
              cl->ref.i_system += i_duration;
              cl->last.i_system += i_duration;
 +            if( cl->i_ts_max > VLC_TICK_INVALID )
 +                cl->i_ts_max += i_duration;     /* Vela Player (#168): it moves along with the rest */
++            if( cl->i_ts_sound > VLC_TICK_INVALID )
++                cl->i_ts_sound += i_duration;
          }
      }
      cl->i_pause_date = i_date;
+@@ -435,6 +472,9 @@
+         *pi_ts0 = ClockStreamToSystem( cl, *pi_ts0 + AvgGet( &cl->drift ) );
+         if( *pi_ts0 > cl->i_ts_max )
+             cl->i_ts_max = *pi_ts0;
++        /* Vela Player (#168): the object is always the decoder */
++        if( ((decoder_t *)p_object)->fmt_in.i_cat == AUDIO_ES && *pi_ts0 > cl->i_ts_sound )
++            cl->i_ts_sound = *pi_ts0;
+         *pi_ts0 += i_ts_delay;
+     }
+ 

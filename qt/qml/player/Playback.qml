@@ -62,7 +62,7 @@ QtObject {
     const mode = Settings.values.resumeMode || "always";
     const resumeAt = mode === "always" ? saved : 0;
     resumeOffer = mode === "ask" ? saved : 0;
-    fit = true; failedRow = 0;
+    fit = true; failedRow = 0; audioPicked = false;
     if (player.boost !== top) player.boost = top;
     webUrl = ""; webSound = ""; webSounds = []; webTries = 0; webLang = ""; stopped = 0; ctl.en.softFor = "";
     player.keepSpu = dvdRe.test(i.src);              // a DVD's menus and subtitles stay libVLC's
@@ -265,6 +265,26 @@ QtObject {
   property real buffered: 0
   property Timer bufferT: Timer { interval: 500; repeat: true; triggeredOnStart: true; running: pb.webUrl !== "" && !!pb.it && pb.it.remote
                                   onTriggered: { pb.buffered = YtDlp.buffered(pb.webUrl); const e = YtDlp.streamError(pb.webUrl) || (pb.webSound ? YtDlp.streamError(pb.webSound) : 0); if (e) pb.webAgain(e); } onRunningChanged: if (!running) pb.buffered = 0 }
+  // #144: the audio track in the preferred language (Settings → Audio). libVLC looks for it itself (Engine.options), but not
+  // when an MP4 marks another track as the default one, nor when only the track's name says the language. A commentary or a
+  // description for the blind only when there is nothing else in that language
+  property bool audioPicked: false
+  function pickAudio() {
+    if (audioPicked) return;
+    const t = player.audioTracks().filter(x => x.id >= 0); if (!t.length) return;
+    audioPicked = true;
+    if (t.length < 2 || player.audioWasChosen()) return;
+    const two = s => ctl.subs.langCodes(s).map(c => c.slice(0, 2)), want = two(Settings.values.audioLang || "");
+    const lang = x => x.lang && x.lang !== "und" ? two(x.lang.replace("_", "-"))[0] || x.lang.slice(0, 2).toLowerCase()
+                                                 : two(x.name.split(/[\s\d.,_()\[\]\/|:+–-]+/).filter(w => w.length > 2 && !/^(may|ind|slo|nor)$/i.test(w)).join(","))[0];   // (words that are codes too)
+    const extra = x => /comment|descri|\bAD\b/i.test(x.name), now = player.audioTrack();
+    for (const l of want) {
+      const own = t.filter(x => lang(x) === l); if (!own.length) continue;
+      const best = own.filter(x => !extra(x)), from = best.length ? best : own;
+      if (!from.some(x => x.id === now)) player.setAudioTrack(from[0].id);
+      return;
+    }
+  }
   property int stopped: 0                 // how often this file's picture stopped (#171)
   property string webUrl: ""              // the address of the stream yt-dlp gave for what plays
   property Connections events: Connections {
@@ -303,7 +323,7 @@ QtObject {
       const q = pb.it && !pb.it.remote && !pb.it.channel && (Settings.values.autoNext || Settings.values.repeat === "all") ? pb.queue() : [];
       if (q.length > 1 && ++pb.failedRow < q.length) { failNext.src = pb.it.src; failNext.restart(); }
     }
-    function onStateChanged() { if (pb.player.playing) pb.failedRow = 0; if (!pb.player.playing && pb.player.active) pb.savePos(); }
+    function onStateChanged() { if (pb.player.playing) { pb.failedRow = 0; pb.pickAudio(); } if (!pb.player.playing && pb.player.active) pb.savePos(); }
     function onVideoSizeChanged() { if (pb.fit && pb.player.videoSize.width > 0) { pb.fit = false; pb.ctl.fitWindow(pb.player.videoSize); } }
   }
 

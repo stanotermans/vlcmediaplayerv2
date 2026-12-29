@@ -276,8 +276,8 @@ def shuffle_start(c):   # #135: what shuffle picks starts at the beginning (also
 
 @test
 def midi_not_ffmpeg(c):   # #76: MIDI on the "always with FFmpeg" list still plays (with FluidSynth, not through FFmpeg)
-    c.vals, _ = run(c.name, ['set:classicTypes="mid, tgv"', 'view:music'] + PLAY('tune.mid', 3000) + ['log:"playing="+player.playing', 'log:"time="+player.time'])
-    c.eq('playing', 'true'); c.more('time', 500)   # (like the midi test: the tune lasts 4 s)
+    c.vals, _ = run(c.name, ['set:classicTypes="mid, tgv"', 'view:music'] + PLAY('tune.mid', 0) + ['until:9000:player.time > 500', 'log:"playing="+player.playing', 'log:"time="+player.time'])
+    c.eq('playing', 'true'); c.more('time', 500)   # (as soon as it does: a slow build server starts later, and the tune lasts only 4 s)
 
 @test
 def side_kept(c):   # #91: a hidden sidebar stays hidden after a restart
@@ -652,6 +652,19 @@ def audio_language(c):   # #144: the preferred audio language picks that track; 
         return (ids.index(int(m.group(2))) if int(m.group(2)) in ids else None), s
     a1, s1 = active(c.vals); a2, s2 = active(v2)
     c.ok(a1 == 1, f'with Nederlands the second (Dutch) track plays: {s1}'); c.ok(a2 == 0, f'without, the first: {s2}')
+    # another track marked as the default one (libVLC keeps that in an MP4), a language only in the name, a commentary first
+    kinds = {'mp4': ('def.mp4', ['-metadata:s:a:0', 'language=hin', '-metadata:s:a:1', 'language=eng', '-disposition:a:0', 'default', '-disposition:a:1', '0'], 1),
+             'name': ('name.mkv', ['-metadata:s:a:0', 'title=Hindi 5.1', '-metadata:s:a:1', 'title=English 5.1'], 1),
+             'comment': ('com.mkv', ['-metadata:s:a:0', 'language=eng', '-metadata:s:a:0', 'title=Commentary', '-metadata:s:a:1', 'language=eng'], 1),
+             'none': ('none.mkv', ['-metadata:s:a:0', 'language=hin', '-metadata:s:a:1', 'language=fra'], 0)}
+    st = ['set:audioLang="en"']
+    for k, (n, meta, _) in kinds.items():
+        g = os.path.join(d, n)
+        subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-i', f, '-t', '6', '-map', '0', '-map_metadata', '-1', '-map_metadata:s:a:0', '-1', '-map_metadata:s:a:1', '-1', '-c', 'copy', *meta, g], check=True)
+        st += [f'playfile:{g}', 'wait:1800', ask.replace('"tracks="', f'"{k}="')]
+    v3, _ = run(c.name + '_kinds', st)
+    for k, (_, _, want) in kinds.items():
+        a, s = active({'tracks': v3.get(k) or ['']}); c.ok(a == want, f'{k}: track {want + 1} plays: {s}')
 
 @test
 def pip_alone(c):   # #143: I opens picture-in-picture, which stays on screen when the main window is minimised; I again closes it
@@ -713,6 +726,22 @@ def skip_buttons(c):   # #152: the buttons beside play can skip seconds instead 
     c.ok(9000 < t1 - t0 < 11000 or (t1 > 9000 and t0 < 6000), f'+10 s: {t0} → {t1}'); c.eq('cur', 'video.mp4')
     c.vals2, _ = run(c.name + '_icons', ['set:skipMode="skip"', 'set:skipSecs="7"'] + PLAY('video.mp4', 1200) + ['log:"icons=" + controls.nextButton.html + " " + controls.nextButton.tip'])
     c.ok((c.vals2.get('icons') or [''])[-1] == 'forward Forward 7 s', f'the skip button shows the circular arrow (#155): {c.vals2.get("icons")}')
+
+@test
+def fs_from_max(c):   # #168: maximised → full screen → back → restore gives the normal window with its own size (it became as large as the screen), by the buttons
+    if sys.platform != 'win32': return c.ok(True, 'Windows only')
+    CL = ['log:(win.fsTop = true, "bar")', 'wait:500', 'log:(System.testClick(win, win.width - 66, 18), "click")']
+    st = ['wait:1500', 'log:"w0=" + win.width', 'log:"sw=" + win.screen.width']
+    for k in range(2):
+        st += ['log:(maximizeWin(), "max")', 'wait:700', f'log:"m{k}=" + win.maximized'] + CL + ['until:5000:win.fullscreen', 'wait:700', f'log:"f{k}=" + win.fullscreen'] + CL
+        st += ['until:5000:!win.fullscreen', 'wait:700', f'log:"b{k}=" + win.fullscreen + " " + win.maximized', 'log:(win.toggleMax(), "restore")', 'wait:900', f'log:"n{k}=" + win.maximized + " " + System.testZoomed(win) + " " + win.width']
+    c.vals, _ = run(c.name, st)
+    w0 = int(c.get('w0') or 0); sw = int(c.get('sw') or 0)
+    for k in range(2):
+        c.eq(f'm{k}', 'true'); c.eq(f'f{k}', 'true'); c.eq(f'b{k}', 'false true')
+        n = (c.get(f'n{k}') or '').split()
+        c.ok(n[:2] == ['false', 'false'], f'restored to a normal window: {c.get(f"n{k}")}')
+        if w0 < sw * 0.85: c.ok(len(n) == 3 and abs(int(n[2]) - w0) < 40, f'with its own width ({w0}): {c.get(f"n{k}")}')
 
 @test
 def fs_native_max(c):   # #148: Windows' own maximise (the title bar's button, which Windows 11 handles itself) from full screen, then restore: the normal window
@@ -1392,10 +1421,10 @@ def click_closes(c):   # #168: the click on the video that closes a menu, the sp
 @test
 def fs_cover(c):   # #168: the window is black while it grows to full screen, and F twice in a row stays in the window; the quick settings end above the control bar
     c.vals, _ = run(c.name, ['set:fitWindow=false'] + PLAY('video.mp4', 1200) + ['log:(win.toggleFs(), "c0=" + win.fsGoing + " " + win.fullscreen)', 'wait:1200', 'log:"c1=" + win.fsGoing + " " + win.fullscreen', 'quick:video', 'wait:300',
-                    'log:"gap=" + (win.height - controls.height - quick.mapToItem(null, 0, quick.height).y)', 'log:(win.toggleFs(), "out")', 'wait:1200', 'log:"c2=" + win.fsGoing + " " + win.fullscreen',
+                    'log:"gap=" + (win.height - controls.height - quick.mapToItem(null, 0, quick.height).y)', 'log:(win.toggleFs(), "o0=" + win.fsLeaving + " " + win.fullscreen)', 'wait:1200', 'log:"c2=" + win.fsGoing + " " + win.fullscreen', 'log:"o1=" + win.fsLeaving',
                     'log:(win.toggleFs(), win.toggleFs(), "twice")', 'wait:900', 'log:"c3=" + win.fsGoing + " " + win.fullscreen + " " + win.fsWanted'])
     c.eq('c1', 'false true'); c.eq('gap', 12); c.eq('c2', 'false false')
-    if sys.platform != 'darwin': c.eq('c0', 'true false'); c.eq('c3', 'false false false')   # (macOS animates it itself)
+    if sys.platform != 'darwin': c.eq('c0', 'true false'); c.eq('o0', 'true true'); c.eq('o1', 'false'); c.eq('c3', 'false false false')   # (macOS animates it itself)
 
 @test
 def pip_controls(c):   # #143: what the picture-in-picture window shows on hover, by its size; its buttons work

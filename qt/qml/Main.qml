@@ -362,7 +362,7 @@ C.ApplicationWindow {
     if (Date.now() - stateTime < 500) return;
     // #148: from full screen, first back to the normal window and then maximised: maximising straight from full screen
     // made the full screen the window's "normal" size, so Restore went back to full screen
-    if (win.fullscreen) { fsNormalRect = null; fsWanted = false; wasMaximized = false; if (mac) macAsk("max"); else { showNormal(); timerAt(80, maximizeWin); } return; }
+    if (win.fullscreen) { fsNormalRect = null; fsWanted = false; const again = wasMaximized; wasMaximized = false; if (mac) macAsk("max"); else { showNormal(); timerAt(80, again && Qt.platform.os === "windows" ? () => System.maximizeAgain(win) : maximizeWin); } return; }
     win.maximized ? win.normalWin() : win.maximizeWin();
   }
   // macOS moves a window in and out of full screen with an animation, and Qt asks for it with a toggle: asked twice (first
@@ -486,19 +486,41 @@ C.ApplicationWindow {
   function enterFs() {
     wasMaximized = maximized; fsNormalRect = visibility === Window.Windowed ? { x: x, y: y, w: width, h: height } : null;
     if (mac) { fsWanted = true; macAsk("fs"); return; }
+    if (wasMaximized) System.keepNormalPlace(win);   // #168
     if (!current || !visible || Theme.mobile) return goFs();
     // #168: the system makes the window as large as the screen before Vela has drawn it at that size: for a moment it
     // shows the last picture of the small window, in the top left corner, with its control bar in the middle of the
     // screen. So the window goes black first (fsCover) and grows once that is on the screen: it opens from black.
+    fsLeaving = false; fsLeaveT.stop(); fsLeftT.stop();
     fsGoing = true; fsSwaps = 0; fsGoT.restart(); win.update();
   }
   property bool fsGoing: false
   property int fsSwaps: 0
   Timer { id: fsGoT; interval: 150; onTriggered: win.goFs() }   // (a window that doesn't draw, behind another one)
   Connections { target: win; enabled: win.fsGoing && fsGoT.running; function onFrameSwapped() { if (++win.fsSwaps >= 3) win.goFs(); else win.update(); } }
-  function goFs() { fsGoT.stop(); fsWanted = true; showFullScreen(); fsShownT.restart(); }
+  // … and stays black until it has drawn a few pictures at its full size: the state changes before the size does
+  Connections { target: win; enabled: win.fsGoing && win.fullscreen
+                function onFrameSwapped() { if (win.width >= win.screen.width && win.height >= win.screen.height && ++win.fsSwaps >= 3) win.fsGoing = false; else win.update(); } }
+  function goFs() { fsSwaps = 0; fsGoT.stop(); fsWanted = true; showFullScreen(); fsShownT.restart(); }
   Timer { id: fsShownT; interval: 400; onTriggered: win.fsGoing = false }   // (when the system refuses)
-  function leaveFs() { fsGoT.stop(); fsShownT.stop(); fsGoing = false; if (!mac && visibility !== Window.FullScreen) { fsWanted = false; return; } fsNormalRect = null; fsWanted = false; if (mac) macAsk(wasMaximized ? "max" : "normal"); else if (wasMaximized) { if (Qt.platform.os === "windows") { showNormal(); timerAt(50, maximizeWin); } else showMaximized(); } else showNormal(); }
+  // #168: … and back the same way: the window became small while it still showed the picture of the full screen, a corner
+  // of it. It goes black first, and stays so until it has drawn itself at its own size
+  property bool fsLeaving: false
+  Timer { id: fsLeaveT; interval: 150; onTriggered: win.shrinkFs() }
+  Timer { id: fsLeftT; interval: 500; onTriggered: win.fsLeaving = false }
+  Connections { target: win; enabled: win.fsLeaving
+                function onFrameSwapped() {
+                  if (fsLeaveT.running) { if (++win.fsSwaps >= 3) win.shrinkFs(); else win.update(); }
+                  else if (win.visibility !== Window.FullScreen || win.maximized) { if (++win.fsSwaps >= 3 && (!win.fsBackMax || win.maximized)) win.fsLeaving = false; else win.update(); }
+                  else win.update(); } }
+  property bool fsBackMax: false
+  function shrinkFs() { fsLeaveT.stop(); fsSwaps = 0; fsBackMax = wasMaximized; leaveNow(); if (fsLeaving) { fsLeftT.restart(); update(); } }
+  function leaveFs() {
+    if (mac || Theme.mobile || !fullscreen) { fsLeaving = false; leaveNow(); return; }
+    if (fsLeaving && fsLeaveT.running) { fsLeaveT.stop(); fsLeaving = false; return; }   // (twice in a row: it stays)
+    fsLeftT.stop(); fsSwaps = 0; fsLeaving = true; fsLeaveT.restart(); win.update();
+  }
+  function leaveNow() { fsGoT.stop(); fsShownT.stop(); fsGoing = false; if (!mac && visibility !== Window.FullScreen) { fsWanted = false; return; } fsNormalRect = null; fsWanted = false; if (mac) macAsk(wasMaximized ? "max" : "normal"); else if (wasMaximized) { if (Qt.platform.os === "windows") { showNormal(); timerAt(50, () => System.maximizeAgain(win)); } else showMaximized(); } else showNormal(); }
   property bool stateKept: false   // set a moment after the start: the first states are the app's own
   // #148: the normal window's size and place, kept for the next start (Settings → Interface → Window at start)
   Timer { id: rectSave; interval: 700; onTriggered: if (win.stateKept && !shotPath && win.visibility === Window.Windowed && !Theme.mobile) Settings.set("winRect", { x: win.x, y: win.y, w: win.width, h: win.height }) }
@@ -534,7 +556,7 @@ C.ApplicationWindow {
     if (visibility !== Window.FullScreen) fsWanted = false;
     if (stateKept && !shotPath && !fullscreen && visibility !== Window.Minimized && visibility !== Window.Hidden) Settings.set("winMaximized", maximized);
   }
-  onFullscreenChanged: { if (fullscreen) fsGoing = false; frame.setFullscreen(fullscreen); }   // #80
+  onFullscreenChanged: { if (fullscreen && fsGoing) win.update(); frame.setFullscreen(fullscreen); }   // #80
   // #96: what happens to the window, in the log (Settings → General → Save a log) and on the terminal
   function winNote(why) {
     player.note("window " + why + ": visibility " + ["hidden", "auto", "windowed", "minimised", "maximised", "fullscreen"][visibility]
@@ -580,6 +602,7 @@ C.ApplicationWindow {
     }
   }
   function showPlayer() {
+    if (fsForLibrary && fsLeaving && fsLeaveT.running) { fsLeaveT.stop(); fsLeaving = false; fsForLibrary = false; }
     if (fsForLibrary && !fullscreen) { fsForLibrary = false; enterFs(); }
     inPlayer = true;
   }
@@ -617,7 +640,7 @@ C.ApplicationWindow {
     const s = player.videoSize;
     if (!(s.width > 0) || Theme.mobile) return;
     const was = fullscreen || maximized;
-    if (fullscreen) leaveFs();
+    if (fullscreen) leaveNow();
     if (maximized) normalWin();
     timerAt(was ? 250 : 0, () => {
       const turned = ((Settings.values.vf || {}).rotate || 0) % 180 === 90, dpr = Screen.devicePixelRatio;
@@ -806,7 +829,7 @@ C.ApplicationWindow {
   onCurrentChanged: if (current) { const i = library.item(current.src); System.mediaInfo(current.name.replace(/\.[^.]+$/, ""), i.artist || "", i.album || "", current.type === "audio"); } else System.mediaState("closed")
   readonly property bool selfUpdates: !Theme.mobile && !System.store   // (a phone, the Microsoft Store version: the store updates it)
   Timer { id: updateTimer; interval: 5000; onTriggered: { System.checkUpdates(false); Settings.set("lastUpdateCheck", Date.now()); } }
-  WindowFrame { id: frame; maximizeButton: maxBtn; corner: win.corner; aspect: win.lockAspect; extra: Qt.size(win.width - playerView.width, win.height - playerView.height) }
+  WindowFrame { id: frame; maximizeButton: maxBtn; corner: win.corner; onMaximizeInFullscreen: win.toggleMax(); aspect: win.lockAspect; extra: Qt.size(win.width - playerView.width, win.height - playerView.height) }
   Component.onCompleted: {
     System.mark("window ready");   // #131
     cleanHistory();
@@ -982,7 +1005,7 @@ C.ApplicationWindow {
     }
   }
 
-  Rectangle { id: fsCover; anchors.fill: parent; z: 300; color: "#000000"; visible: win.fsGoing && !win.fullscreen }   // #168 (enterFs)
+  Rectangle { id: fsCover; anchors.fill: parent; z: 300; color: "#000000"; visible: win.fsGoing || win.fsLeaving }   // #168 (enterFs, leaveFs)
 
   // ---------- title bar (36px); in fullscreen it slides in at the top edge ----------
   Rectangle {

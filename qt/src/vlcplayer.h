@@ -115,7 +115,8 @@ public:
   Q_INVOKABLE void stop();
   static QString oggCopy(const QString &src);   // #114: where the Matroska copy of an Ogg file is kept
   Q_INVOKABLE void nextFrame();
-  Q_INVOKABLE QVariantList audioTracks() const;               // [{ id, name }] (id -1 = off)
+  Q_INVOKABLE QVariantList audioTracks() const;               // [{ id, name, lang }] (id -1 = off; lang: as the file writes it)
+  Q_INVOKABLE bool audioWasChosen() const { return m_audioChosen != -2; }   // (else: libVLC's own choice)
   Q_INVOKABLE int audioTrack() const;
   Q_INVOKABLE void setAudioTrack(int id);
   Q_INVOKABLE bool snapshot(const QString &file) const;

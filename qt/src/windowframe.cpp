@@ -67,6 +67,7 @@ void WindowFrame::setMaximizeButton(QQuickItem *i) {
   style();   // (and from the first message of the window below, if it did not exist yet)
 }
 void WindowFrame::setFullscreen(bool on) {
+  m_full = on;
 #ifdef Q_OS_WIN
   if (!m_max || !m_max->window() || !m_max->window()->handle()) return;
   HWND h = reinterpret_cast<HWND>(m_max->window()->winId());
@@ -167,6 +168,7 @@ bool WindowFrame::nativeEventFilter(const QByteArray &type, void *message, qintp
     return false;
   case WM_NCLBUTTONUP:
     if (msg->wParam == HTMAXBUTTON) {
+      if (m_full) { QMetaObject::invokeMethod(this, &WindowFrame::maximizeInFullscreen, Qt::QueuedConnection); if (result) *result = 0; return true; }   // #168: Vela leaves full screen first
       // #64: Windows' own command, after this message (changing Qt's window state from inside a native message made
       // Qt's state and the real one differ, and the next maximize crashed)
       PostMessageW(h, WM_SYSCOMMAND, IsZoomed(h) ? SC_RESTORE : SC_MAXIMIZE, 0);

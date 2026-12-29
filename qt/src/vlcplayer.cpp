@@ -617,8 +617,15 @@ void VlcPlayer::nextFrame() { if (m_mp) vlc.mp_next_frame(MP(m_mp)); }
 QVariantList VlcPlayer::audioTracks() const {
   QVariantList out;
   if (!m_mp) return out;
+  QHash<int, QString> langs;   // #144
+  if (libvlc_media_t *m = vlc.mp_get_media(MP(m_mp))) {
+    media_track **all = nullptr; const unsigned n = vlc.media_tracks_get(m, &all);
+    for (unsigned i = 0; i < n; ++i) if (all[i]->type == 0 && all[i]->language) langs[all[i]->id] = QString::fromUtf8(all[i]->language);
+    if (n) vlc.media_tracks_release(all, n);
+    vlc.media_release(m);
+  }
   track_desc *list = vlc.audio_get_track_description(MP(m_mp));
-  for (track_desc *t = list; t; t = t->next) out << QVariantMap{ { "id", t->id }, { "name", QString::fromUtf8(t->name ? t->name : "") } };
+  for (track_desc *t = list; t; t = t->next) out << QVariantMap{ { "id", t->id }, { "name", QString::fromUtf8(t->name ? t->name : "") }, { "lang", langs.value(t->id) } };
   if (list) vlc.track_description_list_release(list);
   return out;
 }

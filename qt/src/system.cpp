@@ -737,6 +737,36 @@ void System::maximize(QWindow *w) {
 #endif
   w->showMaximized();
 }
+// #168: for full screen Qt makes the screen's size the window's own ("normal") one. Maximised again after it, Restore then
+// went to a window as large as the screen: it looked as if the buttons did nothing
+#ifdef Q_OS_WIN
+static RECT g_normalPlace {};
+#endif
+void System::keepNormalPlace(QWindow *w) {
+#ifdef Q_OS_WIN
+  g_normalPlace = {};
+  WINDOWPLACEMENT p { sizeof p }; if (!w || !w->handle()) return;
+  const HWND h = reinterpret_cast<HWND>(w->winId());
+  if (!IsZoomed(h) || !GetWindowPlacement(h, &p)) return;
+  MONITORINFO m { sizeof m }; GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &m);
+  const RECT &r = p.rcNormalPosition;
+  if (r.right - r.left >= m.rcMonitor.right - m.rcMonitor.left && r.bottom - r.top >= m.rcMonitor.bottom - m.rcMonitor.top) return;   // (not a place worth keeping)
+  g_normalPlace = r;
+#else
+  Q_UNUSED(w)
+#endif
+}
+void System::maximizeAgain(QWindow *w) {
+#ifdef Q_OS_WIN
+  WINDOWPLACEMENT p { sizeof p };
+  if (w && w->isVisible() && w->handle() && !IsRectEmpty(&g_normalPlace) && GetWindowPlacement(reinterpret_cast<HWND>(w->winId()), &p)) {
+    p.rcNormalPosition = g_normalPlace; p.showCmd = SW_SHOWMAXIMIZED; p.flags = 0; g_normalPlace = {};
+    SetWindowPlacement(reinterpret_cast<HWND>(w->winId()), &p);
+    return;
+  }
+#endif
+  maximize(w);
+}
 void System::restoreNormal(QWindow *w) {
   if (!w) return;
 #ifdef Q_OS_WIN

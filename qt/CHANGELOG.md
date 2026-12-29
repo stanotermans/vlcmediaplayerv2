@@ -1,5 +1,9 @@
 ## 3.2.55
 - 🪟 **Picture-in-picture stays in its corner** (#143) when you go from a wide video to a tall one or back, and is always whole on the screen. A tall video now gets a window about as large as a wide one, instead of one just as wide and three times as high, and keeps the timeline and the skip buttons.
+- 🖥️ **Back from full screen to your own window size** (#168): after a maximised window had been full screen, the maximise button left a window as large as the screen, so nothing seemed to happen and there was no way back. The maximise button also works in full screen now.
+- ✨ **Leaving full screen is clean too** (#168): the small window showed a corner of the full-screen picture for a moment. It now goes through black, like the way in.
+- 🔊 **No gap in the sound at a speed change** (#168) when the sound and the picture don't run together, as with an audio delay.
+- 🗣️ **The preferred audio language is followed** (#144), also in an MP4 that marks another track as the default, and when the language is only in the track's name. A commentary track is only chosen when there is nothing else in that language.
 
 ## 3.2.54
 - 🖥️ **Full screen opens cleanly** (#168): on the way in, Windows showed the small window for a moment in the top left corner, with its control bar in the middle of the screen. Full screen now opens from black.

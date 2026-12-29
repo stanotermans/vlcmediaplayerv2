@@ -40,6 +40,7 @@ public:
   // #80: in fullscreen no window border (Windows 11 draws a thin light line round the window) and square corners
   Q_INVOKABLE void setFullscreen(bool on);
 signals:
+  void maximizeInFullscreen();   // #168: a click on the maximise button in full screen
   void changed();
   void hoverChanged();
 private:
@@ -47,6 +48,7 @@ private:
   bool overMaximize(int x, int y) const;
   void style();
   QPointer<QQuickItem> m_max;
+  bool m_full = false;
   bool m_hover = false, m_styled = false, m_styleQueued = false;
   double m_aspect = 0;
   int m_corner = 0;
