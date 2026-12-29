@@ -33,10 +33,13 @@ class LiveSubs : public QObject {
   Q_PROPERTY(bool running READ running NOTIFY runningChanged)
   Q_PROPERTY(double doneUntil READ doneUntil NOTIFY progressChanged)      // seconds of the file transcribed (from where it started)
   Q_PROPERTY(int modelsVersion READ modelsVersion NOTIFY modelsChanged)   // changes when a model was added or removed
+  Q_PROPERTY(QString backend READ backend NOTIFY backendChanged)          // active or detected compute backend (e.g. "Vulkan1 (...)" or "CPU")
+  Q_PROPERTY(bool usingGpu READ usingGpu NOTIFY backendChanged)
 public:
   explicit LiveSubs(QObject *parent = nullptr);
   ~LiveSubs() override;
   static QString ffmpeg();                               // (SubSync too)
+  static void ensureBackendsLoaded();                    // (SubSync too: dynamic ggml backends)
   bool available() const;
   QString unavailableReason() const;
   QString downloading() const { return m_downloading; }
@@ -48,6 +51,8 @@ public:
   bool running() const { return m_running; }
   double doneUntil() const { return m_doneUntil.load(); }
   int modelsVersion() const { return m_modelsVersion; }
+  QString backend() const { return m_backend; }
+  bool usingGpu() const { return m_usingGpu; }
 
   Q_INVOKABLE QVariantList models() const;               // [{ id, label, size (MB), have }]
   Q_INVOKABLE bool hasModel(const QString &id) const;
@@ -65,11 +70,13 @@ signals:
   void modelsChanged();
   void runningChanged();
   void progressChanged();
+  void backendChanged();
   void error(const QString &text);
   void cleared();                                        // started again somewhere else: earlier text stays valid, this only tells the interface
 private:
   void worker(QString src, double from, QString modelPath, QString lang, bool translate);
   void setRunning(bool on);
+  void setBackend(const QString &name, bool gpu);
   void fetch();                          // the download, from where the .part file ends
   void endDownload(const QString &err, bool done);
   QString modelPath(const QString &id) const;
@@ -88,6 +95,8 @@ private:
   bool m_cancel = false;
   int m_modelsVersion = 0;
   bool m_running = false;
+  QString m_backend;
+  bool m_usingGpu = false;
   std::atomic<double> m_doneUntil{ 0 };  // (written by the worker)
   std::atomic<double> m_runStart{ 0 };   // where this run began
   QThread *m_thread = nullptr;          // (a QThread: QProcess needs Qt's own thread there, on macOS it hung in a bare std::thread)

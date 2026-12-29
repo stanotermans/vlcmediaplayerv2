@@ -19,6 +19,7 @@
 #include <thread>
 #include <vector>
 #ifdef VLCR_WHISPER
+#include "ggml-backend.h"
 #include "whisper.h"
 #endif
 #if defined(__x86_64__) || defined(_M_X64)
@@ -81,12 +82,58 @@ bool cpuOk() {
 
 #ifdef VLCR_WHISPER
 void quiet(enum ggml_log_level, const char *text, void *) { if (qEnvironmentVariableIsSet("VLCR_WHISPER_LOG")) fputs(text, stderr); }   // (testing: Whisper's own messages)
+
+struct BackendInfo { QString label; bool gpu = false; int gpuDevice = 0; };
+BackendInfo detectBackend(bool allowGpu, int preferredDevice = -1) {
+  LiveSubs::ensureBackendsLoaded();
+  if (allowGpu) {
+    int gpuCnt = 0;
+    BackendInfo firstIgpu;
+    for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
+      ggml_backend_dev_t dev = ggml_backend_dev_get(i);
+      const enum ggml_backend_dev_type t = ggml_backend_dev_type(dev);
+      if (t == GGML_BACKEND_DEVICE_TYPE_GPU || t == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+        const QString name = QString::fromUtf8(ggml_backend_dev_name(dev));
+        const QString desc = QString::fromUtf8(ggml_backend_dev_description(dev));
+        const QString label = (!desc.isEmpty() && desc != name) ? QStringLiteral("%1 (%2)").arg(name, desc) : name;
+        const BackendInfo info{ label, true, gpuCnt };
+        if (preferredDevice >= 0) {
+          if (gpuCnt == preferredDevice) return info;
+        } else if (t == GGML_BACKEND_DEVICE_TYPE_GPU) {
+          return info;   // prefer discrete GPU over integrated GPU on hybrid-graphics systems
+        } else if (!firstIgpu.gpu) {
+          firstIgpu = info;
+        }
+        ++gpuCnt;
+      }
+    }
+    if (firstIgpu.gpu) return firstIgpu;
+  }
+  return { QStringLiteral("CPU"), false, 0 };
+}
+#endif
+}
+
+void LiveSubs::ensureBackendsLoaded() {
+#ifdef VLCR_WHISPER
+  static std::once_flag once;
+  std::call_once(once, []() {
+    ggml_backend_load_all();
+    for (const char *rel : { "/../lib", "/bin" }) {
+      if (ggml_backend_dev_count() > 0) break;
+      const QString dir = QDir::cleanPath(QCoreApplication::applicationDirPath() + rel);
+      if (QDir(dir).exists()) ggml_backend_load_all_from_path(dir.toUtf8().constData());
+    }
+  });
 #endif
 }
 
 LiveSubs::LiveSubs(QObject *parent) : QObject(parent) {
 #ifdef VLCR_WHISPER
   whisper_log_set(quiet, nullptr);
+  const BackendInfo bi = detectBackend(!qEnvironmentVariableIsSet("VLCR_WHISPER_CPU"));
+  m_backend = bi.label;
+  m_usingGpu = bi.gpu;
 #endif
 }
 LiveSubs::~LiveSubs() { stop(); cancelDownload(); }
@@ -191,6 +238,9 @@ void LiveSubs::cancelDownload() {
 void LiveSubs::removeModel(const QString &id) { if (findModel(id)) { QFile::remove(modelPath(id)); m_modelsVersion++; emit modelsChanged(); } }
 
 void LiveSubs::setRunning(bool on) { if (m_running != on) { m_running = on; emit runningChanged(); } }
+void LiveSubs::setBackend(const QString &name, bool gpu) {
+  if (m_backend != name || m_usingGpu != gpu) { m_backend = name; m_usingGpu = gpu; emit backendChanged(); }
+}
 
 void LiveSubs::start(const QString &src, double from, const QString &model, const QString &lang, bool translate) {
   stop();
@@ -238,11 +288,17 @@ bool LiveSubs::saveSrt(const QString &file, const QVariantList &cues) const {
 void LiveSubs::worker(QString src, double from, QString modelPath, QString lang, bool translate) {
 #ifdef VLCR_WHISPER
   auto post = [this](auto fn) { QMetaObject::invokeMethod(this, fn, Qt::QueuedConnection); };
+  ensureBackendsLoaded();
+  const BackendInfo preferred = detectBackend(!qEnvironmentVariableIsSet("VLCR_WHISPER_CPU"));
   whisper_context_params cp = whisper_context_default_params();
-  cp.use_gpu = !qEnvironmentVariableIsSet("VLCR_WHISPER_CPU");   // (Metal on a Mac; elsewhere this build has only the processor. Testing: the CI's Macs have a virtual GPU)
+  cp.use_gpu = preferred.gpu;
+  cp.gpu_device = preferred.gpuDevice;
   whisper_context *ctx = whisper_init_from_file_with_params(modelPath.toUtf8().constData(), cp);
-  if (!ctx) { cp.use_gpu = false; ctx = whisper_init_from_file_with_params(modelPath.toUtf8().constData(), cp); }   // (no usable GPU: the processor)
+  if (!ctx && cp.use_gpu) { cp.use_gpu = false; ctx = whisper_init_from_file_with_params(modelPath.toUtf8().constData(), cp); }   // (no usable GPU: fall back to CPU)
   if (!ctx) { post([this]() { emit error(tr("The model could not be loaded")); setRunning(false); }); return; }
+  const BackendInfo active = detectBackend(cp.use_gpu, cp.use_gpu ? cp.gpu_device : -1);
+  if (qEnvironmentVariableIsSet("VLCR_WHISPER_LOG")) qInfo().noquote() << "Vela Player: live subtitles: backend" << active.label;
+  post([this, active]() { setBackend(active.label, active.gpu); });
 
   constexpr int RATE = 16000;
   const bool trace = qEnvironmentVariableIsSet("VLCR_WHISPER_LOG");   // (testing)
