@@ -85,6 +85,11 @@ Column {
     SettingRow { label: "Language"; info: "The language that is spoken. Detecting it takes a moment at the start."
                  Select { path: "liveLang"; options: Lib.LIVE_LANGS } }
     SettingRow { label: "Translate into English"; info: "Whisper writes the subtitles in English, whatever language is spoken."; Toggle { path: "liveTranslate" } }
+    Note { visible: liveSec.live.available && liveSec.live.backend !== ""
+           text: qsTr("Compute backend: %1").arg(liveSec.live.backend) }
+    Note { visible: liveSec.live.available && !liveSec.live.usingGpu && (Settings.values.liveModel || "").indexOf("large") === 0
+           color: Theme.danger
+           text: qsTr("Running a large model on the processor may not keep up with playback. Use a smaller model or enable GPU acceleration.") }
   }
   Section {   // #138
     id: readSec
