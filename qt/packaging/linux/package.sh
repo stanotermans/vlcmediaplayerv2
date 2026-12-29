@@ -17,7 +17,7 @@ get https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/conti
 get https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage appimagetool
 export APPIMAGE_EXTRACT_AND_RUN=1 PATH="$TOOLS:$QT/bin:$PATH"
 
-cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT" -DCMAKE_INSTALL_PREFIX=/usr
+cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT" -DCMAKE_INSTALL_PREFIX=/usr -DVELA_WHISPER_VULKAN=ON -DVELA_WHISPER_BACKEND_DL=ON
 cmake --build build-linux
 AD=$(realpath -m build-linux/AppDir); rm -rf "$AD"
 install -Dm755 build-linux/vela-player "$AD/usr/bin/vela-player"
@@ -25,6 +25,8 @@ install -Dm644 packaging/linux/vela-player.desktop "$AD/usr/share/applications/v
 install -Dm644 assets/icon-512.png "$AD/usr/share/icons/hicolor/512x512/apps/vela-player.png"
 # X11 (on Wayland desktops through XWayland)
 QML_SOURCES_PATHS=qml QMAKE="$QT/bin/qmake" linuxdeploy --appdir "$AD" --plugin qt
+# #132: copy dynamically loaded ggml backends after linuxdeploy so libvulkan.so.1 is not bundled from the build host
+for f in build-linux/bin/libggml-cpu*.so build-linux/bin/libggml-vulkan*.so; do [ -e "$f" ] && cp -a "$f" "$AD/usr/lib/"; done
 # #84: Qt's GTK 3 and XDG portal themes, so GNOME (and others) get their own file and folder dialogs; Qt picks gtk3 on
 # GNOME itself (the GTK libraries are the system's)
 mkdir -p "$AD/usr/plugins/platformthemes"
