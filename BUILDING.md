@@ -70,6 +70,8 @@ QT_ROOT_DIR=~/Qt/6.8.3/gcc_64 qt/packaging/linux/package.sh <ffmpeg> [out dir]
 
 [`package.sh`](qt/packaging/linux/package.sh) makes an AppDir with linuxdeploy and from it the AppImage, `.deb`, `.rpm`, Arch package and `.tar.gz`. The app runs through X11 (XWayland on Wayland desktops), because it draws its own window frame.
 
+For GPU-accelerated live subtitles (Whisper) on Linux, CMake auto-enables **Vulkan** (`VELA_WHISPER_VULKAN=ON`) and dynamically loaded `ggml` backends (`VELA_WHISPER_BACKEND_DL=ON`) when `vulkan-headers`, `spirv-headers`, and `glslc` (`shaderc`) are installed, so packages still start on systems without Vulkan. **CUDA** (`-DVELA_WHISPER_CUDA=ON`) is also available, and `VELA_WHISPER_VULKAN` / `VELA_WHISPER_BACKEND_DL` can be passed as CMake options on Windows and macOS (off by default there).
+
 **Flatpak** ([`qt/packaging/flatpak`](qt/packaging/flatpak)): built on KDE's runtime with `flatpak-builder` 1.4 or newer, e.g. in Flathub's container `ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11`:
 
 ```bash
