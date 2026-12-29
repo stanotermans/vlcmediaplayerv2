@@ -40,6 +40,7 @@ python3 "$(dirname "$0")/mark360.py" "$OUT/flat360.mkv" "$M/sphere.mkv"; rm "$OU
 
 # an AV1 video (#94), outside the media folder: the storyboard and thumbnail need FFmpeg's dav1d
 mkdir -p "$OUT/extra"
+ff -f lavfi -i "testsrc2=s=360x640:r=25:d=12" -c:v libx264 -g 25 -pix_fmt yuv420p "$OUT/extra/tall.mp4"   # a video of a phone held upright (#143)
 for e in libsvtav1 libaom-av1; do
   ffmpeg -hide_banner -encoders 2>/dev/null | grep -q " $e " && { ff -f lavfi -i "$V:d=8" -c:v $e -g 25 -pix_fmt yuv420p "$OUT/extra/av1.mkv"; break; }
 done

@@ -1,3 +1,6 @@
+## 3.2.55
+- 🪟 **Picture-in-picture stays in its corner** (#143) when you go from a wide video to a tall one or back, and is always whole on the screen. A tall video now gets a window about as large as a wide one, instead of one just as wide and three times as high, and keeps the timeline and the skip buttons.
+
 ## 3.2.54
 - 🖥️ **Full screen opens cleanly** (#168): on the way in, Windows showed the small window for a moment in the top left corner, with its control bar in the middle of the screen. Full screen now opens from black.
 - 🔊 **Volume above 100 % changes at once** (#168): with the volume boost on, a change was heard more than a second later on Windows, because the sound was amplified before it went into the system's buffer.

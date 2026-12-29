@@ -21,15 +21,31 @@ Window {
   title: ctl.current && Settings.values.titleName !== false ? ctl.current.name : "Vela Player"
 
   // #143: where it opens: where it was last (if that is still on a screen), else the bottom-right corner of the screen
-  // the main window is on, a little away from the edges
+  // the main window is on, a little away from the edges. In the shape of the video, whole on the screen: see shapeTo
   function place() {
     const scr = ctl.screen || Screen, saved = Settings.values.pipRect;
     const onScreen = r => Qt.application.screens.some(s => r.x + 40 < s.virtualX + s.width && r.x + r.w - 40 > s.virtualX && r.y >= s.virtualY - 8 && r.y + 40 < s.virtualY + s.height);
-    if (saved && saved.w >= minimumWidth && onScreen(saved)) { width = saved.w; height = saved.h; x = saved.x; y = saved.y; return; }
-    x = scr.virtualX + scr.width - width - 24;
-    y = scr.virtualY + scr.height - height - 24 - 48;   // (48: room for the taskbar)
+    if (saved && saved.w >= minimumWidth && onScreen(saved)) { area_ = saved.a || saved.w * saved.h; return shapeTo(Qt.rect(saved.x, saved.y, saved.w, saved.h)); }
+    area_ = 400 * 225;
+    shapeTo(Qt.rect(scr.virtualX + scr.width - 400 - 24, scr.virtualY + scr.height - 225 - 24 - 48, 400, 225));   // (48: room for the taskbar)
   }
-  function remember() { if (visible) Settings.set("pipRect", { x: x, y: y, w: width, h: height }); }
+  function remember() { if (visible) Settings.set("pipRect", { x: x, y: y, w: width, h: height, a: area_ }); }
+  // #143: the window r in the shape of the video. It stays in its corner (the edges nearest to those of the screen don't
+  // move), as large as before in area, so a tall video is not a tower as wide as a wide one, and all of it on the screen.
+  // The area is the one you chose, not what a shape came to: going back to a wide video gives the same window again
+  property real area_: 400 * 225
+  function shapeTo(r) {
+    const v = ctl.player.videoSize, a = v.width > 0 && v.height > 0 ? v.width / v.height : 16 / 9;   // (aspect may not have followed yet)
+    const cx = r.x + r.width / 2, cy = r.y + r.height / 2, all = Array.from(Qt.application.screens);
+    const off = s => Math.max(s.virtualX - cx, cx - s.virtualX - s.width, 0) + Math.max(s.virtualY - cy, cy - s.virtualY - s.height, 0);
+    const s = all.reduce((b, t) => off(t) < off(b) ? t : b, all[0]);   // (the screen its middle is on, or the nearest)
+    let w = Math.max(Math.sqrt(area_ * a), minimumWidth, minimumHeight * a);
+    w = Math.min(w, s.width - 16, (s.height - 16) * a);
+    const h = Math.max(minimumHeight, Math.round(w / a)); w = Math.max(minimumWidth, Math.round(w));
+    let nx = cx > s.virtualX + s.width / 2 ? r.x + r.width - w : r.x, ny = cy > s.virtualY + s.height / 2 ? r.y + r.height - h : r.y;
+    nx = Math.max(s.virtualX, Math.min(nx, s.virtualX + s.width - w)); ny = Math.max(s.virtualY, Math.min(ny, s.virtualY + s.height - h));
+    fitting = true; System.setGeometry(pip, Math.round(nx), Math.round(ny), w, h); fitted = Qt.size(w, h); fitting = false;
+  }
   onClosing: remember()
 
   VideoOutput { id: video; anchors.fill: parent; fillMode: VideoOutput.Stretch }   // the window keeps the picture's shape
@@ -57,9 +73,10 @@ Window {
     readonly property var pb: pip.ctl.pb
     readonly property var player: pip.ctl.player
     readonly property real dur: pb.curDur()
-    readonly property bool line: dur > 0 && width >= 300 && height >= 150
+    readonly property bool tall: height > width   // (a tall video: narrow, but with room above each other)
+    readonly property bool line: dur > 0 && (width >= 300 || tall) && height >= 150
     readonly property bool time: line && width >= 380
-    readonly property bool skips: dur > 0 && width >= 240
+    readonly property bool skips: dur > 0 && (width >= 240 || tall)
     readonly property int secs: Number(Settings.values.jump) || 10
     opacity: hov.hovered || seek.dragging || pip.showUi ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -131,7 +148,7 @@ Window {
     // (the cursor's place on the screen: converting the mouse through the window wobbles when the window itself moves along)
     onPressed: m => { start = System.cursorPos(); geo = Qt.rect(pip.x, pip.y, pip.width, pip.height); pip.fitting = true; }
     onPositionChanged: m => { if (!pressed) return; const p = System.cursorPos(); pip.dragResize(edges, geo, p.x - start.x, p.y - start.y); }
-    onReleased: { pip.fitted = Qt.size(pip.width, pip.height); pip.fitting = false; }
+    onReleased: { pip.fitted = Qt.size(pip.width, pip.height); pip.area_ = pip.width * pip.height; pip.fitting = false; }
   }
   function dragResize(e, g, dx, dy) {
     let grow = 0, n = 0;   // how much wider, from each dragged side
@@ -165,11 +182,11 @@ Window {
     const dw = Math.abs(width - fitted.width) / Math.max(1, fitted.width), dh = Math.abs(height - fitted.height) / Math.max(1, fitted.height);
     fitting = true;
     if (dh > dw) width = Math.max(minimumWidth, Math.round(height * aspect)); else height = Math.max(minimumHeight, Math.round(width / aspect));
-    fitted = Qt.size(width, height); fitting = false;
+    fitted = Qt.size(width, height); area_ = width * height; fitting = false;
   }
   Timer { id: fitT; interval: 180; onTriggered: pip.fit() }
   onWidthChanged: if (!fitting) fitT.restart()
   onHeightChanged: if (!fitting) fitT.restart()
   onVisibleChanged: if (visible) fitted = Qt.size(width, height)
-  Connections { target: pip.ctl.player; function onVideoSizeChanged() { pip.fitting = true; pip.height = Math.round(pip.width / pip.aspect); pip.fitted = Qt.size(pip.width, pip.height); pip.fitting = false; } }
+  Connections { target: pip.ctl.player; function onVideoSizeChanged() { if (pip.visible && pip.ctl.player.videoSize.width > 0) pip.shapeTo(Qt.rect(pip.x, pip.y, pip.width, pip.height)); } }   // (none: between two files)
 }
