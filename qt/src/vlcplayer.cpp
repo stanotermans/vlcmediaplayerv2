@@ -773,6 +773,8 @@ void VlcPlayer::poll() {
   // after each of them, stop when the player is no longer the one this pass began with
   const auto gone = [&] { return MP(m_mp) != mp; };
   int st = vlc.mp_get_state(mp);
+  static const bool testBlink = qEnvironmentVariableIsSet("VLCR_TEST_BLINK");   // (testing: this pass falls in the 0.2 ms in which libVLC says "playing" for a file it can't read)
+  if (testBlink && st == 6 && m_state < 3) st = 3;
   // (#177; an error at the very end of a film that played: it has ended)
   if (st == 6 && g_failed == mp && !(m_length > 0 && m_time > m_length * 0.95)) st = 7;
   if (st == 6 && m_state != 6 && m_state != 7 && nothingPlayed()) st = 7;

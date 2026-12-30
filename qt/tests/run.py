@@ -2139,6 +2139,9 @@ def unplayable(c):   # #177: a file that can't be opened says so, is not "watche
         'wait:6000', 'log:"both=" + pb.failedRow + " " + current.name + " " + pb.trashQueue.length', 'set:trashAfter=false', play([bad[0], good]), 'until:7000:player.framesShown > 5', 'log:"next=" + current.name + " " + player.playing + " " + pb.failedRow', 'set:repeat="off"', play([short]), 'wait:1500', 'log:"short=" + player.error + "|" + !!library.watched[current.src]'], extra_env={'VLCR_TRASH_DIR': d})
     c.eq('e', 'Cannot play this file|false|0'); c.eq('both', '2 b 0'); c.eq('next', 'c true 0')
     c.eq('short', '|true'); c.ok(all(os.path.exists(f) for f in bad), 'the files are still there')
+    # libVLC says "playing" for a moment before it gives up on such a file: that is not a file that played
+    c.vals, _ = run(c.name + '-blink', ['set:autoNext=true', 'set:repeat="all"', 'log:(player.stateChanged.connect(() => { if (player.playing) player.log("blinked=true") }), "c")', play(bad), 'wait:6000', 'log:"both=" + pb.failedRow + " " + current.name'], extra_env={'VLCR_TEST_BLINK': '1'})
+    c.eq('blinked', 'true'); c.eq('both', '2 b')
 
 @test
 def no_session_volume(c):   # Windows refuses the sound session's volume (AVG's sandbox): libVLC plays through DirectSound instead of crashing

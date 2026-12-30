@@ -1,3 +1,6 @@
+## 3.2.58
+- 📂 **A list in which no file can be played** now always stops after one round (#177). Now and then Vela went through the list again and repeated the message.
+
 ## 3.2.57
 - 🖱️ **The mini player keeps the mouse to itself**: a click beside its buttons went to the video under it, and that video's label could come up over the play and close buttons, which then did nothing.
 - 🎧 **Earphones connected to two devices can go over to the other one** (#180): on Windows, Vela kept a silent sound stream open from the start, for the pixel cat's meow, so for the earphones the computer never stopped playing.
