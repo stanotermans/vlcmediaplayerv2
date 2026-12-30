@@ -2156,7 +2156,7 @@ def unplayable(c):   # #177: a file that can't be opened says so, is not "watche
     lst = lambda l: '[' + ','.join('{ src: %s, name: "%s", type: "video" }' % (js(f), os.path.basename(f)[0]) for f in l) + ']'
     play = lambda l: f'log:((l => playItem(l[0], l))({lst(l)}), "p")'
     c.vals, _ = run(c.name, ['set:trashAfter=true', 'set:autoNext=true', 'set:repeat="all"', play(bad), 'until:5000:player.error !== ""', 'log:"e=" + player.error + "|" + !!library.watched[current.src] + "|" + pb.trashQueue.length',
-        'wait:6000', 'log:"both=" + pb.failedRow + " " + current.name + " " + pb.trashQueue.length', 'set:trashAfter=false', play([bad[0], good]), 'until:7000:player.framesShown > 5', 'log:"next=" + current.name + " " + player.playing + " " + pb.failedRow', 'set:repeat="off"', play([short]), 'wait:1500', 'log:"short=" + player.error + "|" + !!library.watched[current.src]'], extra_env={'VLCR_TRASH_DIR': d})
+        'wait:6000', 'log:"both=" + pb.failedRow + " " + current.name + " " + pb.trashQueue.length', 'set:trashAfter=false', play([bad[0], good]), 'until:7000:player.framesShown > 5 && pb.failedRow === 0', 'log:"next=" + current.name + " " + player.playing + " " + pb.failedRow', 'set:repeat="off"', play([short]), 'wait:1500', 'log:"short=" + player.error + "|" + !!library.watched[current.src]'], extra_env={'VLCR_TRASH_DIR': d})
     c.eq('e', 'Cannot play this file|false|0'); c.eq('both', '2 b 0'); c.eq('next', 'c true 0')
     c.eq('short', '|true'); c.ok(all(os.path.exists(f) for f in bad), 'the files are still there')
     # libVLC says "playing" for a moment before it gives up on such a file: that is not a file that played
