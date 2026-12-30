@@ -12,6 +12,8 @@ Item {
   readonly property var it: ctl.current
   readonly property bool audio: !!it && it.type === "audio"
   width: 288; height: col.height + 8
+  // the mouse stays here: the library under it gets no clicks, wheel or hovering (a card's label came up over the buttons)
+  MouseArea { anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.AllButtons; onWheel: w => { w.accepted = true; } }
   // #176: a frame with a light edge and a shadow around it all, so that a dark picture doesn't disappear into the page
   Rectangle { id: card; anchors.fill: parent; radius: 10; color: Theme.panel3; border.width: 1; border.color: Theme.alpha(Theme.text, 0.34); visible: false }
   MultiEffect { source: card; anchors.fill: card; shadowEnabled: true; shadowColor: Theme.shadow; shadowVerticalOffset: 6; shadowBlur: 1.0; blurMax: 32; paddingRect: Qt.rect(36, 36, 72, 72) }
