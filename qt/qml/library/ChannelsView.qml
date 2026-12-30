@@ -37,6 +37,7 @@ Item {
   function channelMenu(row, x, y) {
     const it = Channels.item(row); if (!it.src) return;
     ctl.menu([{ label: qsTr("Play"), icon: "play", accent: true, action: () => play(row) },
+              ctl.newWindowEntry([it]),   // #168
               { label: Channels.isFavourite(it.src) ? qsTr("Remove from favorites") : qsTr("Add to favorites"), icon: "star", action: () => Channels.toggleFavourite(it) },
               { label: qsTr("Copy link"), icon: "link", action: () => { clip.text = it.src; clip.selectAll(); clip.copy(); ctl.osd(qsTr("Link copied")); } }], x, y);
   }

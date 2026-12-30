@@ -1,3 +1,8 @@
+## 3.2.56
+- 📺 **Play a TV channel in a new window** (#168): in the right-click menu of a channel, as for videos. In the new window it is still a channel, with its name, favorites and the next and previous channel.
+- 🕒 **The time is right beside the timeline** (#168) on both sides; the video quality is now to the right of it.
+- 🔍 **Larger play and close buttons on the mini player** (#168).
+
 ## 3.2.55
 - 🪟 **Picture-in-picture stays in its corner** (#143) when you go from a wide video to a tall one or back, and is always whole on the screen. A tall video now gets a window about as large as a wide one, instead of one just as wide and three times as high, and keeps the timeline and the skip buttons.
 - 🖥️ **Back from full screen to your own window size** (#168): after a maximised window had been full screen, the maximise button left a window as large as the screen, so nothing seemed to happen and there was no way back. The maximise button also works in full screen now.

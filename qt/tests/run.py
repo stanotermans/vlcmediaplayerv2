@@ -1615,6 +1615,30 @@ def play_new_window(c):   # #176: "Play in a new window" in the library's menu: 
     c.ok(re.match(r'two(\.mp4)? true true$', (got['b'].get('src') or [''])[0]), f"the other window has the file: {got['b'].get('src')}")
 
 @test
+def channel_window(c):   # #168: "Play in a new window" for a TV channel: it stays a channel there (name, user agent, favourite, the channels around it), and nothing goes into the library
+    d = os.path.join(A.media, 'web', 'tv'); os.makedirs(d, exist_ok=True)
+    prof = os.path.join(OUT, c.name, 'profile'); shutil.rmtree(prof, ignore_errors=True); os.makedirs(prof)
+    open(os.path.join(d, 'win.m3u'), 'w', encoding='utf-8').write('#EXTM3U\n' + ''.join(f'#EXTINF:-1 group-title="G & \'x\'",Zënder "{i}" 100%\n#EXTVLCOPT:http-referrer=https://example.test/page\n#EXTVLCOPT:http-user-agent=TestBrowser/1.0\n{WEB}/guarded/hls/index.m3u8?{i}\n' for i in range(5)))
+    a, _ = run(c.name + '-a', ['nowait', 'view:tv', 'wait:600', f'log:(Channels.add("{WEB}/tv/win.m3u", "Win"), "add")', 'until:8000:Channels.total === 5', 'wait:300', 'log:(win.testMenu = menu([{ label: "x" }], 1, 1), win.testMenu.close(), "x")',
+        'log:(newWindowEntry([Channels.item(3)]).action(), "go")', 'wait:500', 'log:"here=" + !!win.current'], extra_env={'VLCR_TEST_START': '1'}, profile=prof)
+    st = (a.get('started') or [''])[0].split('|')
+    c.ok(len(st) == 3 and st[0] == '--new-window' and st[1].endswith('?3') and st[2].startswith(':vela-channel='), f'starts another Vela with the channel: {st}')
+    ST = 'win.current.name + " " + win.current.channel + " " + player.playing + " " + pb.queue().length + " " + win.current.groups'
+    b, _ = run(c.name + '-b', ['until:9000:player.playing && player.videoSize.width > 0', f'log:"b=" + {ST}', 'log:"opts=" + en.options(win.current.src).filter(o => /^:http|vela/.test(o)).join(" ")', 'log:"lib=" + library.items.filter(i => i.remote).length + " " + library.recent.length',
+        'log:(Channels.toggleFavourite(win.current), "fav=" + Channels.item(3).name + "|" + Channels.isFavourite(win.current.src))', 'log:(pb.step(1), "n")', 'wait:2500', f'log:"next=" + {ST}', 'log:(pb.stop(), "s")', 'wait:400', 'log:"back=" + inPlayer + " " + nav.view'],
+        extra_env={'VLCR_SERVER': 'vela-chw-%d' % os.getpid(), 'ARGS': '\n'.join(st) + '\n'}, profile=prof)
+    c.vals = b
+    c.eq('b', 'Zënder "3" 100% true true 5 G & \'x\''); c.eq('opts', ':http-user-agent=TestBrowser/1.0 :http-referrer=https://example.test/page'); c.eq('lib', '0 0')
+    c.eq('fav', 'Zënder "3" 100%|true'); c.eq('next', 'Zënder "4" 100% true true 5 G & \'x\''); c.eq('back', 'false tv')
+
+@test
+def mini_buttons(c):   # #168: the mini player's play and close buttons are large enough to hit, and work
+    B = lambda n: '(function q(o) { return o.objectName === "%s" ? o : Array.from(o.children).map(q).find(x => x) || null })(win.contentItem)' % n
+    CL = lambda n: f'log:(System.testClick(win, {B(n)}.mapToItem(null, 4, 4).x, {B(n)}.mapToItem(null, 4, 4).y), "c")'
+    c.vals, _ = run(c.name, PLAY('video.mp4', 1200) + ['browse', 'wait:500', f'log:"size=" + {B("miniPlay")}.width + " " + {B("miniClose")}.width + " " + {B("miniPlay")}.visible', CL('miniPlay'), 'wait:500', 'log:"paused=" + !player.playing', CL('miniClose'), 'wait:500', 'log:"closed=" + !win.current'])
+    c.eq('size', '38 38 true'); c.eq('paused', 'true'); c.eq('closed', 'true')
+
+@test
 def new_window_mac(c):   # #176: macOS gives opened files to the Vela that runs, which starts another one for them (with the setting on)
     c.vals, _ = run(c.name, ['wait:2500', 'log:(System.testFileOpen(["/x/a.mp4", "/x/b.mp4"]), "off")', 'wait:900', 'set:newWindow=true', 'wait:600', 'log:(System.testFileOpen(["/x/c.mp4", "/x/d.mp4"]), "on")', 'wait:900'],
                     extra_env={'VLCR_SERVER': 'vela-open-%d' % os.getpid(), 'VLCR_TEST_START': '1'})
@@ -1656,10 +1680,12 @@ def quality_badge(c):   # #127: the video quality next to the length ("360p SD")
     c.vals, _ = run(c.name, ['set:fitWindow=false'] + PLAY('video.mp4', 1500) + ['log:(win.width = 1000, "wide")', 'wait:300',   # (#168: in a small window it makes way for the timeline)
         'log:"lbl=" + [Qt.size(640,360), Qt.size(854,480), Qt.size(1280,720), Qt.size(1920,800), Qt.size(1920,1080), Qt.size(2560,1440), Qt.size(3840,2160), Qt.size(0,0)].map(s => pb.qualityLabel(s)).join("|")',
         'log:"b1=" + ' + Q + '.visible + " " + ' + Q + '.label',
+        'log:"order=" + (b => (t => /^-?[0-9:]+$/.test(t[0].text || "") + " " + (t[1] === b))(Array.from(b.parent.children).filter(x => x.visible && x.width > 0).sort((p, q) => p.x - q.x)))(' + Q + ')',   # (#168: the time beside the timeline, then the quality)
         'set:ctl.quality=false', 'wait:200', 'log:"b2=" + ' + Q + '.visible',
         'set:maxQuality=480', 'log:"opts=" + en.options(current.src).join(" ")'])
     c.eq('lbl', '360p SD|480p SD|720p HD|1080p Full HD|1080p Full HD|1440p QHD|4K|')
     c.ok(c.get('b1').startswith('true ') and c.get('b1').endswith('p SD'), f'badge shown: {c.get("b1")!r}')
+    c.eq('order', 'true true')
     c.eq('b2', 'false')
     o = c.get('opts'); c.ok(':adaptive-maxheight=480' in o and ':preferred-resolution=480' in o, f'options: {o!r}')
 

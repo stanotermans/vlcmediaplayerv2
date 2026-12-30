@@ -35,12 +35,12 @@ Item {
       Rectangle { height: 3; color: Theme.accent; width: root.ctl.player.length > 0 ? parent.width * Math.min(1, root.ctl.pb.barTime() * 1000 / root.ctl.player.length) : 0 }
     }
     T { width: parent.width; leftPadding: 10; rightPadding: 10; topPadding: 8; bottomPadding: 2; px: 12; text: root.it ? root.it.name : "—"; color: Theme.text }
-    Item {   // #miniBar
-      width: parent.width; height: 30
-      T { x: 10; anchors.verticalCenter: parent.verticalCenter; px: 11; color: Theme.muted; text: root.ctl.pb.fmt(root.ctl.pb.barTime()).replace(/^00:/, "") }
+    Item {   // #miniBar (#168: buttons that are easy to hit)
+      width: parent.width; height: 44
+      T { x: 10; anchors.verticalCenter: parent.verticalCenter; px: 12; color: Theme.muted; text: root.ctl.pb.fmt(root.ctl.pb.barTime()).replace(/^00:/, "") }
       Row { anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter } spacing: 2
-        IconButton { width: 26; height: 26; name: root.ctl.player.playing ? "pause" : "play"; onClicked: root.ctl.pb.togglePlay() }
-        IconButton { width: 26; height: 26; name: "x"; tip: qsTr("Close"); onClicked: root.ctl.pb.stop() } }
+        IconButton { objectName: "miniPlay"; width: 38; height: 38; iconSize: 22; name: root.ctl.player.playing ? "pause" : "play"; tip: root.ctl.player.playing ? qsTr("Pause (Space)") : qsTr("Play (Space)"); onClicked: root.ctl.pb.togglePlay() }
+        IconButton { objectName: "miniClose"; width: 38; height: 38; iconSize: 22; name: "x"; tip: qsTr("Close"); onClicked: root.ctl.pb.stop() } }
     }
   }
 }

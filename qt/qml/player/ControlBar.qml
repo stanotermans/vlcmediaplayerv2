@@ -61,6 +61,13 @@ Rectangle {
     id: rightCtl
     anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
     spacing: 6
+    T {   // (#168: right beside the timeline, like the time on its left) #69: a click switches between the length and the time left ("-00:53"), like VLC; the choice is kept
+      visible: root.c.time !== false; width: root.compact ? 56 : 70; horizontalAlignment: Text.AlignHCenter; anchors.verticalCenter: parent.verticalCenter
+      text: Settings.values.showRemaining ? "-" + root.pb.fmt(Math.max(0, root.pb.curDur() - root.pb.barTime())) : root.pb.fmt(root.pb.curDur())
+      color: tm.containsMouse ? Theme.text : Theme.muted; px: 12; font.features: { "tnum": 1 }
+      MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                  onClicked: Settings.set("showRemaining", !Settings.values.showRemaining) }
+    }
     Rectangle {   // #127: the picture's quality ("480p SD", "1080p Full HD"), live: an HLS stream that changes quality updates it
       id: quality
       objectName: "qualityBadge"
@@ -95,13 +102,6 @@ Rectangle {
           menuNow = root.ctl.menu(items, p.x - 40, p.y - 12 - 34 * items.length);
         });
       }
-    }
-    T {   // #69: a click switches between the length and the time left ("-00:53"), like VLC; the choice is kept
-      visible: root.c.time !== false; width: root.compact ? 56 : 70; horizontalAlignment: Text.AlignHCenter; anchors.verticalCenter: parent.verticalCenter
-      text: Settings.values.showRemaining ? "-" + root.pb.fmt(Math.max(0, root.pb.curDur() - root.pb.barTime())) : root.pb.fmt(root.pb.curDur())
-      color: tm.containsMouse ? Theme.text : Theme.muted; px: 12; font.features: { "tnum": 1 }
-      MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                  onClicked: Settings.set("showRemaining", !Settings.values.showRemaining) }
     }
     IconButton { visible: root.c.volume !== false && !root.compact; tip: root.player.muted ? qsTr("Unmute (M)") : qsTr("Mute (M)"); onClicked: root.pb.toggleMute()
                  name: root.player.muted || root.pb.volume === 0 ? "vol_mute" : root.pb.volume > 0.5 ? "vol_high" : "vol_low" }

@@ -95,10 +95,31 @@ C.ApplicationWindow {
   // #176: in a Vela window of its own; what plays here goes on
   function newWindowEntry(list) {
     return Theme.mobile || list.length > 50 ? null : { label: qsTr("Play in a new window"), icon: "newwindow", action: () => {
-      const o = {}; list.forEach(i => { const w = en.webOpts[i.src]; if (w && w.length) o[i.src] = w; });
+      const o = {}; list.forEach(i => { const w = en.webOpts[i.src]; if (w && w.length) o[i.src] = w;
+        if (i.channel) o[i.src] = [":vela-channel=" + channelText(i)]; });
       clearSelection();
       if (!System.playInNewWindow(list.map(i => i.src), o)) playItem(list[0], list.length > 1 ? list : undefined);   // (not there any more: this window says so)
     } };
+  }
+  // #168: a TV channel in a new window stays a channel there: its name, what its list gives with it, its favourite, and the channels around it
+  function channelText(i) {
+    const o = { name: i.name, type: i.type, tvgId: i.tvgId, userAgent: i.userAgent, referrer: i.referrer, groups: i.groups, logo: String(i.logo || "").length < 1000 ? i.logo : "" };
+    return encodeURIComponent(JSON.stringify(o));
+  }
+  function channelFrom(src, opts) {
+    const t = (opts || []).find(x => x.startsWith(":vela-channel=")); if (!t) return null;
+    try {
+      const o = JSON.parse(decodeURIComponent(t.slice(14))), s = k => typeof o[k] === "string" ? o[k] : "", l = [];
+      if (s("userAgent")) l.push(":http-user-agent=" + s("userAgent"));
+      if (s("referrer")) l.push(":http-referrer=" + s("referrer"));
+      return { src: src, name: s("name") || src, remote: true, type: s("type") === "audio" ? "audio" : "video", channel: true, opts: l, logo: s("logo"), tvgId: s("tvgId"),
+               userAgent: s("userAgent"), referrer: s("referrer"), groups: Array.isArray(o.groups) ? o.groups.map(String) : [], thumb: "", duration: 0 };
+    } catch (e) { return null; }
+  }
+  function openChannel(it) {
+    nav.view = "tv"; channels.wanted = true;
+    const row = Channels.rowOf(it.src);
+    playItem(it, row >= 0 ? Channels.around(row, 500) : [it]);
   }
   // #160: play a list in a random order (shuffled once; Next and Previous walk that order, Shuffle in the queue keeps working as before)
   function shufflePlay(list) {
@@ -882,7 +903,10 @@ C.ApplicationWindow {
       const mc = Qt.createComponent("MacMenu.qml");
       if (mc.status === Component.Ready) mc.createObject(win, { ctl: win }); else console.warn(mc.errorString());
     }
-    if (opened.length) Qt.callLater(() => { en.addSrcOpts(System.startOptions()); queueList = null; addSources(opened); });   // (#128: with their VLC options)
+    if (opened.length) Qt.callLater(() => {
+      const so = System.startOptions(), ch = opened.length === 1 ? channelFrom(opened[0], (so[opened[0]] || {}).opts) : null;
+      if (ch) return openChannel(ch);   // #168
+      en.addSrcOpts(so); queueList = null; addSources(opened); });   // (#128: with their VLC options)
     if (Settings.values.autoUpdate !== false && !shotPath && selfUpdates && !extraWindow) updateTimer.start();
     sideHidden = !!Settings.values.sideHidden;   // #91
     if (startFolder) Settings.set("mediaFolders", [startFolder]);
