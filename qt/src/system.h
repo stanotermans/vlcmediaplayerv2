@@ -109,6 +109,8 @@ public:
   Q_INVOKABLE static QString startupLine();
   static bool hasMark(const QString &stage);
   void stopListening() { m_server.close(); m_extra.close(); }    // #131: while closing, a new start no longer hands its files to this one   // testing (#129): what a click on the taskbar button does to a minimised window
+  Q_INVOKABLE bool playWav(const QString &file, qreal volume);   // #180: a short 16-bit WAV, through a stream that closes after it; false: not on this system
+  Q_INVOKABLE int testSoundStreams() const;   // testing (#180): how many sound streams of this app run in Windows (-1: no sound device, or another system)
   Q_INVOKABLE void testClick(QWindow *w, qreal x, qreal y);   // testing: a left click at this window point
   Q_INVOKABLE void testDrag(QWindow *w, qreal x0, qreal y0, qreal x1, qreal y1);   // testing: press, move in steps, release
   bool mediaAccess() const;

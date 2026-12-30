@@ -1648,6 +1648,15 @@ def mini_solid(c):   # the mouse on the mini player doesn't reach the card under
     c.eq('through', 'false'); c.eq('paused', 'true'); c.eq('closed', 'true')
 
 @test
+def sound_released(c):   # #180: no sound stream stays open at the start, while paused, after the cat's meow or after stopping (earphones on two devices could not go over to the phone)
+    CAT = '(function q(o) { return o.lastTrick !== undefined && o.clickable ? o : Array.from(o.children).map(q).find(x => x) || null })(win.contentItem)'
+    N = lambda n: f'log:"{n}=" + System.testSoundStreams()'
+    c.vals, _ = run(c.name, ['set:volume=0.01', 'wait:1500', N('start'), f'log:({CAT}.anim.meow(), "m")', 'until:2000:System.testSoundStreams() !== 0', N('meow'), 'wait:2500', N('quiet')] + PLAY('video.mp4', 2500)
+                    + [N('playing'), 'pause', 'wait:2000', N('paused'), 'log:(pb.togglePlay(), "t")', 'wait:1500', N('again'), 'log:(pb.stop(), "s")', 'wait:2000', N('stopped')])
+    if c.get('start') == '-1': return c.ok(True, 'Windows with a sound device only')
+    for k, v in (('start', '0'), ('meow', '1'), ('quiet', '0'), ('playing', '1'), ('paused', '0'), ('again', '1'), ('stopped', '0')): c.eq(k, v)
+
+@test
 def new_window_mac(c):   # #176: macOS gives opened files to the Vela that runs, which starts another one for them (with the setting on)
     c.vals, _ = run(c.name, ['wait:2500', 'log:(System.testFileOpen(["/x/a.mp4", "/x/b.mp4"]), "off")', 'wait:900', 'set:newWindow=true', 'wait:600', 'log:(System.testFileOpen(["/x/c.mp4", "/x/d.mp4"]), "on")', 'wait:900'],
                     extra_env={'VLCR_SERVER': 'vela-open-%d' % os.getpid(), 'VLCR_TEST_START': '1'})

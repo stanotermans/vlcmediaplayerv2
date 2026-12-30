@@ -9,7 +9,11 @@ Item {
   property bool clickable: false
   property real volume: 1             // the player's volume (0…1) and mute: the meow follows them, like in v2.x
   property bool muted: false
-  SoundEffect { id: meowSound; source: Qt.resolvedUrl("../../assets/meow.wav"); volume: Math.min(1, cat.volume) * 0.5 }   // #77
+  // #77; #180: the sound is only there while it plays. A SoundEffect keeps a sound stream to the system open, from the moment it
+  // is made, so earphones connected to a computer and a phone never went over to the phone. (Windows: played by the system)
+  Loader { id: meowSound; active: false
+           sourceComponent: SoundEffect { source: Qt.resolvedUrl("../../assets/meow.wav"); volume: Math.min(1, cat.volume) * 0.5; Component.onCompleted: play() } }
+  Timer { interval: 1200; running: meowSound.active; onTriggered: meowSound.active = false }   // (the meow takes 0.6 s)
   readonly property var rows: [
     "..K..........K....", "..KW........WK....", "..KWW......WWK....", "..KWWWWWWWWWWK....", "..KWWWWWWWWWWK....",
     "KKWKKWWWWWWKKWKK..", "..WWWWWWWWWWWWW...", "KKWPPWKWWKWPPWKK..", "..WWWWWKKKWWWWW...", "....WWWWWWWWW.....",
@@ -39,7 +43,7 @@ Item {
     done.restart();
   }
   readonly property var anim: ({
-    meow: () => { mouthA.restart(); say.visible = true; sayA.restart(); if (!cat.muted && cat.volume > 0) meowSound.play(); },
+    meow: () => { mouthA.restart(); say.visible = true; sayA.restart(); if (!cat.muted && cat.volume > 0) { if (!System.playWav(":/qt/qml/VLCR/assets/meow.wav", Math.min(1, cat.volume) * 0.5)) meowSound.active = true; } },
     blink: () => blinkA.restart(), wag: () => wagA.restart(), jump: () => jumpA.restart(), spin: () => spinA.restart(),
     hearts: () => { for (let i = 0; i < 5; i++) heart.createObject(cat, { x: cat.width * (0.15 + Math.random() * 0.7), delay: i * 120 }); }
   })

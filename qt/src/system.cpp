@@ -59,6 +59,9 @@
 #include <windows.media.h>
 #include <systemmediatransportcontrolsinterop.h>
 #include <appmodel.h>
+#include <mmsystem.h>
+#include <mmdeviceapi.h>
+#include <audiopolicy.h>
 using namespace Microsoft::WRL;
 using namespace Microsoft::WRL::Wrappers;
 using namespace ABI::Windows::Media;
@@ -889,6 +892,43 @@ void System::testRestore(QWindow *w) {
   SendMessageW(reinterpret_cast<HWND>(w->winId()), WM_SYSCOMMAND, SC_RESTORE, 0);
 #else
   w->setWindowStates(w->windowStates() & ~Qt::WindowMinimized);
+#endif
+}
+bool System::playWav(const QString &file, qreal volume) {
+#ifdef Q_OS_WIN
+  QFile f(file);
+  if (!f.open(QIODevice::ReadOnly)) return false;
+  QByteArray wav = f.readAll();
+  const int data = wav.indexOf("data") + 8;
+  if (data < 44 || data >= wav.size()) return false;
+  auto *s = reinterpret_cast<qint16 *>(wav.data() + data);
+  for (qsizetype i = 0, n = (wav.size() - data) / 2; i < n; ++i) s[i] = qint16(s[i] * qBound(0.0, volume, 1.0));
+  static QByteArray playing;   // (Windows reads it while it plays)
+  PlaySoundW(nullptr, nullptr, 0);
+  playing = wav;
+  return PlaySoundW(reinterpret_cast<LPCWSTR>(playing.constData()), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+#else
+  Q_UNUSED(file) Q_UNUSED(volume)
+  return false;
+#endif
+}
+int System::testSoundStreams() const {
+#ifdef Q_OS_WIN
+  ComPtr<IMMDeviceEnumerator> e; ComPtr<IMMDeviceCollection> all; UINT devices = 0;
+  if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&e))) || FAILED(e->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &all))
+      || FAILED(all->GetCount(&devices)) || !devices) return -1;
+  int running = 0;
+  for (UINT i = 0; i < devices; ++i) {
+    ComPtr<IMMDevice> d; ComPtr<IAudioSessionManager2> m; ComPtr<IAudioSessionEnumerator> list; int n = 0;
+    if (FAILED(all->Item(i, &d)) || FAILED(d->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr, &m)) || FAILED(m->GetSessionEnumerator(&list)) || FAILED(list->GetCount(&n))) continue;
+    for (int j = 0; j < n; ++j) {
+      ComPtr<IAudioSessionControl> c; ComPtr<IAudioSessionControl2> c2; DWORD pid = 0; AudioSessionState st;
+      if (SUCCEEDED(list->GetSession(j, &c)) && SUCCEEDED(c.As(&c2)) && SUCCEEDED(c2->GetProcessId(&pid)) && pid == GetCurrentProcessId() && SUCCEEDED(c->GetState(&st)) && st == AudioSessionStateActive) ++running;
+    }
+  }
+  return running;
+#else
+  return -1;
 #endif
 }
 void System::testClick(QWindow *w, qreal x, qreal y) {
