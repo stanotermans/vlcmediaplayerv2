@@ -1,4 +1,9 @@
-## 3.2.58
+## 3.2.59
+- 🖼️ **Picture-in-picture has the shape of the new video** (#143) when you open it again after going from a wide video to a tall one or back. The window was right, but the picture and the buttons in it were still laid out for the video before.
+- 🪟 **Maximising and restoring the window is clean** (#143) on Windows: the small window's picture and control bar stayed in the top left corner for a moment while the window grew, and a corner of the large picture could flash when it shrank.
+- ◀️ **An arrow at the bottom of the sidebar** (#143) shows the names of the views, or only their icons.
+- 🏠 **Videos and Music open at their first page** (#143) when you click them, not in the folder you were in. Back still goes to that folder.
+- 👆 **The folder names above the library** (#143) show the hand cursor and light up when you point at them, and in a narrow window you see the folder you are in instead of the first ones.
 - 📂 **A list in which no file can be played** now always stops after one round (#177). Now and then Vela went through the list again and repeated the message.
 
 ## 3.2.57

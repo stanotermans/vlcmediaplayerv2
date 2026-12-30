@@ -40,6 +40,7 @@ public:
   // #80: in fullscreen no window border (Windows 11 draws a thin light line round the window) and square corners
   Q_INVOKABLE void setFullscreen(bool on);
 signals:
+  void maximizeClicked();        // #143: a click on the maximise button (Windows)
   void maximizeInFullscreen();   // #168: a click on the maximise button in full screen
   void changed();
   void hoverChanged();

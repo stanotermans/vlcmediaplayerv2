@@ -863,7 +863,13 @@ void System::writeStartup() {
 }
 
 // testing (#129): what a click on the taskbar button does to a minimised window
-void System::setGeometry(QWindow *w, int x, int y, int width, int height) { if (w) w->setGeometry(x, y, width, height); }
+void System::setGeometry(QWindow *w, int x, int y, int width, int height) {
+  if (!w) return;
+  const QSize old = w->size(); w->setGeometry(x, y, width, height);
+  // #143: a hidden window hears nothing of its new size, also not when it is shown: picture-in-picture opened in the shape
+  // of the new video, with what is in it still laid out for the one before
+  if (!w->isVisible() && w->size() != old) { QResizeEvent e(w->size(), old); QCoreApplication::sendEvent(w, &e); }
+}
 QPointF System::cursorPos() const { return QCursor::pos(); }
 void System::testKey(QWindow *w, int key, const QString &text) {
   if (!w) return;

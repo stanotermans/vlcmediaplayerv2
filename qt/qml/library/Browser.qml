@@ -25,10 +25,15 @@ Item {
                    opacity: root.ctl.nav.back.length || root.ctl.inPlayer ? 1 : 0.35; onClicked: root.ctl.goBack() }
       IconButton { html: "navFwd"; visible: !root.ctl.compact; tip: qsTr("Forward"); opacity: root.ctl.nav.fwd.length ? 1 : 0.35; onClicked: root.ctl.goFwd() }
     }
-    Row {   // .path: the breadcrumb
+    Item {   // .path: the breadcrumb
+      id: path
       anchors { left: tl.right; leftMargin: 6; right: tr.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
-      spacing: 4; clip: true
+      height: crumbs.height; clip: true
       visible: !(root.ctl.phone && search.visible)
+      Row {
+      id: crumbs
+      x: Math.min(0, path.width - width)   // (#143: no room for all of it: the folder you are in shows, not the first ones)
+      spacing: 4
       Repeater {
         model: root.pg.crumbs
         Row {
@@ -36,15 +41,16 @@ Item {
           required property int index
           readonly property bool last: index === root.pg.crumbs.length - 1
           spacing: 4
-          T { visible: index > 0; text: "▶"; px: 9; color: Theme.dim; anchors.verticalCenter: parent.verticalCenter }
+          Icon { visible: index > 0; name: "chevron"; width: 13; height: 13; color: Theme.dim; anchors.verticalCenter: parent.verticalCenter }
           Rectangle {
-            width: cl.implicitWidth + 12; height: cl.implicitHeight + 4; radius: 4
+            width: cl.width + 12; height: cl.implicitHeight + 4; radius: 4
             color: ca.containsMouse && !parent.last ? Theme.panel2 : "transparent"
-            T { id: cl; anchors.centerIn: parent; text: modelData.label; px: root.ctl.phone && parent.parent.last ? 20 : 14; color: parent.parent.last ? Theme.text : Theme.text2; font.weight: parent.parent.last ? Font.DemiBold : Font.Normal }
-            MouseArea { id: ca; anchors.fill: parent; hoverEnabled: true; enabled: !parent.parent.last && !!modelData.nav
+            T { id: cl; anchors.centerIn: parent; text: modelData.label; width: Math.min(implicitWidth, Math.max(60, path.width - 12)); elide: Text.ElideRight; px: root.ctl.phone && parent.parent.last ? 20 : 14; color: parent.parent.last || ca.containsMouse ? Theme.text : Theme.text2; font.weight: parent.parent.last ? Font.DemiBold : Font.Normal }
+            MouseArea { id: ca; anchors.fill: parent; hoverEnabled: true; enabled: !parent.parent.last && !!modelData.nav; cursorShape: Qt.PointingHandCursor   // #143
                         onClicked: root.ctl.crumb(modelData.nav) }
           }
         }
+      }
       }
     }
     Row {

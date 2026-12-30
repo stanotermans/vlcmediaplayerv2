@@ -1437,14 +1437,15 @@ def pip_controls(c):   # #143: what the picture-in-picture window shows on hover
 
 @test
 def pip_corner(c):   # #143: a wide and a tall video in turn: the window stays in its corner and whole on the screen, open or opened again
-    G = lambda k: ['log:"%s=" + [pip.x - pip.screen.virtualX, pip.y - pip.screen.virtualY, pip.width, pip.height, pip.screen.width, pip.screen.height].join(" ")' % k]
+    G = lambda k: ['log:"%s=" + [pip.x - pip.screen.virtualX, pip.y - pip.screen.virtualY, pip.width, pip.height, pip.screen.width, pip.screen.height, pip.contentItem.width, pip.contentItem.height].join(" ")' % k]
     tall = json.dumps(os.path.join(os.path.abspath(A.media), 'extra', 'tall.mp4').replace('\\', '/')); back = ['log:(playItem(library.item(library.items.find(i => /video.mp4$/.test(i.src)).src)), "wide")', 'wait:1500']
     c.vals, _ = run(c.name, PLAY('video.mp4', 1200) + ['key:i', 'wait:800'] + G('a') + [f'log:(addSources([{tall}]), "tall")', 'wait:2000'] + G('b') + ['log:"ctl=" + pip.shownControls', 'key:i', 'wait:500', 'key:i', 'wait:800'] + G('c')
                     + back + G('d') + ['key:i', 'wait:500', f'log:(addSources([{tall}]), "tall")', 'wait:1500', 'key:i', 'wait:800'] + G('e')
                     + ['log:(System.setGeometry(pip, pip.screen.virtualX + pip.screen.width - 140, pip.screen.virtualY + 40, pip.width, pip.height), "off")', 'wait:400', 'key:i', 'wait:500', 'key:i', 'wait:800'] + G('f')
                     + ['log:(System.setGeometry(pip, pip.screen.virtualX + 10, pip.screen.virtualY + 40, pip.width, pip.height), "tl")', 'wait:400'] + back + G('g'))
-    v = {k: [float(x) for x in (c.get(k) or '0 0 1 1 0 0').split()] for k in 'abcdefg'}
-    for k, (x, y, w, h, sw, sh) in v.items():
+    v = {k: [float(x) for x in (c.get(k) or '0 0 1 1 0 0 0 0').split()] for k in 'abcdefg'}
+    for k, (x, y, w, h, sw, sh, cw, ch) in v.items():
+        c.ok(cw == w and ch == h, f'{k}: what is in it is as large as the window: {v[k]}')
         c.ok(x >= 0 and y >= 0 and x + w <= sw and y + h <= sh, f'{k}: whole on the screen: {v[k]}')
         c.ok(abs(w / h - (9 / 16 if k in 'bcef' else 16 / 9)) < 0.03, f'{k}: the shape of the video: {v[k]}')
     c.eq('ctl', 'line skips')   # (narrow, but they fit)
@@ -1452,6 +1453,25 @@ def pip_corner(c):   # #143: a wide and a tall video in turn: the window stays i
     for k in 'bcde': c.ok(max(abs(p - q) for p, q in zip(corner(k), corner('a'))) <= 2, f'{k}: in the same corner: {corner(k)}, was {corner("a")}')
     c.ok(max(abs(p - q) for p, q in zip(v['d'][:4], v['a'][:4])) <= 2, f'back to a wide video: the window it was: {v["d"]}, was {v["a"]}')
     c.ok(abs(v['g'][0] - 10) <= 2 and abs(v['g'][1] - 40) <= 2, f'at the top left it stays at the top left: {v["g"]}')
+
+@test
+def max_clean(c):   # #143: while the window is maximised or restored it is empty, until it has drawn itself at its new size; then it shows everything again
+    if sys.platform != 'win32': return c.ok(True, 'only Windows does this: skipped')
+    # (pb.ab: w the width it had, n the pictures drawn since at another width, bad those of the first two that weren't empty)
+    hook = 'log:(pb.ab = { a: null, b: null, w: 0, n: 0, bad: 0 }, win.frameSwapped.connect(() => pb.ab.w && win.width !== pb.ab.w && ++pb.ab.n < 3 && !maxCover.visible && ++pb.ab.bad), "hook")'
+    T = lambda k: ['log:(pb.ab.w = win.width, pb.ab.n = 0, win.toggleMax(), "%s=" + win.maxing + " " + maxCover.visible)' % k, 'wait:1100', 'log:"%s_end=" + win.maximized + " " + win.maxing + " " + maxCover.visible + " " + (pb.ab.n > 2) + " " + pb.ab.bad' % k]
+    c.vals, _ = run(c.name, ['set:fitWindow=false', 'size:960x600'] + PLAY('video.mp4', 1500) + [hook] + T('max') + T('back'))
+    c.eq('max', 'true true'); c.eq('max_end', 'true false false true 0'); c.eq('back', 'true true'); c.eq('back_end', 'false false false true 0')
+
+@test
+def rail_fold(c):   # #143: the arrow under the views shows their names or only the icons; Videos opens at its first page, Back goes to the folder you were in
+    J = 'log:"%s=" + rail.width + " " + !!Settings.values.navExpanded'
+    click = lambda it: 'log:(System.testClick(win, %s.mapToItem(null, %s.width / 2, %s.height / 2).x, %s.mapToItem(null, 0, %s.height / 2).y), "c")' % ((it,) * 5)
+    D = 'log:"%s=" + nav.view + " " + (nav.dir.videos || "-")'
+    c.vals, _ = run(c.name, ['view:videos', 'size:1100x700', 'wait:900', J % 'a', click('rail.fold'), 'wait:500', J % 'b', click('rail.fold'), 'wait:500', J % 'c', 'size:1100x380', 'wait:400', 'log:"low=" + rail.fold.visible',
+                             'log:(win.openDir("X:/some/folder"), "dir")', 'wait:300', D % 'in', 'log:(win.showView("home"), "h")', 'log:(win.showView("videos"), "v")', 'wait:300', D % 'top', 'log:(win.goBack(), win.goBack(), "bk")', 'wait:300', D % 'again'])
+    c.eq('a', '52 false'); c.eq('b', '200 true'); c.eq('c', '52 false'); c.eq('low', 'false')
+    c.eq('in', 'videos X:/some/folder'); c.eq('top', 'videos -'); c.eq('again', 'videos X:/some/folder')
 
 @test
 def seek_wheel(c):   # #157: the mouse wheel over the seek bar seeks by the skip interval (up: forward)

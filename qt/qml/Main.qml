@@ -80,7 +80,11 @@ C.ApplicationWindow {
     nav.fwd = nav.fwd.slice(0, -1); nav.back = nav.back.concat([snapshot()]); restore(h);
   }
   function openDir(path) { const d = Object.assign({}, nav.dir); d[nav.view] = path; navigate({ dir: d }); }
-  function showView(v) { nav.sideMode = "view"; navigate(v === "playlists" ? { view: v, pl: null } : { view: v }); }
+  function showView(v) {
+    nav.sideMode = "view";
+    const d = Object.assign({}, nav.dir); d[v] = null;   // #143: Videos and Music open at their first page, not in the folder you were in (Back goes there)
+    navigate(v === "playlists" ? { view: v, pl: null } : { view: v, dir: d });
+  }
   function crumb(c) {
     if (c.pl === null) return navigate({ pl: null });
     const d = Object.assign({}, nav.dir); d[c.dir] = c.path || null; navigate({ dir: d });
@@ -384,7 +388,27 @@ C.ApplicationWindow {
     // #148: from full screen, first back to the normal window and then maximised: maximising straight from full screen
     // made the full screen the window's "normal" size, so Restore went back to full screen
     if (win.fullscreen) { fsNormalRect = null; fsWanted = false; const again = wasMaximized; wasMaximized = false; if (mac) macAsk("max"); else { showNormal(); timerAt(80, again && Qt.platform.os === "windows" ? () => System.maximizeAgain(win) : maximizeWin); } return; }
-    win.maximized ? win.normalWin() : win.maximizeWin();
+    if (maxing) return;
+    if (Qt.platform.os !== "windows" || !visible) { win.maximized ? win.normalWin() : win.maximizeWin(); return; }
+    // #143: Windows makes the window grow in an animation, and shows the last picture Vela drew meanwhile: the small window
+    // in the top left corner, with its control bar in the middle, up to half a second (and a corner of the large picture
+    // when it shrinks). So the window is empty first, as for full screen (#168), until it has drawn itself at its new size
+    maxTo = !win.maximized; maxFrom = width; maxing = true; maxSwaps = 0; maxGoT.restart(); update();
+  }
+  property bool maxing: false
+  property bool maxTo: false
+  property int maxFrom: 0
+  property int maxSwaps: 0
+  Timer { id: maxGoT; interval: 100; onTriggered: win.goMax() }   // (a window that doesn't draw)
+  Timer { id: maxEndT; interval: 500; onTriggered: win.maxing = false }
+  Connections { target: win; enabled: win.maxing
+                function onFrameSwapped() {
+                  if (maxGoT.running) { if (++win.maxSwaps >= 3) win.goMax(); else win.update(); }
+                  else if (win.maximized === win.maxTo && win.width !== win.maxFrom && ++win.maxSwaps >= 3) { maxEndT.stop(); win.maxing = false; }
+                  else win.update(); } }
+  function goMax() {
+    maxGoT.stop(); maxSwaps = 0; maxEndT.restart();
+    maxTo ? maximizeWin() : normalWin(); update();
   }
   // macOS moves a window in and out of full screen with an animation, and Qt asks for it with a toggle: asked twice (first
   // normal, then maximised), the window went back into full screen. So here one state is wanted at a time, it is asked for
@@ -850,7 +874,7 @@ C.ApplicationWindow {
   onCurrentChanged: if (current) { const i = library.item(current.src); System.mediaInfo(current.name.replace(/\.[^.]+$/, ""), i.artist || "", i.album || "", current.type === "audio"); } else System.mediaState("closed")
   readonly property bool selfUpdates: !Theme.mobile && !System.store   // (a phone, the Microsoft Store version: the store updates it)
   Timer { id: updateTimer; interval: 5000; onTriggered: { System.checkUpdates(false); Settings.set("lastUpdateCheck", Date.now()); } }
-  WindowFrame { id: frame; maximizeButton: maxBtn; corner: win.corner; onMaximizeInFullscreen: win.toggleMax(); aspect: win.lockAspect; extra: Qt.size(win.width - playerView.width, win.height - playerView.height) }
+  WindowFrame { id: frame; maximizeButton: maxBtn; corner: win.corner; onMaximizeInFullscreen: win.toggleMax(); onMaximizeClicked: win.toggleMax(); aspect: win.lockAspect; extra: Qt.size(win.width - playerView.width, win.height - playerView.height) }
   Component.onCompleted: {
     System.mark("window ready");   // #131
     cleanHistory();
@@ -1030,6 +1054,7 @@ C.ApplicationWindow {
   }
 
   Rectangle { id: fsCover; anchors.fill: parent; z: 300; color: "#000000"; visible: win.fsGoing || win.fsLeaving }   // #168 (enterFs, leaveFs)
+  Rectangle { id: maxCover; anchors.fill: parent; z: 300; color: win.color; visible: win.maxing }   // #143 (toggleMax)
 
   // ---------- title bar (36px); in fullscreen it slides in at the top edge ----------
   Rectangle {
