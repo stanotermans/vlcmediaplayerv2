@@ -46,6 +46,7 @@ Column {
     readonly property LiveSubs live: page.ctl.sb.live
     readonly property var models: { liveSec.live.modelsVersion; return liveSec.live.models(); }
     property string failed: ""
+    Component.onCompleted: liveSec.live.probeBackend()
     function mb(b) { return Math.round(b / 1048576); }
     Connections { target: liveSec.live; function onError(text) { liveSec.failed = text; } }
     Note { visible: !liveSec.live.available; text: liveSec.live.unavailableReason }
@@ -87,9 +88,9 @@ Column {
     SettingRow { label: "Translate into English"; info: "Whisper writes the subtitles in English, whatever language is spoken."; Toggle { path: "liveTranslate" } }
     Note { visible: liveSec.live.available && liveSec.live.backend !== ""
            text: qsTr("Compute backend: %1").arg(liveSec.live.backend) }
-    Note { visible: liveSec.live.available && !liveSec.live.usingGpu && (Settings.values.liveModel || "").indexOf("large") === 0
+    Note { visible: liveSec.live.available && liveSec.live.backend !== "" && !liveSec.live.usingGpu && (Settings.values.liveModel || "").indexOf("large") === 0
            color: Theme.danger
-           text: qsTr("Running a large model on the processor may not keep up with playback. Use a smaller model or enable GPU acceleration.") }
+           text: qsTr("Running a large model on the processor may not keep up with playback. Use a smaller model.") }
   }
   Section {   // #138
     id: readSec

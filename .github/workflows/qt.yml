@@ -240,10 +240,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build tools and X11 libraries
         run: |
+          curl -fsSL https://packages.lunarg.com/lunarg-signing-key-pub.asc | sudo gpg --dearmor -o /usr/share/keyrings/lunarg.gpg
+          echo "deb [signed-by=/usr/share/keyrings/lunarg.gpg] https://packages.lunarg.com/vulkan jammy main" | sudo tee /etc/apt/sources.list.d/lunarg-vulkan-jammy.list
           sudo apt-get update
           sudo apt-get install -y ninja-build libgl1-mesa-dev libegl1 libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
             libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxcb-randr0 libxcb-shape0 libfuse2 xvfb \
-            libpulse0 libasound2 libfontconfig1 file libvulkan-dev glslc spirv-headers
+            libpulse0 libasound2 libfontconfig1 file libvulkan-dev vulkan-headers spirv-headers shaderc
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.3'

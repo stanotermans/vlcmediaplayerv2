@@ -115,13 +115,12 @@ BackendInfo detectBackend(bool allowGpu, int preferredDevice = -1) {
 }
 
 void LiveSubs::ensureBackendsLoaded() {
-#ifdef VLCR_WHISPER
+#if defined(VLCR_WHISPER) && defined(GGML_BACKEND_DL)
   static std::once_flag once;
   std::call_once(once, []() {
-    ggml_backend_load_all();
-    for (const char *rel : { "/../lib", "/bin" }) {
+    const QString appDir = QCoreApplication::applicationDirPath();
+    for (const QString &dir : { appDir, QDir::cleanPath(appDir + "/../lib"), QDir::cleanPath(appDir + "/bin") }) {
       if (ggml_backend_dev_count() > 0) break;
-      const QString dir = QDir::cleanPath(QCoreApplication::applicationDirPath() + rel);
       if (QDir(dir).exists()) ggml_backend_load_all_from_path(dir.toUtf8().constData());
     }
   });
@@ -131,12 +130,13 @@ void LiveSubs::ensureBackendsLoaded() {
 LiveSubs::LiveSubs(QObject *parent) : QObject(parent) {
 #ifdef VLCR_WHISPER
   whisper_log_set(quiet, nullptr);
-  const BackendInfo bi = detectBackend(!qEnvironmentVariableIsSet("VLCR_WHISPER_CPU"));
-  m_backend = bi.label;
-  m_usingGpu = bi.gpu;
 #endif
 }
-LiveSubs::~LiveSubs() { stop(); cancelDownload(); }
+LiveSubs::~LiveSubs() {
+  stop();
+  cancelDownload();
+  if (m_probeThread) { m_probeThread->wait(); delete m_probeThread; m_probeThread = nullptr; }
+}
 
 bool LiveSubs::available() const {
 #ifdef VLCR_WHISPER
@@ -240,6 +240,19 @@ void LiveSubs::removeModel(const QString &id) { if (findModel(id)) { QFile::remo
 void LiveSubs::setRunning(bool on) { if (m_running != on) { m_running = on; emit runningChanged(); } }
 void LiveSubs::setBackend(const QString &name, bool gpu) {
   if (m_backend != name || m_usingGpu != gpu) { m_backend = name; m_usingGpu = gpu; emit backendChanged(); }
+}
+void LiveSubs::probeBackend() {
+#ifdef VLCR_WHISPER
+  if (!available() || !m_backend.isEmpty() || m_probeThread) return;
+  const bool allowGpu = !qEnvironmentVariableIsSet("VLCR_WHISPER_CPU");
+  m_probeThread = QThread::create([this, allowGpu]() {
+    const BackendInfo bi = detectBackend(allowGpu);
+    QMetaObject::invokeMethod(this, [this, bi]() {
+      if (m_backend.isEmpty()) setBackend(bi.label, bi.gpu);
+    }, Qt::QueuedConnection);
+  });
+  m_probeThread->start();
+#endif
 }
 
 void LiveSubs::start(const QString &src, double from, const QString &model, const QString &lang, bool translate) {

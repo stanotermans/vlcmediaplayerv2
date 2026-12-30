@@ -1161,5 +1161,5 @@
   "Removes the comb lines of interlaced video (old TV recordings, DVDs). Automatic only does it for interlaced video; Off saves processing power.": "Elimina las líneas de peine del vídeo entrelazado (grabaciones antiguas de TV, DVD). Automático solo lo hace con vídeo entrelazado; Desactivado ahorra potencia de cálculo.",
   "Beginning": "Inicio",
   "Compute backend: %1": "Backend de cómputo: %1",
-  "Running a large model on the processor may not keep up with playback. Use a smaller model or enable GPU acceleration.": "Un modelo grande en el procesador puede no seguir el ritmo de la reproducción. Usa un modelo más pequeño o activa la aceleración por GPU."
+  "Running a large model on the processor may not keep up with playback. Use a smaller model.": "Un modelo grande en el procesador puede no seguir el ritmo de la reproducción. Usa un modelo más pequeño."
 }

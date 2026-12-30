@@ -64,6 +64,7 @@ public:
   Q_INVOKABLE void stop();
   Q_INVOKABLE void setPosition(double sec);              // where playback is: keeps the work a little ahead; a jump far away starts there
   Q_INVOKABLE bool saveSrt(const QString &file, const QVariantList &cues) const;   // [{ s, e, h }] → .srt
+  Q_INVOKABLE void probeBackend();                       // detect compute backend off the UI thread (called lazily)
 signals:
   void segments(const QVariantList &list);               // [{ s, e, text }] seconds in the file
   void downloadChanged();
@@ -100,6 +101,7 @@ private:
   std::atomic<double> m_doneUntil{ 0 };  // (written by the worker)
   std::atomic<double> m_runStart{ 0 };   // where this run began
   QThread *m_thread = nullptr;          // (a QThread: QProcess needs Qt's own thread there, on macOS it hung in a bare std::thread)
+  QThread *m_probeThread = nullptr;     // lazy off-thread backend probe for Settings UI
   std::atomic<bool> m_stop{ false };
   std::atomic<double> m_position{ 0 };   // playback, seconds
   std::atomic<double> m_jump{ -1 };      // a seek outside what is done: start again here

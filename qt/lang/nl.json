@@ -1161,5 +1161,5 @@
   "Removes the comb lines of interlaced video (old TV recordings, DVDs). Automatic only does it for interlaced video; Off saves processing power.": "Verwijdert de kamlijnen van geïnterlinieerde video (oude tv-opnamen, dvd's). Automatisch doet dat alleen bij geïnterlinieerde video; Uit spaart rekenkracht.",
   "Beginning": "Begin",
   "Compute backend: %1": "Rekenbackend: %1",
-  "Running a large model on the processor may not keep up with playback. Use a smaller model or enable GPU acceleration.": "Een groot model op de processor kan het afspelen mogelijk niet bijhouden. Gebruik een kleiner model of schakel GPU-versnelling in."
+  "Running a large model on the processor may not keep up with playback. Use a smaller model.": "Een groot model op de processor kan het afspelen mogelijk niet bijhouden. Gebruik een kleiner model."
 }

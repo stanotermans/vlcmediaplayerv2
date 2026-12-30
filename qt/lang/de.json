@@ -1161,5 +1161,5 @@
   "Removes the comb lines of interlaced video (old TV recordings, DVDs). Automatic only does it for interlaced video; Off saves processing power.": "Entfernt die Kammlinien von Video mit Zeilensprung (alte TV-Aufnahmen, DVDs). Automatisch tut das nur bei Video mit Zeilensprung; Aus spart Rechenleistung.",
   "Beginning": "Anfang",
   "Compute backend: %1": "Rechen-Backend: %1",
-  "Running a large model on the processor may not keep up with playback. Use a smaller model or enable GPU acceleration.": "Ein großes Modell auf dem Prozessor hält möglicherweise nicht mit der Wiedergabe Schritt. Verwende ein kleineres Modell oder aktiviere GPU-Beschleunigung."
+  "Running a large model on the processor may not keep up with playback. Use a smaller model.": "Ein großes Modell auf dem Prozessor hält möglicherweise nicht mit der Wiedergabe Schritt. Verwende ein kleineres Modell."
 }
