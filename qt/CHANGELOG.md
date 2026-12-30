@@ -1,3 +1,6 @@
+## 3.2.57
+- 🖱️ **The mini player keeps the mouse to itself**: a click beside its buttons went to the video under it, and that video's label could come up over the play and close buttons, which then did nothing.
+
 ## 3.2.56
 - 📺 **Play a TV channel in a new window** (#168): in the right-click menu of a channel, as for videos. In the new window it is still a channel, with its name, favorites and the next and previous channel.
 - 🕒 **The time is right beside the timeline** (#168) on both sides; the video quality is now to the right of it.

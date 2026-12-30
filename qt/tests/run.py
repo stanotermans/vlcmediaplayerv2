@@ -1639,6 +1639,15 @@ def mini_buttons(c):   # #168: the mini player's play and close buttons are larg
     c.eq('size', '38 38 true'); c.eq('paused', 'true'); c.eq('closed', 'true')
 
 @test
+def mini_solid(c):   # the mouse on the mini player doesn't reach the card under it: no label of it over the buttons, no click or wheel through it
+    B = lambda n: '(function q(o) { return o.objectName === "%s" ? o : Array.from(o.children).map(q).find(x => x) || null })(win.contentItem)' % n
+    AT = lambda f, n, x, y: f'log:(System.{f}(win, {B(n)}.mapToItem(null, {x}, {y}).x, {B(n)}.mapToItem(null, {x}, {y}).y), "c")'
+    c.vals, _ = run(c.name, PLAY('video.mp4', 1200) + ['browse', 'wait:800', AT('testClick', 'miniPlay', -40, 41), 'wait:600', 'log:"through=" + win.inPlayer',
+                    AT('testMouseMove', 'miniPlay', 19, 41), 'wait:300', AT('testMouseMove', 'miniPlay', 20, 41), 'wait:1600',
+                    AT('testClick', 'miniPlay', 4, 4), 'wait:500', 'log:"paused=" + !player.playing', AT('testClick', 'miniClose', 4, 4), 'wait:500', 'log:"closed=" + !win.current'])
+    c.eq('through', 'false'); c.eq('paused', 'true'); c.eq('closed', 'true')
+
+@test
 def new_window_mac(c):   # #176: macOS gives opened files to the Vela that runs, which starts another one for them (with the setting on)
     c.vals, _ = run(c.name, ['wait:2500', 'log:(System.testFileOpen(["/x/a.mp4", "/x/b.mp4"]), "off")', 'wait:900', 'set:newWindow=true', 'wait:600', 'log:(System.testFileOpen(["/x/c.mp4", "/x/d.mp4"]), "on")', 'wait:900'],
                     extra_env={'VLCR_SERVER': 'vela-open-%d' % os.getpid(), 'VLCR_TEST_START': '1'})
