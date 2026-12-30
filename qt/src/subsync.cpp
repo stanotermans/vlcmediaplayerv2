@@ -116,6 +116,7 @@ std::vector<Span> spans(const QVariantList &l, double speed) {
 
 #ifdef VLCR_WHISPER
 whisper_vad_context *loadDetector() {
+  LiveSubs::ensureBackendsLoaded();
   static const QByteArray model = [] { QFile f(":/vad/silero.bin"); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); }();
   if (model.isEmpty()) return nullptr;
   struct At { const QByteArray *b; size_t pos; } at{ &model, 0 };
