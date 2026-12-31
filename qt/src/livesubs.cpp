@@ -15,6 +15,7 @@
 #include <QThread>
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <chrono>
 #include <thread>
 #include <vector>
@@ -81,7 +82,18 @@ bool cpuOk() {
 }
 
 #ifdef VLCR_WHISPER
-void quiet(enum ggml_log_level, const char *text, void *) { if (qEnvironmentVariableIsSet("VLCR_WHISPER_LOG")) fputs(text, stderr); }   // (testing: Whisper's own messages)
+std::atomic<int> g_gpuInitState{ 0 };
+void quiet(enum ggml_log_level, const char *text, void *) {
+  if (text) {
+    if (std::strstr(text, "whisper_backend_init_gpu: failed to initialize ") || std::strstr(text, "whisper_backend_init_gpu: no GPU found"))
+      g_gpuInitState.store(-1);
+    else if (std::strstr(text, "whisper_backend_init_gpu: using ")) {
+      int expected = 0;
+      g_gpuInitState.compare_exchange_strong(expected, 1);
+    }
+  }
+  if (qEnvironmentVariableIsSet("VLCR_WHISPER_LOG")) fputs(text, stderr);   // (testing: Whisper's own messages)
+}
 
 struct BackendInfo { QString label; bool gpu = false; int gpuDevice = 0; };
 BackendInfo detectBackend(bool allowGpu, int preferredDevice = -1) {
@@ -306,10 +318,12 @@ void LiveSubs::worker(QString src, double from, QString modelPath, QString lang,
   whisper_context_params cp = whisper_context_default_params();
   cp.use_gpu = preferred.gpu;
   cp.gpu_device = preferred.gpuDevice;
+  g_gpuInitState.store(0);
   whisper_context *ctx = whisper_init_from_file_with_params(modelPath.toUtf8().constData(), cp);
-  if (!ctx && cp.use_gpu) { cp.use_gpu = false; ctx = whisper_init_from_file_with_params(modelPath.toUtf8().constData(), cp); }   // (no usable GPU: fall back to CPU)
+  if (!ctx && cp.use_gpu) { cp.use_gpu = false; g_gpuInitState.store(0); ctx = whisper_init_from_file_with_params(modelPath.toUtf8().constData(), cp); }   // (no usable GPU: fall back to CPU)
   if (!ctx) { post([this]() { emit error(tr("The model could not be loaded")); setRunning(false); }); return; }
-  const BackendInfo active = detectBackend(cp.use_gpu, cp.use_gpu ? cp.gpu_device : -1);
+  const bool gpuActive = cp.use_gpu && g_gpuInitState.load() == 1;
+  const BackendInfo active = detectBackend(gpuActive, gpuActive ? cp.gpu_device : -1);
   if (qEnvironmentVariableIsSet("VLCR_WHISPER_LOG")) qInfo().noquote() << "Vela Player: live subtitles: backend" << active.label;
   post([this, active]() { setBackend(active.label, active.gpu); });
 

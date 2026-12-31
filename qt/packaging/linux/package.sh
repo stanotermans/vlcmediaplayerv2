@@ -24,7 +24,7 @@ install -Dm755 build-linux/vela-player "$AD/usr/bin/vela-player"
 install -Dm644 packaging/linux/vela-player.desktop "$AD/usr/share/applications/vela-player.desktop"
 install -Dm644 assets/icon-512.png "$AD/usr/share/icons/hicolor/512x512/apps/vela-player.png"
 # X11 (on Wayland desktops through XWayland)
-QML_SOURCES_PATHS=qml QMAKE="$QT/bin/qmake" linuxdeploy --appdir "$AD" --plugin qt
+LD_LIBRARY_PATH="$PWD/build-linux/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" QML_SOURCES_PATHS=qml QMAKE="$QT/bin/qmake" linuxdeploy --appdir "$AD" --plugin qt
 # #132: copy dynamically loaded ggml backends after linuxdeploy so libvulkan.so.1 is not bundled from the build host
 for f in build-linux/bin/libggml-cpu*.so build-linux/bin/libggml-vulkan*.so; do [ -e "$f" ] && cp -a "$f" "$AD/usr/lib/"; done
 # #84: Qt's GTK 3 and XDG portal themes, so GNOME (and others) get their own file and folder dialogs; Qt picks gtk3 on
