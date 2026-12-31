@@ -1,3 +1,6 @@
+## 3.2.60
+- 🎤 **Karaoke for music** (#178): an `.ass` or `.ssa` file with karaoke times next to a song, with the same name, opens in the lyrics view, and each syllable lights up as it is sung. When there is also a `.lrc` file, the karaoke file is used.
+
 ## 3.2.59
 - 🖼️ **Picture-in-picture has the shape of the new video** (#143) when you open it again after going from a wide video to a tall one or back. The window was right, but the picture and the buttons in it were still laid out for the video before.
 - 🪟 **Maximising and restoring the window is clean** (#143) on Windows: the small window's picture and control bar stayed in the top left corner for a moment while the window grew, and a corner of the large picture could flash when it shrank.

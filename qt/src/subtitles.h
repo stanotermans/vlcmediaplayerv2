@@ -22,7 +22,7 @@ public:
   explicit Subs(QObject *parent = nullptr);
   ~Subs() override;
   Q_INVOKABLE QStringList siblings(const QString &src) const;     // subtitle and .lrc files next to a video, same name
-  Q_INVOKABLE QString readLyrics(const QString &file) const;      // a .lrc file (at most 1 MB) as text
+  Q_INVOKABLE QString readLyrics(const QString &file) const;      // a .lrc file (at most 1 MB) or an .ass one (8 MB) as text
   Q_INVOKABLE void load(int req, const QString &src, int stream); // → loaded(req, webvtt); stream -1: src is a subtitle file
   Q_INVOKABLE static QString decodeText(const QByteArray &bytes, const QString &encoding);   // #158: UTF-8 when it is, else that code page
   static QString srtToVtt(const QString &srt);   // #174: "" when there is no line with times

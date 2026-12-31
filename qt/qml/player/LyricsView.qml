@@ -48,7 +48,10 @@ Item {
           width: list.width * 0.84; x: list.width * 0.08
           topPadding: root.px * 0.4; bottomPadding: root.px * 0.4
           horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-          text: modelData.text || "♪"
+          // #178: karaoke: what has been sung of this line in the accent colour
+          textFormat: modelData.syl ? Text.StyledText : Text.PlainText
+          text: !modelData.syl ? modelData.text || "♪" : !on || !root.sb.sung ? root.sb.esc(modelData.text)
+                : "<font color=\"" + Theme.accent + "\">" + root.sb.esc(modelData.syl.slice(0, root.sb.sung).map(s => s.x).join("")) + "</font>" + root.sb.esc(modelData.syl.slice(root.sb.sung).map(s => s.x).join(""))
           font.family: Settings.values.subFont || Theme.font; font.pixelSize: root.px; font.weight: Font.DemiBold
           lineHeight: 1.3; color: "#ffffff"
           opacity: !root.sb.synced ? 0.85 : on ? 1 : !modelData.text ? 0.2 : la.containsMouse ? 0.6 : 0.36

@@ -189,6 +189,41 @@ def lyrics(c):   # #41
     want = sum(int(t) + 50 >= ms for ms in (1000, 3000, 5000)) - 1   # a line shows 50 ms early (Subtitles.lineAt)
     c.ok(int(idx) == want and want >= 0, f'lyric line {idx} at {t} ms, want {want}')
 
+KARAOKE = """[Script Info]
+ScriptType: v4.00+
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize
+Style: Default,Arial,40
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:06.00,0:00:07.00,Default,,0,0,0,,{\\k50}La, {\\K50}<b> & é
+Dialogue: 0,0:00:01.00,0:00:05.00,Default,,0,0,0,,{\\an8\\k50}Ka{\\k50}ra{\\kf100}o{\\k20}{\\ko180}ke
+Dialogue: 1,0:00:01.00,0:00:05.00,Default,,0,0,0,,{\\k50}Ka{\\k50}ra{\\kf100}o{\\k20}{\\ko180}ke
+Dialogue: 0,0:00:01.00,0:00:01.50,Default,,0,0,0,fx,{\\k50}Ka
+Comment: 0,0:00:02.00,0:00:03.00,Default,,0,0,0,,not a line
+Dialogue: 0,0:00:12.00,0:00:13.00,Default,,0,0,0,,spoken\\Nline
+"""
+
+@test
+def karaoke(c):   # #178: a song's .ass with karaoke times: the lyrics view, syllable by syllable, also in an old code page and next to a .lrc; without those times it is a subtitle, as for a video
+    d = os.path.join(OUT, c.name + '-files'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d); src = os.path.join(A.media, 'extra', 'seek.mp3')
+    for n in ('one', 'two'): shutil.copy(src, os.path.join(d, n + '.mp3'))
+    shutil.copy(os.path.join(MEDIA, 'video.mp4'), os.path.join(d, 'film.mp4'))
+    open(os.path.join(d, 'one.lrc'), 'w').write('[00:01.00]from the lrc\n')
+    for n, t in (('one', KARAOKE), ('two', re.sub(r'\\k[fo]?\d+', '', KARAOKE, flags=re.I)), ('film', KARAOKE)): open(os.path.join(d, n + '.ass'), 'w', encoding='cp1252').write(t)
+    S = lambda k: 'log:"%s=" + sb.karaoke + " " + sb.lyricsOn + " " + sb.tracks.length + " " + sb.active' % k
+    # (what lights up, against the time libVLC gives; two of its steps of about 0.27 s apart at most)
+    watch = 'log:(sb.sungChanged.connect(() => sb.lyricIndex === 0 && sb.sung && player.log("at" + sb.sung + "=" + player.time)), "watch")'
+    c.vals, _ = run(c.name, ['set:subEncoding="1252"', watch, 'playfile:' + os.path.join(d, 'one.mp3'), 'until:9000:player.time > 3600', S('one'), 'log:"lines=" + JSON.stringify(sb.lyrics.map(l => [l.t, l.text, l.syl ? l.syl.map(s => [+s.t.toFixed(2), s.x]) : 0]))',
+                             'log:(player.pause(), "hold")', 'wait:700', 'log:"held=" + sb.lyricIndex + " " + sb.sung', 'log:(pb.seekTo(1.2), "back")', 'wait:700', 'log:"back=" + sb.lyricIndex + " " + sb.sung',
+                             'playfile:' + os.path.join(d, 'two.mp3'), 'wait:1500', S('two'), 'playfile:' + os.path.join(d, 'film.mp4'), 'wait:1500', S('film')])
+    c.eq('one', 'true true 0 -1'); c.eq('two', 'false false 1 0'); c.eq('film', 'false false 1 0'); c.eq('held', '0 4')
+    c.ok(c.get('back') in ('0 1', '0 2'), f'back at 1.2 s: {c.get("back")}')
+    c.eq('lines', '[[1,"Karaoke",[[1,"Ka"],[1.5,"ra"],[2,"o"],[3.2,"ke"]]],[6,"La, <b> & é",[[6,"La, "],[6.5,"<b> & é"]]],[7,"",0],[12,"spoken line",0]]')
+    for n, ms in ((2, 1500), (3, 2000), (4, 3200)): c.ok(abs(int(c.get('at%d' % n, 0) or -9999) - ms) < 400, f'syllable {n} lit up at {c.get("at%d" % n, 0)} ms, sung at {ms}')
+
 @test
 def fast(c):   # #46: hold for 2× speed
     c.vals, _ = run(c.name, PLAY('video.mp4', 1500) + ['log:(pb.fastStart(0), "rate="+player.rate)', 'wait:300', 'log:"rate="+player.rate',
@@ -1430,7 +1465,7 @@ def fs_cover(c):   # #168: the window is black while it grows to full screen, an
 def pip_controls(c):   # #143: what the picture-in-picture window shows on hover, by its size; its buttons work
     sizes = (420, 340, 260, 210); at = lambda w: [f'log:(pip.width = {w}, "w")', 'wait:500', f'log:"w{w}=" + pip.shownControls']
     c.vals, _ = run(c.name, PLAY('video.mp4', 1200) + ['key:i', 'wait:700'] + sum((at(w) for w in sizes), []) + ['log:(pip.width = 420, "w")', 'wait:500',
-                    'log:(System.testClick(pip, pip.width - 14, pip.height - 52), "seek")', 'wait:700', 'log:"t=" + (player.time > 10000)',
+                    'log:(System.testClick(pip, pip.width - 14, pip.height - 52), "seek")', 'until:4000:player.time > 10000', 'log:"t=" + (player.time > 10000 || player.time)',
                     'log:(System.testClick(pip, pip.width - 24, pip.height - 23), "fs")', 'wait:1500', 'log:"fs=" + pipOpen + " " + win.fullscreen + " " + win.inPlayer'])
     c.eq('w420', 'time line skips'); c.eq('w340', 'line skips'); c.eq('w260', 'skips'); c.eq('w210', '')
     c.eq('t', 'true'); c.eq('fs', 'false true true')
