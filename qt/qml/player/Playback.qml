@@ -323,7 +323,8 @@ QtObject {
       const q = pb.it && !pb.it.remote && !pb.it.channel && (Settings.values.autoNext || Settings.values.repeat === "all") ? pb.queue() : [];
       if (q.length > 1 && ++pb.failedRow < q.length) { failNext.src = pb.it.src; failNext.restart(); }
     }
-    function onStateChanged() { if (pb.player.playing) { pb.failedRow = 0; pb.pickAudio(); } if (!pb.player.playing && pb.player.active) pb.savePos(); }
+    function onTimeChanged() { if (pb.failedRow && pb.player.playing && pb.player.time > 0) pb.failedRow = 0; }   // (not as soon as it says "playing": libVLC says so for a moment with a file it can't read, too)
+    function onStateChanged() { if (pb.player.playing) pb.pickAudio(); if (!pb.player.playing && pb.player.active) pb.savePos(); }
     function onVideoSizeChanged() { if (pb.fit && pb.player.videoSize.width > 0) { pb.fit = false; pb.ctl.fitWindow(pb.player.videoSize); } }
   }
 

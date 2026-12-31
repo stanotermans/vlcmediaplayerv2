@@ -24,6 +24,22 @@ QtObject {
   property var lyrics: null         // [{ t, text }]
   property bool synced: false
   property bool lyricsHidden: false
+  // #178: karaoke: the syllables of the line that is sung light up. libVLC says about four times a second where the
+  // song is, too coarse for that: in between, the time goes on by the clock
+  property bool karaoke: false
+  property real songAt: 0           // where the song is, in seconds
+  property int saidT: -1
+  property double saidAt: 0
+  readonly property int sung: { const l = karaoke && lyricIndex >= 0 ? lyrics[lyricIndex] : null; let n = 0; if (l && l.syl) while (n < l.syl.length && l.syl[n].t <= songAt + 0.03) n++; return n; }
+  property Timer songClock: Timer {
+    interval: 30; repeat: true; triggeredOnStart: true; running: sb.karaoke && sb.lyricsOn
+    onTriggered: {
+      const now = Date.now(), t = sb.player.time;
+      if (t !== sb.saidT || !sb.player.playing) { sb.saidT = t; sb.saidAt = now; }
+      const at = t / 1000 + Math.min(0.5, (now - sb.saidAt) / 1000 * sb.player.rate);
+      if (at > sb.songAt || sb.songAt - at > 0.4) sb.songAt = at;   // (a little back: only the clock that was ahead)
+    }
+  }
   property var hoverLines: null     // synced lines for the timeline preview (#41), whatever view shows them
   readonly property bool lyricsOn: !!lyrics && !lyricsHidden && Settings.values.lyricsView !== false && !!it && it.type === "audio"
   readonly property bool canLyrics: !!lyrics && Settings.values.lyricsView !== false && !!it && it.type === "audio"
@@ -58,7 +74,45 @@ QtObject {
     return timed.length ? { synced: true, lines: timed } : { synced: false, lines: plain };
   }
 
-  function clear() { if (live.running) live.stop(); tracks = []; active = -1; delay = 0; speed = 1; dur = 0; lyrics = null; hoverLines = null; synced = false; lyricsHidden = false; waiting = ({}); player.setSpu(-1); player.setSpuDelay(0); }
+  // #178: an .ass file with karaoke times ({\\k50}Ka{\\k50}ra…, in hundredths of a second) → lines { t, text, syl: [{ t, x }] }
+  // in time order; null when it has none. The styles, places and effects of the file are not kept
+  function parseKaraoke(text) {
+    if (!/\\k[tfo]?\d/i.test(text)) return null;
+    let order = ["layer", "start", "end", "style", "name", "marginl", "marginr", "marginv", "effect", "text"], events = true, any = false;
+    const out = [], seen = {};
+    for (const raw of text.replace(/\r/g, "").split("\n")) {
+      if (raw[0] === "[") { events = /^\[events\]/i.test(raw); continue; }
+      const m = events && /^(Format|Dialogue|Comment):\s*(.*)$/i.exec(raw); if (!m) continue;
+      const kind = m[1].toLowerCase();
+      if (kind === "format") { order = m[2].split(",").map(x => x.trim().toLowerCase()); continue; }
+      const parts = m[2].split(","), f = {}; order.forEach((k, i) => f[k] = i < order.length - 1 ? parts[i] || "" : parts.slice(i).join(","));   // (the text is last and may hold commas)
+      // (Aegisub's effects: the lines you sing are comments then, and the "fx" lines are pieces of them)
+      const fx = (f.effect || "").trim().toLowerCase(); if (kind === "comment" ? fx !== "karaoke" : fx === "fx") continue;
+      const s = parseTime(f.start || ""), e = parseTime(f.end || ""), body = f.text || ""; if (!(s >= 0) || /\\p[1-9]/.test(body)) continue;   // (\p: a drawing)
+      const syl = []; let at = s, last = 0, sung = false, x = "";
+      const push = () => { if (x) syl.push({ t: at, x: x }); x = ""; };
+      for (const piece of body.split(/(\{[^}]*\})/)) {
+        if (piece[0] !== "{") { x += piece.replace(/\\[Nnh]/g, " "); continue; }
+        const re = /\\(kt|kf|ko|k)(\d+(?:\.\d+)?)/gi;
+        for (let k; (k = re.exec(piece));) {
+          push(); sung = true;
+          if (k[1].toLowerCase() === "kt") { at = s + k[2] / 100; last = 0; } else { at += last; last = k[2] / 100; }
+        }
+      }
+      push();
+      // (one space at most, none at the ends: as the view shows them)
+      let end = " "; for (const y of syl) { y.x = (end === " " ? y.x.replace(/^\s+/, "") : y.x).replace(/\s+/g, " "); if (y.x) end = y.x[y.x.length - 1]; }
+      const line = syl.map(y => y.x).join("").trim(), id = s + "|" + line; if (!line || seen[id]) continue;   // (the same line twice: a shadow or outline of its own)
+      seen[id] = true; any = any || sung;
+      out.push({ t: s, e: e, text: line, syl: sung ? syl.filter(y => y.x) : null });
+    }
+    if (!any) return null;
+    out.sort((a, b) => a.t - b.t);
+    const lines = []; out.forEach((l, i) => { lines.push(l); const n = out[i + 1]; if (n && l.e > l.t && n.t - l.e > 4) lines.push({ t: l.e, text: "" }); });   // (♪ in a longer stretch without singing)
+    return lines;
+  }
+
+  function clear() { karaoke = false; if (live.running) live.stop(); tracks = []; active = -1; delay = 0; speed = 1; dur = 0; lyrics = null; hoverLines = null; synced = false; lyricsHidden = false; waiting = ({}); player.setSpu(-1); player.setSpuDelay(0); }
   // a new file: its own tracks, then files next to it (and .lrc lyrics), then the preferred language (Settings → Subtitles)
   function setup(i) {
     clear();
@@ -67,6 +121,7 @@ QtObject {
     tracks = list;
     if (!i.remote && (Settings.values.subAuto !== false || Settings.values.lrcAuto !== false)) {
       const all = subs.siblings(i.src);
+      if (all.some(f => useKaraoke(f))) return;   // #178 (also when there is a .lrc)
       const lrc = all.filter(f => /\.lrc$/i.test(f)), sib = Settings.values.subAuto !== false ? all.filter(f => !/\.lrc$/i.test(f)) : [];
       if (lrc.length && Settings.values.lrcAuto !== false && useLyricsFile(lrc[0]) && i.type === "audio") return;
       if (sib.length) { tracks = tracks.concat(sib.map(f => ({ label: System.fileTrackLabel(f), src: f, idx: null }))); return select(tracks.length - sib.length); }
@@ -82,6 +137,7 @@ QtObject {
   }
   function addFile(file, choose) {
     if (/\.lrc$/i.test(file)) { if (!useLyricsFile(file)) osd(qsTr("No lyrics found")); return; }
+    if (useKaraoke(file)) return;
     tracks = tracks.concat([{ label: System.fileTrackLabel(file), src: file, idx: null }]);
     if (choose) select(tracks.length - 1);
   }
@@ -133,11 +189,17 @@ QtObject {
     const txt = subs.readLyrics(file); if (!txt || !it) return false;
     const lrc = parseLRC(txt); if (!lrc.lines.some(l => l.text)) return false;
     if (lrc.synced) hoverLines = lrc.lines;
-    if (it.type === "audio" && Settings.values.lyricsView !== false) { lyrics = lrc.lines; synced = lrc.synced; lyricsHidden = false; return true; }
+    if (it.type === "audio" && Settings.values.lyricsView !== false) { karaoke = false; lyrics = lrc.lines; synced = lrc.synced; lyricsHidden = false; return true; }
     const cues = lrc.lines.map((l, i, a) => ({ s: l.t || 0, e: a[i + 1] ? a[i + 1].t : (l.t || 0) + 5, h: esc(l.text) })).filter(c => c.h);
     tracks = tracks.concat([{ label: baseName(file), src: file, idx: null, cues: cues }]);
     select(tracks.length - 1);
     return true;
+  }
+  // #178: a song's .ass with karaoke times goes to the lyrics view (without them, or with that view off: subtitles, as ever)
+  function useKaraoke(file) {
+    if (!it || it.type !== "audio" || Settings.values.lyricsView === false || !/\.(ass|ssa)$/i.test(file)) return false;
+    const l = parseKaraoke(subs.readLyrics(file)); if (!l) return false;
+    songAt = 0; saidT = -1; lyrics = l; hoverLines = l; synced = true; karaoke = true; lyricsHidden = false; return true;
   }
   function toggleLyrics() { if (!lyrics) return osd(qsTr("No lyrics")); lyricsHidden = !lyricsHidden; }
   // the lyric line sung at a moment (synced .lrc), for the timeline preview of music (#41); "♪" between lines
@@ -179,6 +241,7 @@ QtObject {
     target: sb.live
     function onSegments(list) { sb.addLive(list); }
     function onError(text) { sb.osd(text); }
+    function onTooSlow() { sb.osd(qsTr("This model is too slow for this computer: some lines will be missing. A smaller one does better.")); }   // #174
   }
   property Connections livePos: Connections {
     target: sb.player
@@ -232,5 +295,5 @@ QtObject {
     const t = player.time / 1000 - delay, sp = speed || 1;
     return cues.filter(c => t >= c.s / sp && t <= c.e / sp + dur).map(c => c.h).join("\n");
   }
-  readonly property int lyricIndex: lyricsOn && synced && player ? lineAt(lyrics, player.time / 1000) : -1
+  readonly property int lyricIndex: lyricsOn && synced && player ? lineAt(lyrics, karaoke ? songAt : player.time / 1000) : -1
 }

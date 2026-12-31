@@ -1,11 +1,12 @@
 // #rail: the views (Home … Recent) and "Add item". 52px; with "Sidebar with labels" (navExpanded) 200px on bg2 with
-// the names, and the library panel hides.
+// the names, and the library panel hides. The arrow at the bottom goes from one to the other (#143).
 import QtQuick
 import VLCR
 
 Rectangle {
   id: root
   property var ctl: null
+  property alias fold: foldB
   property bool horizontal: false          // (a phone: a bar at the bottom with the names under the icons)
   readonly property bool expanded: !horizontal && !!Settings.values.navExpanded
   // a phone: five tabs (Recent is on Home, Add item in the ⋮ menu)
@@ -66,5 +67,23 @@ Rectangle {
         }
       }
     }
+  }
+  Rectangle {   // #143: names or only the icons (the same as "Sidebar with labels")
+    id: foldB
+    visible: !root.horizontal && root.height >= 8 + root.views.length * 42 + height + 8   // (a low window: no room under the views)
+    x: 6; width: root.width - 12; height: 38; radius: Theme.radius
+    anchors { bottom: parent.bottom; bottomMargin: 8 }
+    readonly property string label: root.expanded ? qsTr("Collapse sidebar") : qsTr("Expand sidebar")
+    color: fa.containsMouse ? Theme.panel2 : "transparent"
+    Accessible.role: Accessible.Button; Accessible.name: label
+    Row {
+      x: 11; anchors.verticalCenter: parent.verticalCenter; spacing: 12
+      Icon { width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter; name: "chevron"; rotation: root.expanded ? 180 : 0
+             color: fa.containsMouse ? Theme.text : Theme.muted }
+      T { text: qsTr("Collapse sidebar"); anchors.verticalCenter: parent.verticalCenter; color: Theme.text2; opacity: root.expanded ? 1 : 0
+          Behavior on opacity { NumberAnimation { duration: 150 } } }
+    }
+    Tip { text: foldB.label; side: true; show: fa.containsMouse && !root.expanded }
+    MouseArea { id: fa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Settings.set("navExpanded", !root.expanded) }
   }
 }

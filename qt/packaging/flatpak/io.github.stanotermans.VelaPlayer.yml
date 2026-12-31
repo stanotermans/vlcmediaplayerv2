@@ -25,7 +25,7 @@ modules:
       - cmake -S qt -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/usr -DFETCHCONTENT_SOURCE_DIR_WHISPER=$(pwd)/whisper.cpp
       - cmake --build build
       - strip build/vela-player && install -Dm755 build/vela-player /app/bin/vela-player
-      - mkdir -p /app/lib && for f in build/bin/libwhisper*.so* build/bin/libggml*.so*; do [ -e "$f" ] && cp -a "$f" /app/lib/; done
+      - mkdir -p /app/lib && for f in build/bin/libwhisper*.so* build/bin/libggml*.so*; do if [ -e "$f" ]; then cp -a "$f" /app/lib/; fi; done
       - cp -a vlc /app/bin/vlc
       - install -Dm755 ffmpeg /app/bin/ffmpeg
       - install -Dm644 FluidR3Mono_GM.sf3 /app/bin/assets/FluidR3Mono_GM.sf3

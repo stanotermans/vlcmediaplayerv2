@@ -4,6 +4,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include "vlcplayer.h"
+#include "livesubs.h"
 #include <cstdio>
 #ifdef _WIN32
 #include <process.h>
@@ -251,6 +252,6 @@ int main(int argc, char *argv[]) {
   WebRelay::self().stop();   // (#163)
   delete engine;   // the library and the settings are saved here
   // a network stream that stalls can keep libVLC's stop busy: end now instead of unloading libVLC under it
-  if (VlcPlayer::stopsPending()) { fflush(nullptr); _exit(code); }
+  if (VlcPlayer::stopsPending() || LiveSubs::pending()) { fflush(nullptr); _exit(code); }
   return code;
 }

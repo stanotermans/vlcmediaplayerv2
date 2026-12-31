@@ -189,6 +189,41 @@ def lyrics(c):   # #41
     want = sum(int(t) + 50 >= ms for ms in (1000, 3000, 5000)) - 1   # a line shows 50 ms early (Subtitles.lineAt)
     c.ok(int(idx) == want and want >= 0, f'lyric line {idx} at {t} ms, want {want}')
 
+KARAOKE = """[Script Info]
+ScriptType: v4.00+
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize
+Style: Default,Arial,40
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:06.00,0:00:07.00,Default,,0,0,0,,{\\k50}La, {\\K50}<b> & é
+Dialogue: 0,0:00:01.00,0:00:05.00,Default,,0,0,0,,{\\an8\\k50}Ka{\\k50}ra{\\kf100}o{\\k20}{\\ko180}ke
+Dialogue: 1,0:00:01.00,0:00:05.00,Default,,0,0,0,,{\\k50}Ka{\\k50}ra{\\kf100}o{\\k20}{\\ko180}ke
+Dialogue: 0,0:00:01.00,0:00:01.50,Default,,0,0,0,fx,{\\k50}Ka
+Comment: 0,0:00:02.00,0:00:03.00,Default,,0,0,0,,not a line
+Dialogue: 0,0:00:12.00,0:00:13.00,Default,,0,0,0,,spoken\\Nline
+"""
+
+@test
+def karaoke(c):   # #178: a song's .ass with karaoke times: the lyrics view, syllable by syllable, also in an old code page and next to a .lrc; without those times it is a subtitle, as for a video
+    d = os.path.join(OUT, c.name + '-files'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d); src = os.path.join(A.media, 'extra', 'seek.mp3')
+    for n in ('one', 'two'): shutil.copy(src, os.path.join(d, n + '.mp3'))
+    shutil.copy(os.path.join(MEDIA, 'video.mp4'), os.path.join(d, 'film.mp4'))
+    open(os.path.join(d, 'one.lrc'), 'w').write('[00:01.00]from the lrc\n')
+    for n, t in (('one', KARAOKE), ('two', re.sub(r'\\k[fo]?\d+', '', KARAOKE, flags=re.I)), ('film', KARAOKE)): open(os.path.join(d, n + '.ass'), 'w', encoding='cp1252').write(t)
+    S = lambda k: 'log:"%s=" + sb.karaoke + " " + sb.lyricsOn + " " + sb.tracks.length + " " + sb.active' % k
+    # (what lights up, against the time libVLC gives; two of its steps of about 0.27 s apart at most)
+    watch = 'log:(sb.sungChanged.connect(() => sb.lyricIndex === 0 && sb.sung && player.log("at" + sb.sung + "=" + player.time)), "watch")'
+    c.vals, _ = run(c.name, ['set:subEncoding="1252"', watch, 'playfile:' + os.path.join(d, 'one.mp3'), 'until:9000:player.time > 3600', S('one'), 'log:"lines=" + JSON.stringify(sb.lyrics.map(l => [l.t, l.text, l.syl ? l.syl.map(s => [+s.t.toFixed(2), s.x]) : 0]))',
+                             'log:(player.pause(), "hold")', 'wait:700', 'log:"held=" + sb.lyricIndex + " " + sb.sung', 'log:(pb.seekTo(1.2), "back")', 'wait:700', 'log:"back=" + sb.lyricIndex + " " + sb.sung',
+                             'playfile:' + os.path.join(d, 'two.mp3'), 'wait:1500', S('two'), 'playfile:' + os.path.join(d, 'film.mp4'), 'wait:1500', S('film')])
+    c.eq('one', 'true true 0 -1'); c.eq('two', 'false false 1 0'); c.eq('film', 'false false 1 0'); c.eq('held', '0 4')
+    c.ok(c.get('back') in ('0 1', '0 2'), f'back at 1.2 s: {c.get("back")}')
+    c.eq('lines', '[[1,"Karaoke",[[1,"Ka"],[1.5,"ra"],[2,"o"],[3.2,"ke"]]],[6,"La, <b> & é",[[6,"La, "],[6.5,"<b> & é"]]],[7,"",0],[12,"spoken line",0]]')
+    for n, ms in ((2, 1500), (3, 2000), (4, 3200)): c.ok(abs(int(c.get('at%d' % n, 0) or -9999) - ms) < 400, f'syllable {n} lit up at {c.get("at%d" % n, 0)} ms, sung at {ms}')
+
 @test
 def fast(c):   # #46: hold for 2× speed
     c.vals, _ = run(c.name, PLAY('video.mp4', 1500) + ['log:(pb.fastStart(0), "rate="+player.rate)', 'wait:300', 'log:"rate="+player.rate',
@@ -290,6 +325,17 @@ def video_shape(c):   # #89: with "resize window to the video" on, a resized win
     c.vals, _ = run(c.name, ['set:fitWindow=true', 'size:1000x500'] + PLAY('video.mp4', 1500) + ['size:1000x900', 'wait:1200',
                     'log:"ratio=" + Math.round(playerView.height / playerView.width * 1000)'])
     c.near('ratio', 563, 25)   # (640x360)
+
+@test
+def live_slow(c):   # #174: a Whisper model that can't keep up (every piece takes 8 s longer, at 4x speed): still lines, a word about it, and off at once; then on again
+    models = os.environ.get('VLCR_WHISPER_MODELS', ''); src = os.path.join(A.media, 'extra', 'speech.wav')
+    if not A.ffmpeg or not os.path.exists(os.path.join(models, 'ggml-tiny.bin')): return c.ok(True, 'no Whisper model given (VLCR_WHISPER_MODELS): skipped')
+    f = os.path.join(OUT, c.name + '.wav'); subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-stream_loop', '40', '-i', src, '-t', '330', '-ac', '1', '-ar', '16000', f], check=True)
+    c.vals, _ = run(c.name, ['set:liveModel="tiny"', 'set:liveLang="en"', f'playfile:{f}', 'wait:1500', 'log:(pb.ab = { a: null, b: null, slow: 0 }, sb.live.tooSlow.connect(() => { pb.ab.slow++ }), "hook")', 'log:(player.rate = 4, sb.startLive(), "on=" + sb.liveOn)',
+                             'until:60000:pb.ab.slow > 0', 'log:"slow=" + pb.ab.slow + " " + ((sb.cues || []).length > 2)', 'log:(player.rate = 1, pb.ab.t = Date.now(), sb.toggleLive(), "off=" + sb.live.running + " " + (Date.now() - pb.ab.t < 500))',
+                             'log:(sb.startLive(), "again=" + sb.live.running)', 'wait:1500', 'log:(sb.toggleLive(), "end=" + sb.live.running)'],
+                    extra_env={'VLCR_WHISPER_MODELS': models, 'VLCR_WHISPER_CPU': '1', 'VLCR_TEST_WHISPER_SLOW': '8'})
+    c.eq('on', 'true'); c.eq('slow', '1 true'); c.eq('off', 'false true'); c.eq('again', 'true'); c.eq('end', 'false')
 
 @test
 def live_shape(c):   # #89: while the window is resized it keeps the video's shape (Windows: WM_SIZING; Linux: our own edges)
@@ -1430,21 +1476,22 @@ def fs_cover(c):   # #168: the window is black while it grows to full screen, an
 def pip_controls(c):   # #143: what the picture-in-picture window shows on hover, by its size; its buttons work
     sizes = (420, 340, 260, 210); at = lambda w: [f'log:(pip.width = {w}, "w")', 'wait:500', f'log:"w{w}=" + pip.shownControls']
     c.vals, _ = run(c.name, PLAY('video.mp4', 1200) + ['key:i', 'wait:700'] + sum((at(w) for w in sizes), []) + ['log:(pip.width = 420, "w")', 'wait:500',
-                    'log:(System.testClick(pip, pip.width - 14, pip.height - 52), "seek")', 'wait:700', 'log:"t=" + (player.time > 10000)',
+                    'log:(System.testClick(pip, pip.width - 14, pip.height - 52), "seek")', 'until:4000:player.time > 10000', 'log:"t=" + (player.time > 10000 || player.time)',
                     'log:(System.testClick(pip, pip.width - 24, pip.height - 23), "fs")', 'wait:1500', 'log:"fs=" + pipOpen + " " + win.fullscreen + " " + win.inPlayer'])
     c.eq('w420', 'time line skips'); c.eq('w340', 'line skips'); c.eq('w260', 'skips'); c.eq('w210', '')
     c.eq('t', 'true'); c.eq('fs', 'false true true')
 
 @test
 def pip_corner(c):   # #143: a wide and a tall video in turn: the window stays in its corner and whole on the screen, open or opened again
-    G = lambda k: ['log:"%s=" + [pip.x - pip.screen.virtualX, pip.y - pip.screen.virtualY, pip.width, pip.height, pip.screen.width, pip.screen.height].join(" ")' % k]
+    G = lambda k: ['log:"%s=" + [pip.x - pip.screen.virtualX, pip.y - pip.screen.virtualY, pip.width, pip.height, pip.screen.width, pip.screen.height, pip.contentItem.width, pip.contentItem.height].join(" ")' % k]
     tall = json.dumps(os.path.join(os.path.abspath(A.media), 'extra', 'tall.mp4').replace('\\', '/')); back = ['log:(playItem(library.item(library.items.find(i => /video.mp4$/.test(i.src)).src)), "wide")', 'wait:1500']
     c.vals, _ = run(c.name, PLAY('video.mp4', 1200) + ['key:i', 'wait:800'] + G('a') + [f'log:(addSources([{tall}]), "tall")', 'wait:2000'] + G('b') + ['log:"ctl=" + pip.shownControls', 'key:i', 'wait:500', 'key:i', 'wait:800'] + G('c')
                     + back + G('d') + ['key:i', 'wait:500', f'log:(addSources([{tall}]), "tall")', 'wait:1500', 'key:i', 'wait:800'] + G('e')
                     + ['log:(System.setGeometry(pip, pip.screen.virtualX + pip.screen.width - 140, pip.screen.virtualY + 40, pip.width, pip.height), "off")', 'wait:400', 'key:i', 'wait:500', 'key:i', 'wait:800'] + G('f')
                     + ['log:(System.setGeometry(pip, pip.screen.virtualX + 10, pip.screen.virtualY + 40, pip.width, pip.height), "tl")', 'wait:400'] + back + G('g'))
-    v = {k: [float(x) for x in (c.get(k) or '0 0 1 1 0 0').split()] for k in 'abcdefg'}
-    for k, (x, y, w, h, sw, sh) in v.items():
+    v = {k: [float(x) for x in (c.get(k) or '0 0 1 1 0 0 0 0').split()] for k in 'abcdefg'}
+    for k, (x, y, w, h, sw, sh, cw, ch) in v.items():
+        c.ok(cw == w and ch == h, f'{k}: what is in it is as large as the window: {v[k]}')
         c.ok(x >= 0 and y >= 0 and x + w <= sw and y + h <= sh, f'{k}: whole on the screen: {v[k]}')
         c.ok(abs(w / h - (9 / 16 if k in 'bcef' else 16 / 9)) < 0.03, f'{k}: the shape of the video: {v[k]}')
     c.eq('ctl', 'line skips')   # (narrow, but they fit)
@@ -1452,6 +1499,25 @@ def pip_corner(c):   # #143: a wide and a tall video in turn: the window stays i
     for k in 'bcde': c.ok(max(abs(p - q) for p, q in zip(corner(k), corner('a'))) <= 2, f'{k}: in the same corner: {corner(k)}, was {corner("a")}')
     c.ok(max(abs(p - q) for p, q in zip(v['d'][:4], v['a'][:4])) <= 2, f'back to a wide video: the window it was: {v["d"]}, was {v["a"]}')
     c.ok(abs(v['g'][0] - 10) <= 2 and abs(v['g'][1] - 40) <= 2, f'at the top left it stays at the top left: {v["g"]}')
+
+@test
+def max_clean(c):   # #143: while the window is maximised or restored it is empty, until it has drawn itself at its new size; then it shows everything again
+    if sys.platform != 'win32': return c.ok(True, 'only Windows does this: skipped')
+    # (pb.ab: w the width it had, n the pictures drawn since at another width, bad those of the first two that weren't empty)
+    hook = 'log:(pb.ab = { a: null, b: null, w: 0, n: 0, bad: 0 }, win.frameSwapped.connect(() => pb.ab.w && win.width !== pb.ab.w && ++pb.ab.n < 3 && !maxCover.visible && ++pb.ab.bad), "hook")'
+    T = lambda k: ['log:(pb.ab.w = win.width, pb.ab.n = 0, win.toggleMax(), "%s=" + win.maxing + " " + maxCover.visible)' % k, 'wait:1100', 'log:"%s_end=" + win.maximized + " " + win.maxing + " " + maxCover.visible + " " + (pb.ab.n > 2) + " " + pb.ab.bad' % k]
+    c.vals, _ = run(c.name, ['set:fitWindow=false', 'size:960x600'] + PLAY('video.mp4', 1500) + [hook] + T('max') + T('back'))
+    c.eq('max', 'true true'); c.eq('max_end', 'true false false true 0'); c.eq('back', 'true true'); c.eq('back_end', 'false false false true 0')
+
+@test
+def rail_fold(c):   # #143: the arrow under the views shows their names or only the icons; Videos opens at its first page, Back goes to the folder you were in
+    J = 'log:"%s=" + rail.width + " " + !!Settings.values.navExpanded'
+    click = lambda it: 'log:(System.testClick(win, %s.mapToItem(null, %s.width / 2, %s.height / 2).x, %s.mapToItem(null, 0, %s.height / 2).y), "c")' % ((it,) * 5)
+    D = 'log:"%s=" + nav.view + " " + (nav.dir.videos || "-")'
+    c.vals, _ = run(c.name, ['view:videos', 'size:1100x700', 'wait:900', J % 'a', click('rail.fold'), 'wait:500', J % 'b', click('rail.fold'), 'wait:500', J % 'c', 'size:1100x380', 'wait:400', 'log:"low=" + rail.fold.visible',
+                             'log:(win.openDir("X:/some/folder"), "dir")', 'wait:300', D % 'in', 'log:(win.showView("home"), "h")', 'log:(win.showView("videos"), "v")', 'wait:300', D % 'top', 'log:(win.goBack(), win.goBack(), "bk")', 'wait:300', D % 'again'])
+    c.eq('a', '52 false'); c.eq('b', '200 true'); c.eq('c', '52 false'); c.eq('low', 'false')
+    c.eq('in', 'videos X:/some/folder'); c.eq('top', 'videos -'); c.eq('again', 'videos X:/some/folder')
 
 @test
 def seek_wheel(c):   # #157: the mouse wheel over the seek bar seeks by the skip interval (up: forward)
@@ -1646,6 +1712,15 @@ def mini_solid(c):   # the mouse on the mini player doesn't reach the card under
                     AT('testMouseMove', 'miniPlay', 19, 41), 'wait:300', AT('testMouseMove', 'miniPlay', 20, 41), 'wait:1600',
                     AT('testClick', 'miniPlay', 4, 4), 'wait:500', 'log:"paused=" + !player.playing', AT('testClick', 'miniClose', 4, 4), 'wait:500', 'log:"closed=" + !win.current'])
     c.eq('through', 'false'); c.eq('paused', 'true'); c.eq('closed', 'true')
+
+@test
+def sound_released(c):   # #180: no sound stream stays open at the start, while paused, after the cat's meow or after stopping (earphones on two devices could not go over to the phone)
+    CAT = '(function q(o) { return o.lastTrick !== undefined && o.clickable ? o : Array.from(o.children).map(q).find(x => x) || null })(win.contentItem)'
+    N = lambda n: f'log:"{n}=" + System.testSoundStreams()'
+    c.vals, _ = run(c.name, ['set:volume=0.01', 'wait:1500', N('start'), f'log:({CAT}.anim.meow(), "m")', 'until:2000:System.testSoundStreams() !== 0', N('meow'), 'wait:2500', N('quiet')] + PLAY('video.mp4', 2500)
+                    + [N('playing'), 'pause', 'wait:2000', N('paused'), 'log:(pb.togglePlay(), "t")', 'wait:1500', N('again'), 'log:(pb.stop(), "s")', 'wait:2000', N('stopped')])
+    if c.get('start') == '-1': return c.ok(True, 'Windows with a sound device only')
+    for k, v in (('start', '0'), ('meow', '1'), ('quiet', '0'), ('playing', '1'), ('paused', '0'), ('again', '1'), ('stopped', '0')): c.eq(k, v)
 
 @test
 def new_window_mac(c):   # #176: macOS gives opened files to the Vela that runs, which starts another one for them (with the setting on)
@@ -2127,9 +2202,12 @@ def unplayable(c):   # #177: a file that can't be opened says so, is not "watche
     lst = lambda l: '[' + ','.join('{ src: %s, name: "%s", type: "video" }' % (js(f), os.path.basename(f)[0]) for f in l) + ']'
     play = lambda l: f'log:((l => playItem(l[0], l))({lst(l)}), "p")'
     c.vals, _ = run(c.name, ['set:trashAfter=true', 'set:autoNext=true', 'set:repeat="all"', play(bad), 'until:5000:player.error !== ""', 'log:"e=" + player.error + "|" + !!library.watched[current.src] + "|" + pb.trashQueue.length',
-        'wait:6000', 'log:"both=" + pb.failedRow + " " + current.name + " " + pb.trashQueue.length', 'set:trashAfter=false', play([bad[0], good]), 'until:7000:player.framesShown > 5', 'log:"next=" + current.name + " " + player.playing + " " + pb.failedRow', 'set:repeat="off"', play([short]), 'wait:1500', 'log:"short=" + player.error + "|" + !!library.watched[current.src]'], extra_env={'VLCR_TRASH_DIR': d})
+        'wait:6000', 'log:"both=" + pb.failedRow + " " + current.name + " " + pb.trashQueue.length', 'set:trashAfter=false', play([bad[0], good]), 'until:7000:player.framesShown > 5 && pb.failedRow === 0', 'log:"next=" + current.name + " " + player.playing + " " + pb.failedRow', 'set:repeat="off"', play([short]), 'wait:1500', 'log:"short=" + player.error + "|" + !!library.watched[current.src]'], extra_env={'VLCR_TRASH_DIR': d})
     c.eq('e', 'Cannot play this file|false|0'); c.eq('both', '2 b 0'); c.eq('next', 'c true 0')
     c.eq('short', '|true'); c.ok(all(os.path.exists(f) for f in bad), 'the files are still there')
+    # libVLC says "playing" for a moment before it gives up on such a file: that is not a file that played
+    c.vals, _ = run(c.name + '-blink', ['set:autoNext=true', 'set:repeat="all"', 'log:(player.stateChanged.connect(() => { if (player.playing) player.log("blinked=true") }), "c")', play(bad), 'wait:6000', 'log:"both=" + pb.failedRow + " " + current.name'], extra_env={'VLCR_TEST_BLINK': '1'})
+    c.eq('blinked', 'true'); c.eq('both', '2 b')
 
 @test
 def no_session_volume(c):   # Windows refuses the sound session's volume (AVG's sandbox): libVLC plays through DirectSound instead of crashing

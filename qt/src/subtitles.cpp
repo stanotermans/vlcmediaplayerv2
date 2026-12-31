@@ -168,7 +168,9 @@ QString Subs::testDecode(const QString &file) const { QFile f(file); return f.op
 
 QString Subs::readLyrics(const QString &file) const {
   QFile f(file);
-  if (!file.endsWith(".lrc", Qt::CaseInsensitive) || f.size() > (1 << 20) || !f.open(QIODevice::ReadOnly)) return {};
+  static const QRegularExpression ass(R"(\.(ass|ssa)$)", QRegularExpression::CaseInsensitiveOption);   // #178: karaoke
+  const bool a = ass.match(file).hasMatch();
+  if ((!a && !file.endsWith(".lrc", Qt::CaseInsensitive)) || f.size() > (a ? 8 << 20 : 1 << 20) || !f.open(QIODevice::ReadOnly)) return {};
   return decodeText(f.readAll(), m_encoding);   // #158
 }
 // #174: an .srt is read here, not by FFmpeg: also with doubled line ends, without numbers or without empty lines between

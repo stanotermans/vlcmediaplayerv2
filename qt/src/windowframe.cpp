@@ -169,9 +169,9 @@ bool WindowFrame::nativeEventFilter(const QByteArray &type, void *message, qintp
   case WM_NCLBUTTONUP:
     if (msg->wParam == HTMAXBUTTON) {
       if (m_full) { QMetaObject::invokeMethod(this, &WindowFrame::maximizeInFullscreen, Qt::QueuedConnection); if (result) *result = 0; return true; }   // #168: Vela leaves full screen first
-      // #64: Windows' own command, after this message (changing Qt's window state from inside a native message made
-      // Qt's state and the real one differ, and the next maximize crashed)
-      PostMessageW(h, WM_SYSCOMMAND, IsZoomed(h) ? SC_RESTORE : SC_MAXIMIZE, 0);
+      // #64: after this message (changing Qt's window state from inside a native message made Qt's state and the real one
+      // differ, and the next maximize crashed); #143: by the window itself, which covers its picture meanwhile
+      QMetaObject::invokeMethod(this, &WindowFrame::maximizeClicked, Qt::QueuedConnection);
       if (result) *result = 0;
       return true;
     }

@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QNetworkReply>
 #include <QTimer>
 #include <QProcess>
@@ -15,6 +16,7 @@
 #include <QThread>
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <chrono>
 #include <thread>
 #include <vector>
@@ -81,7 +83,18 @@ bool cpuOk() {
 }
 
 #ifdef VLCR_WHISPER
-void quiet(enum ggml_log_level, const char *text, void *) { if (qEnvironmentVariableIsSet("VLCR_WHISPER_LOG")) fputs(text, stderr); }   // (testing: Whisper's own messages)
+std::atomic<int> g_gpuInitState{ 0 };
+void quiet(enum ggml_log_level, const char *text, void *) {
+  if (text) {
+    if (std::strstr(text, "whisper_backend_init_gpu: failed to initialize ") || std::strstr(text, "whisper_backend_init_gpu: no GPU found"))
+      g_gpuInitState.store(-1);
+    else if (std::strstr(text, "whisper_backend_init_gpu: using ")) {
+      int expected = 0;
+      g_gpuInitState.compare_exchange_strong(expected, 1);
+    }
+  }
+  if (qEnvironmentVariableIsSet("VLCR_WHISPER_LOG")) fputs(text, stderr);   // (testing: Whisper's own messages)
+}
 
 struct BackendInfo { QString label; bool gpu = false; int gpuDevice = 0; };
 BackendInfo detectBackend(bool allowGpu, int preferredDevice = -1) {
@@ -137,6 +150,9 @@ LiveSubs::~LiveSubs() {
   cancelDownload();
   if (m_probeThread) { m_probeThread->wait(); delete m_probeThread; m_probeThread = nullptr; }
 }
+static std::atomic<int> g_workers{ 0 };
+static std::mutex g_one;   // one Whisper at a time: a new run waits for the piece the last one still finishes (memory, and the processor)
+bool LiveSubs::pending() { return g_workers > 0; }
 
 bool LiveSubs::available() const {
 #ifdef VLCR_WHISPER
@@ -259,24 +275,36 @@ void LiveSubs::start(const QString &src, double from, const QString &model, cons
   stop();
   if (!available()) { emit error(unavailableReason()); return; }
   if (!hasModel(model)) { emit error(tr("Download a model first (Settings → Subtitles → Live subtitles)")); return; }
-  m_stop = false; m_jump = -1; m_position = from; m_doneUntil = from; emit progressChanged();
+  auto job = m_job = std::make_shared<Job>();
+  job->owner = this; job->position = from; job->doneUntil = from; m_lastPos = from; m_lastAt.start(); emit progressChanged();
   setRunning(true);
   const QString mp = modelPath(model), lg = lang.isEmpty() ? QStringLiteral("auto") : lang; const double at = std::max(0.0, from);
-  m_thread = QThread::create([this, src, at, mp, lg, translate]() { worker(src, at, mp, lg, translate); });
-  m_thread->start();
+  g_workers++;
+  // (a QThread: QProcess needs Qt's own thread there, on macOS it hung in a bare std::thread)
+  QThread *t = QThread::create([job, src, at, mp, lg, translate]() { worker(job, src, at, mp, lg, translate); g_workers--; });
+  connect(t, &QThread::finished, t, &QObject::deleteLater);
+  t->start();
 }
 QString LiveSubs::ffmpeg() { return ffmpegPath(); }
 void LiveSubs::stop() {
   if (m_running && qEnvironmentVariableIsSet("VLCR_WHISPER_LOG")) qInfo().noquote() << "Vela Player: live subtitles: stop";
-  m_stop = true;
-  if (m_thread) { m_thread->wait(); delete m_thread; m_thread = nullptr; }
+  if (m_job) { std::lock_guard<std::mutex> g(m_job->lock); m_job->stop = true; m_job->owner = nullptr; }
+  m_job.reset();
   setRunning(false);
 }
+void LiveSubs::post(const std::shared_ptr<Job> &job, std::function<void(LiveSubs *)> fn) {
+  std::lock_guard<std::mutex> g(job->lock);   // (LiveSubs can't go away meanwhile; Qt drops what still waits for it when it does)
+  if (LiveSubs *o = job->owner) QMetaObject::invokeMethod(o, [o, job, fn]() { if (o->m_job == job) fn(o); }, Qt::QueuedConnection);
+}
 void LiveSubs::setPosition(double sec) {
-  m_position = sec;
+  // #174: a place further than playing can have come (up to 4x) is a seek. Playback that runs away from a slow model is
+  // not: that was taken for one, and every piece was given up for a new one before it was done
+  const double went = sec - m_lastPos, could = double(m_lastAt.isValid() ? m_lastAt.restart() : 0) / 1000 * 4.2 + 1.5;
+  m_lastPos = sec;
+  if (!m_job) return;
+  m_job->position = sec;
   // a jump backwards before where this run began, or forwards past what is done (with some room): start there
-  const double done = m_doneUntil;
-  if (m_running && (sec < m_runStart - 1 || sec > done + 8)) { m_jump = sec; }
+  if ((went < -0.5 && sec < m_job->runStart - 1) || (went > could && sec > m_job->doneUntil + 8)) m_job->jump = sec;
 }
 
 bool LiveSubs::saveSrt(const QString &file, const QVariantList &cues) const {
@@ -298,73 +326,88 @@ bool LiveSubs::saveSrt(const QString &file, const QVariantList &cues) const {
 }
 
 // ---------- the worker thread ----------
-void LiveSubs::worker(QString src, double from, QString modelPath, QString lang, bool translate) {
+void LiveSubs::worker(std::shared_ptr<Job> job, QString src, double from, QString modelPath, QString lang, bool translate) {
 #ifdef VLCR_WHISPER
-  auto post = [this](auto fn) { QMetaObject::invokeMethod(this, fn, Qt::QueuedConnection); };
+  std::unique_lock<std::mutex> one(g_one, std::defer_lock);
+  while (!one.try_lock()) { if (job->stop) return; std::this_thread::sleep_for(std::chrono::milliseconds(30)); }
   ensureBackendsLoaded();
   const BackendInfo preferred = detectBackend(!qEnvironmentVariableIsSet("VLCR_WHISPER_CPU"));
   whisper_context_params cp = whisper_context_default_params();
   cp.use_gpu = preferred.gpu;
   cp.gpu_device = preferred.gpuDevice;
+  g_gpuInitState.store(0);
   whisper_context *ctx = whisper_init_from_file_with_params(modelPath.toUtf8().constData(), cp);
-  if (!ctx && cp.use_gpu) { cp.use_gpu = false; ctx = whisper_init_from_file_with_params(modelPath.toUtf8().constData(), cp); }   // (no usable GPU: fall back to CPU)
-  if (!ctx) { post([this]() { emit error(tr("The model could not be loaded")); setRunning(false); }); return; }
-  const BackendInfo active = detectBackend(cp.use_gpu, cp.use_gpu ? cp.gpu_device : -1);
+  if (!ctx && cp.use_gpu) { cp.use_gpu = false; g_gpuInitState.store(0); ctx = whisper_init_from_file_with_params(modelPath.toUtf8().constData(), cp); }   // (no usable GPU: fall back to CPU)
+  if (!ctx) { post(job, [](LiveSubs *o) { emit o->error(tr("The model could not be loaded")); o->setRunning(false); }); return; }
+  const bool gpuActive = cp.use_gpu && g_gpuInitState.load() == 1;
+  const BackendInfo active = detectBackend(gpuActive, gpuActive ? cp.gpu_device : -1);
   if (qEnvironmentVariableIsSet("VLCR_WHISPER_LOG")) qInfo().noquote() << "Vela Player: live subtitles: backend" << active.label;
-  post([this, active]() { setBackend(active.label, active.gpu); });
+  post(job, [active](LiveSubs *o) { o->setBackend(active.label, active.gpu); });
 
   constexpr int RATE = 16000;
   const bool trace = qEnvironmentVariableIsSet("VLCR_WHISPER_LOG");   // (testing)
   qint64 readTotal = 0;
-  const double first = 8, chunk = 15, longest = 28, ahead = 75;   // seconds
+  // (seconds) #174: Whisper takes about as long for 8 seconds as for 28 (it always looks at 30): a model that is slow here
+  // gets long pieces, and then often keeps up after all
+  const double longest = 28, ahead = 75, slow = 3;
+  static QHash<QString, double> known;   // how long a piece took, per model (only used under g_one)
+  double took = known.value(modelPath, QFileInfo(modelPath).size() > (400 << 20) ? slow + 1 : 0);
+  const auto first = [&] { return took > slow ? longest : 8.0; };
+  int late = 0;
   QProcess proc;
   std::vector<float> buf;
   double bufStart = from;
+  const double testSlow = qEnvironmentVariable("VLCR_TEST_WHISPER_SLOW").toDouble();   // (testing: every piece takes this many seconds longer)
   bool eof = false;
-  auto open = [&](double at) {
+  // #174: FFmpeg reads a file much faster than it plays, and QProcess takes in all of it: five minutes at a time, not the film
+  constexpr int part = 300;
+  double partAt = from; qint64 partRead = 0;
+  auto read = [&](double at) {
     if (proc.state() != QProcess::NotRunning) { proc.kill(); proc.waitForFinished(2000); }
-    buf.clear(); bufStart = at; eof = false;
-    m_runStart = at; m_doneUntil = at;
-    proc.start(ffmpegPath(), { "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", QString::number(at, 'f', 3), "-i", src,
+    partAt = at; partRead = 0;
+    proc.start(ffmpegPath(), { "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", QString::number(at, 'f', 3), "-i", src, "-t", QString::number(part),
                            "-vn", "-sn", "-dn", "-ac", "1", "-ar", QString::number(RATE), "-f", "s16le", "-" });
     if (!proc.waitForStarted(5000)) qWarning().noquote() << "Vela Player: live subtitles: FFmpeg did not start:" << proc.errorString();
     else if (trace) qInfo().noquote() << "Vela Player: live subtitles: FFmpeg" << ffmpegPath() << "from" << at << "s";
   };
+  auto open = [&](double at) { buf.clear(); bufStart = at; eof = false; job->runStart = at; job->doneUntil = at; read(at); };
   open(from);
   QByteArray pending;   // half a sample left over
-  double want = first;
+  double want = first();
 
   whisper_full_params p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
   const QByteArray langUtf8 = lang.toUtf8();
   p.language = langUtf8.constData();
   p.translate = translate;
-  p.n_threads = std::max(2, std::min(6, QThread::idealThreadCount() / 2));
+  p.n_threads = qEnvironmentVariableIsSet("VLCR_WHISPER_THREADS") ? qEnvironmentVariableIntValue("VLCR_WHISPER_THREADS")   // (testing)
+                                                                       : std::max(2, std::min(8, QThread::idealThreadCount() / 2));
   p.no_context = true;
   p.print_progress = p.print_realtime = p.print_timestamps = p.print_special = false;
   p.suppress_blank = true;
   p.token_timestamps = true;   // (the time of each word: long sentences become lines of subtitle length, below)
-  p.abort_callback = [](void *data) { auto *self = static_cast<LiveSubs *>(data); return self->m_stop.load() || self->m_jump.load() >= 0; };
-  p.abort_callback_user_data = this;
+  p.abort_callback = [](void *data) { auto *j = static_cast<Job *>(data); return j->stop.load() || j->jump.load() >= 0; };
+  p.abort_callback_user_data = job.get();
 
   qint64 lastTrace = 0;
-  if (trace) qInfo().noquote() << "Vela Player: live subtitles: worker loop, stop" << m_stop.load();
-  while (!m_stop) {
+  if (trace) qInfo().noquote() << "Vela Player: live subtitles: worker loop, stop" << job->stop.load();
+  while (!job->stop) {
     if (trace && QDateTime::currentMSecsSinceEpoch() - lastTrace > 1000) {
       lastTrace = QDateTime::currentMSecsSinceEpoch();
       qInfo().noquote() << "Vela Player: live subtitles: read" << readTotal << "bytes, buffer" << buf.size() << "eof" << eof << "FFmpeg state" << proc.state()
-                        << "available" << proc.bytesAvailable() << "position" << m_position.load() << "start" << bufStart;
+                        << "available" << proc.bytesAvailable() << "position" << job->position.load() << "start" << bufStart;
     }
-    const double j = m_jump.exchange(-1);
-    if (j >= 0) { open(j); pending.clear(); want = first; post([this]() { emit progressChanged(); }); continue; }
+    const double j = job->jump.exchange(-1);
+    if (j >= 0) { open(j); pending.clear(); want = first(); post(job, [](LiveSubs *o) { emit o->progressChanged(); }); continue; }
     // read what FFmpeg has
-    if (!eof) {
+    if (!eof && double(buf.size()) / RATE < std::max(want, longest)) {
       if (proc.bytesAvailable() == 0 && !proc.waitForReadyRead(100)) {
         if (proc.state() == QProcess::NotRunning && proc.bytesAvailable() == 0) {
+          if (partRead >= qint64(part - 1) * RATE * 2) { pending.clear(); read(partAt + double(partRead / 2) / RATE); continue; }   // (the next part)
           eof = true;
           if (trace) qInfo().noquote() << "Vela Player: live subtitles: FFmpeg ended after" << readTotal << "bytes, exit" << proc.exitCode() << proc.readAllStandardError().left(400);
         }
       }
-      const QByteArray got = proc.readAll(); readTotal += got.size();
+      const QByteArray got = proc.read(qint64(longest) * RATE * 2); readTotal += got.size(); partRead += got.size();
       QByteArray b = pending + got;
       const int n = int(b.size() / 2);
       buf.reserve(buf.size() + size_t(n));
@@ -372,16 +415,23 @@ void LiveSubs::worker(QString src, double from, QString modelPath, QString lang,
       for (int i = 0; i < n; i++) buf.push_back(float(s[i]) / 32768.0f);
       pending = b.mid(n * 2);
     }
-    const double len = double(buf.size()) / RATE;
-    if (len < want && !(eof && len > 0.5)) {
+    // #174: a piece at a time, also when there is much more: Whisper got minutes of sound at once, and said nothing until
+    // it had done them all
+    const double have = double(buf.size()) / RATE, len = std::min(have, want);
+    const bool last = eof && have <= want;
+    if (have < want && !(eof && have > 0.5)) {
       if (eof) std::this_thread::sleep_for(std::chrono::milliseconds(150));   // the end: wait for a seek or a stop
       continue;
     }
     // far enough ahead of playback: wait (FFmpeg pauses itself once its pipe is full)
-    if (bufStart > m_position.load() + ahead) { std::this_thread::sleep_for(std::chrono::milliseconds(200)); continue; }
+    if (bufStart > job->position.load() + ahead) { std::this_thread::sleep_for(std::chrono::milliseconds(200)); continue; }
 
     if (trace) qInfo().noquote() << "Vela Player: live subtitles: Whisper on" << len << "s";
-    if (whisper_full(ctx, p, buf.data(), int(buf.size())) != 0) continue;   // (aborted: a seek or a stop)
+    const auto t0 = std::chrono::steady_clock::now();
+    if (whisper_full(ctx, p, buf.data(), int(std::min(buf.size(), size_t(len * RATE)))) != 0) continue;   // (aborted: a seek or a stop)
+    if (testSlow > 0) for (int i = 0; i < testSlow * 20 && !job->stop && job->jump < 0; i++) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    took = known[modelPath] = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    if (job->stop) break;
     const int ns = whisper_full_n_segments(ctx);
     if (qEnvironmentVariableIsSet("VLCR_WHISPER_LOG")) qInfo().noquote() << "Vela Player: live subtitles:" << len << "s of sound from" << bufStart << "s:" << ns << "segments";
     struct Seg { double s, e; QString text; };
@@ -417,12 +467,12 @@ void LiveSubs::worker(QString src, double from, QString modelPath, QString lang,
     // keep what ends a second before the end of the piece; the rest (a sentence cut off) is done again with what follows
     double cut = len;
     size_t keep = segs.size();
-    if (!eof && len < longest) {
+    if (!last && (len < longest || segs.size() > 1)) {
       keep = 0;
       for (size_t i = 0; i < segs.size(); i++) if (segs[i].e <= len - 1.0) keep = i + 1;
       if (keep < segs.size()) {
-        if (keep == 0) { want = len + 5; continue; }   // one long sentence so far: read more first
-        cut = segs[keep - 1].e;
+        if (keep == 0 && len < longest) { want = std::min(longest, len + 5); continue; }   // one long sentence so far: read more first
+        if (keep == 0) keep = segs.size(); else cut = segs[keep - 1].e;
       }
     }
     QVariantList out;
@@ -431,14 +481,21 @@ void LiveSubs::worker(QString src, double from, QString modelPath, QString lang,
     const size_t drop = std::min(buf.size(), size_t(cut * RATE));
     buf.erase(buf.begin(), buf.begin() + std::ptrdiff_t(drop));
     bufStart += double(drop) / RATE;
-    m_doneUntil = bufStart;
-    want = chunk;
-    post([this, out]() { if (!out.isEmpty()) emit segments(out); emit progressChanged(); });
+    job->doneUntil = bufStart;
+    want = took > slow ? longest : 15;
+    post(job, [out](LiveSubs *o) { if (!out.isEmpty()) emit o->segments(out); emit o->progressChanged(); });
+    // #174: playback is past what is done: go on where it will be when the next piece is ready. (Once is no wonder with a
+    // slow model: it only just began.) Again and again: it can't keep up
+    if (const double pos = job->position; !eof && pos > bufStart + 1) {
+      if (++late == 3) post(job, [](LiveSubs *o) { emit o->tooSlow(); });
+      open(pos + std::min(took * 1.1, 60.0)); pending.clear(); want = longest;
+      if (trace) qInfo().noquote() << "Vela Player: live subtitles: behind, a piece takes" << took << "s: on from" << bufStart;
+    }
   }
   if (trace) qInfo().noquote() << "Vela Player: live subtitles: worker done";
   if (proc.state() != QProcess::NotRunning) { proc.kill(); proc.waitForFinished(2000); }
   whisper_free(ctx);
 #else
-  Q_UNUSED(src) Q_UNUSED(from) Q_UNUSED(modelPath) Q_UNUSED(lang) Q_UNUSED(translate)
+  Q_UNUSED(job) Q_UNUSED(src) Q_UNUSED(from) Q_UNUSED(modelPath) Q_UNUSED(lang) Q_UNUSED(translate)
 #endif
 }

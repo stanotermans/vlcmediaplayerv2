@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(velaplayer VERSION 3.2.56 LANGUAGES C CXX)
+project(velaplayer VERSION 3.2.61 LANGUAGES C CXX)
 if(APPLE)
   enable_language(OBJC OBJCXX)   # (here: whisper.cpp's Metal code needs them, and languages must be enabled at the top)
 endif()
@@ -153,7 +153,7 @@ if(ANDROID)
     QT_ANDROID_EXTRA_LIBS "${VLCR_ANDROID_LIBS}"
     QT_QML_IMPORT_PATH "${CMAKE_CURRENT_BINARY_DIR}")   # (androiddeployqt finds our VLCR module there)
 elseif(WIN32)
-  target_link_libraries(vlcr PRIVATE user32 crypt32 runtimeobject dbghelp dwmapi comctl32 advapi32 dxgi)   # (dxgi: the screen's refreshes, #140)
+  target_link_libraries(vlcr PRIVATE user32 crypt32 runtimeobject dbghelp dwmapi comctl32 advapi32 dxgi winmm ole32)   # (dxgi: the screen's refreshes, #140)
 elseif(APPLE)
   target_link_libraries(vlcr PRIVATE "-framework IOKit" "-framework CoreFoundation")   # keeping the screen on (#61)
   # #108: the system's window buttons, Now Playing and the menu bar

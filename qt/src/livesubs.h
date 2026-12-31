@@ -11,6 +11,7 @@
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <mutex>
 
@@ -49,7 +50,8 @@ public:
   double speed() const { return m_speed; }
   QString downloadState() const { return m_state; }
   bool running() const { return m_running; }
-  double doneUntil() const { return m_doneUntil.load(); }
+  double doneUntil() const { return m_job ? m_job->doneUntil.load() : 0; }
+  static bool pending();                                 // #174: Whisper still finishes a piece after a stop (at the end of Vela: don't wait for it)
   int modelsVersion() const { return m_modelsVersion; }
   QString backend() const { return m_backend; }
   bool usingGpu() const { return m_usingGpu; }
@@ -73,9 +75,22 @@ signals:
   void progressChanged();
   void backendChanged();
   void error(const QString &text);
+  void tooSlow();                                        // #174: this model can't keep up with what plays
   void cleared();                                        // started again somewhere else: earlier text stays valid, this only tells the interface
 private:
-  void worker(QString src, double from, QString modelPath, QString lang, bool translate);
+  // #174: one run of the worker. It stands on its own: Whisper only stops between pieces, with a large model after many
+  // seconds, and nothing waits for that. What a stopped run still says is not heard
+  struct Job {
+    std::atomic<bool> stop{ false };
+    std::atomic<double> position{ 0 };   // playback, seconds
+    std::atomic<double> jump{ -1 };      // a seek outside what is done: start again here
+    std::atomic<double> doneUntil{ 0 };  // (written by the worker)
+    std::atomic<double> runStart{ 0 };   // where this run began
+    std::mutex lock;
+    LiveSubs *owner = nullptr;           // (under the lock: null once LiveSubs is gone)
+  };
+  static void worker(std::shared_ptr<Job> job, QString src, double from, QString modelPath, QString lang, bool translate);
+  static void post(const std::shared_ptr<Job> &job, std::function<void(LiveSubs *)> fn);   // fn in the interface's thread, if this run is still the one
   void setRunning(bool on);
   void setBackend(const QString &name, bool gpu);
   void fetch();                          // the download, from where the .part file ends
@@ -98,11 +113,8 @@ private:
   bool m_running = false;
   QString m_backend;
   bool m_usingGpu = false;
-  std::atomic<double> m_doneUntil{ 0 };  // (written by the worker)
-  std::atomic<double> m_runStart{ 0 };   // where this run began
-  QThread *m_thread = nullptr;          // (a QThread: QProcess needs Qt's own thread there, on macOS it hung in a bare std::thread)
   QThread *m_probeThread = nullptr;     // lazy off-thread backend probe for Settings UI
-  std::atomic<bool> m_stop{ false };
-  std::atomic<double> m_position{ 0 };   // playback, seconds
-  std::atomic<double> m_jump{ -1 };      // a seek outside what is done: start again here
+  std::shared_ptr<Job> m_job;
+  double m_lastPos = 0;                 // #174: the last place playback told, and when: a leap is a seek, going on is not
+  QElapsedTimer m_lastAt;
 };

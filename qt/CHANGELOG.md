@@ -1,3 +1,20 @@
+## 3.2.61
+- 💬 **Live subtitles with a large model** (#174): Large v3 Turbo could go on for minutes without a single line. Whisper got far too much sound at once, and when it fell behind, every piece was given up for a new one before it was done. It now works in short pieces, finishes them, and goes on where the video is. When a model can't keep up with your computer, Vela says so.
+- ⚡ **Turning live subtitles off works at once** (#174). Vela stood still until Whisper had finished its piece, which could take many seconds.
+- 🎤 **Karaoke for music** (#178): an `.ass` or `.ssa` file with karaoke times next to a song, with the same name, opens in the lyrics view, and each syllable lights up as it is sung. When there is also a `.lrc` file, the karaoke file is used.
+
+## 3.2.59
+- 🖼️ **Picture-in-picture has the shape of the new video** (#143) when you open it again after going from a wide video to a tall one or back. The window was right, but the picture and the buttons in it were still laid out for the video before.
+- 🪟 **Maximising and restoring the window is clean** (#143) on Windows: the small window's picture and control bar stayed in the top left corner for a moment while the window grew, and a corner of the large picture could flash when it shrank.
+- ◀️ **An arrow at the bottom of the sidebar** (#143) shows the names of the views, or only their icons.
+- 🏠 **Videos and Music open at their first page** (#143) when you click them, not in the folder you were in. Back still goes to that folder.
+- 👆 **The folder names above the library** (#143) show the hand cursor and light up when you point at them, and in a narrow window you see the folder you are in instead of the first ones.
+- 📂 **A list in which no file can be played** now always stops after one round (#177). Now and then Vela went through the list again and repeated the message.
+
+## 3.2.57
+- 🖱️ **The mini player keeps the mouse to itself**: a click beside its buttons went to the video under it, and that video's label could come up over the play and close buttons, which then did nothing.
+- 🎧 **Earphones connected to two devices can go over to the other one** (#180): on Windows, Vela kept a silent sound stream open from the start, for the pixel cat's meow, so for the earphones the computer never stopped playing.
+
 ## 3.2.56
 - 📺 **Play a TV channel in a new window** (#168): in the right-click menu of a channel, as for videos. In the new window it is still a channel, with its name, favorites and the next and previous channel.
 - 🕒 **The time is right beside the timeline** (#168) on both sides; the video quality is now to the right of it.

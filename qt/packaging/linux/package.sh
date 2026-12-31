@@ -24,12 +24,9 @@ install -Dm755 build-linux/vela-player "$AD/usr/bin/vela-player"
 install -Dm644 packaging/linux/vela-player.desktop "$AD/usr/share/applications/vela-player.desktop"
 install -Dm644 assets/icon-512.png "$AD/usr/share/icons/hicolor/512x512/apps/vela-player.png"
 # X11 (on Wayland desktops through XWayland)
-# (the shared whisper and ggml libraries are in build-linux/bin, where the copy in the AppDir does not look)
 LD_LIBRARY_PATH="$PWD/build-linux/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" QML_SOURCES_PATHS=qml QMAKE="$QT/bin/qmake" linuxdeploy --appdir "$AD" --plugin qt
 # #132: copy dynamically loaded ggml backends after linuxdeploy so libvulkan.so.1 is not bundled from the build host
 for f in build-linux/bin/libggml-cpu*.so build-linux/bin/libggml-vulkan*.so; do [ -e "$f" ] && cp -a "$f" "$AD/usr/lib/"; done
-echo "== whisper, ggml and vulkan in the package"; ls -la "$AD/usr/lib" | grep -iE "whisper|ggml|vulkan"
-for f in "$AD/usr/bin/vela-player" "$AD"/usr/lib/libwhisper* "$AD"/usr/lib/libggml*; do echo "$f"; readelf -d "$f" | grep -E "NEEDED.*(ggml|whisper|vulkan)|RUNPATH|RPATH" || true; done
 # #84: Qt's GTK 3 and XDG portal themes, so GNOME (and others) get their own file and folder dialogs; Qt picks gtk3 on
 # GNOME itself (the GTK libraries are the system's)
 mkdir -p "$AD/usr/plugins/platformthemes"
