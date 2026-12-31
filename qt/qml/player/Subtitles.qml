@@ -241,6 +241,7 @@ QtObject {
     target: sb.live
     function onSegments(list) { sb.addLive(list); }
     function onError(text) { sb.osd(text); }
+    function onTooSlow() { sb.osd(qsTr("This model is too slow for this computer: some lines will be missing. A smaller one does better.")); }   // #174
   }
   property Connections livePos: Connections {
     target: sb.player

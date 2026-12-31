@@ -1,4 +1,6 @@
-## 3.2.60
+## 3.2.61
+- 💬 **Live subtitles with a large model** (#174): Large v3 Turbo could go on for minutes without a single line. Whisper got far too much sound at once, and when it fell behind, every piece was given up for a new one before it was done. It now works in short pieces, finishes them, and goes on where the video is. When a model can't keep up with your computer, Vela says so.
+- ⚡ **Turning live subtitles off works at once** (#174). Vela stood still until Whisper had finished its piece, which could take many seconds.
 - 🎤 **Karaoke for music** (#178): an `.ass` or `.ssa` file with karaoke times next to a song, with the same name, opens in the lyrics view, and each syllable lights up as it is sung. When there is also a `.lrc` file, the karaoke file is used.
 
 ## 3.2.59

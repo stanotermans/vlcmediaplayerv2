@@ -327,6 +327,17 @@ def video_shape(c):   # #89: with "resize window to the video" on, a resized win
     c.near('ratio', 563, 25)   # (640x360)
 
 @test
+def live_slow(c):   # #174: a Whisper model that can't keep up (every piece takes 8 s longer, at 4x speed): still lines, a word about it, and off at once; then on again
+    models = os.environ.get('VLCR_WHISPER_MODELS', ''); src = os.path.join(A.media, 'extra', 'speech.wav')
+    if not A.ffmpeg or not os.path.exists(os.path.join(models, 'ggml-tiny.bin')): return c.ok(True, 'no Whisper model given (VLCR_WHISPER_MODELS): skipped')
+    f = os.path.join(OUT, c.name + '.wav'); subprocess.run([A.ffmpeg, '-v', 'error', '-y', '-stream_loop', '40', '-i', src, '-t', '330', '-ac', '1', '-ar', '16000', f], check=True)
+    c.vals, _ = run(c.name, ['set:liveModel="tiny"', 'set:liveLang="en"', f'playfile:{f}', 'wait:1500', 'log:(pb.ab = { a: null, b: null, slow: 0 }, sb.live.tooSlow.connect(() => { pb.ab.slow++ }), "hook")', 'log:(player.rate = 4, sb.startLive(), "on=" + sb.liveOn)',
+                             'until:60000:pb.ab.slow > 0', 'log:"slow=" + pb.ab.slow + " " + ((sb.cues || []).length > 2)', 'log:(player.rate = 1, pb.ab.t = Date.now(), sb.toggleLive(), "off=" + sb.live.running + " " + (Date.now() - pb.ab.t < 500))',
+                             'log:(sb.startLive(), "again=" + sb.live.running)', 'wait:1500', 'log:(sb.toggleLive(), "end=" + sb.live.running)'],
+                    extra_env={'VLCR_WHISPER_MODELS': models, 'VLCR_WHISPER_CPU': '1', 'VLCR_TEST_WHISPER_SLOW': '8'})
+    c.eq('on', 'true'); c.eq('slow', '1 true'); c.eq('off', 'false true'); c.eq('again', 'true'); c.eq('end', 'false')
+
+@test
 def live_shape(c):   # #89: while the window is resized it keeps the video's shape (Windows: WM_SIZING; Linux: our own edges)
     ratio = lambda s, f=1: f'Math.round(({s}.height - (win.height - playerView.height) * {f}) / ({s}.width - (win.width - playerView.width) * {f}) * 1000)'
     steps = ['set:fitWindow=true', 'size:1000x500'] + PLAY('video.mp4', 1500) + [
