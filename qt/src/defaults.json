@@ -82,6 +82,7 @@
   "maxQuality": 0,
   "autoCrop": false,
   "cardInfo": true,
+  "holidays": true,
   "readAloud": false,
   "readVoice": "",
   "readRate": 0,

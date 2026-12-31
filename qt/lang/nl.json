@@ -1162,5 +1162,16 @@
   "Decodes video on the graphics card instead of the processor: much less work for 4K and HEVC films, so a laptop stays cooler and quieter. Automatic uses Direct3D 11 (DXVA2 on older systems). Off: only the processor, for a graphics driver that shows a wrong picture. Applies at once. On Linux, Automatic uses the processor: choose VA-API to decode on the graphics card.": "Decodeert video op de grafische kaart in plaats van de processor: veel minder werk bij 4K- en HEVC-films, dus een laptop blijft koeler en stiller. Automatisch gebruikt Direct3D 11 (DXVA2 op oudere systemen). Uit: alleen de processor, voor een grafisch stuurprogramma dat een verkeerd beeld geeft. Werkt meteen. Op Linux gebruikt Automatisch de processor: kies VA-API om op de grafische kaart te decoderen.",
   "How many lines high the new video is. 1080p and 720p look sharp on a laptop or TV; 480p and 360p are fine on a phone and in chats; 240p and 144p are only for the smallest files (the picture gets blurry). The size after each is an estimate, from a short trial of this video.": "Hoeveel lijnen hoog de nieuwe video is. 1080p en 720p zijn scherp op een laptop of tv; 480p en 360p zijn prima op een telefoon en in chats; 240p en 144p zijn alleen voor de kleinste bestanden (het beeld wordt wazig). De grootte erachter is een schatting, op basis van een korte proef met deze video.",
   "Removes the comb lines of interlaced video (old TV recordings, DVDs). Automatic only does it for interlaced video; Off saves processing power.": "Verwijdert de kamlijnen van geïnterlinieerde video (oude tv-opnamen, dvd's). Automatisch doet dat alleen bij geïnterlinieerde video; Uit spaart rekenkracht.",
-  "Beginning": "Begin"
+  "Beginning": "Begin",
+  "Holidays": "Feestdagen",
+  "On days such as New Year, Easter, Halloween and Christmas, the pixel cat dresses up and sits in the library while nothing plays. Click it to see more.": "Op dagen zoals Nieuwjaar, Pasen, Halloween en Kerst verkleedt de pixelkat zich en zit hij in de bibliotheek zolang er niets speelt. Klik erop om meer te zien.",
+  "Almost the new year!": "Bijna nieuwjaar!",
+  "Happy New Year!": "Gelukkig nieuwjaar!",
+  "Happy Valentine's Day!": "Fijne Valentijnsdag!",
+  "Happy Easter!": "Vrolijk Pasen!",
+  "Happy King's Day!": "Fijne Koningsdag!",
+  "Happy Halloween!": "Fijne Halloween!",
+  "Happy Sinterklaas!": "Fijne Sinterklaas!",
+  "Merry Christmas!": "Vrolijk kerstfeest!",
+  "Boo!": "Boe!"
 }

@@ -29,6 +29,7 @@ Column {
     SettingRow { label: "Show thumbnails"; Toggle { path: "showThumbs" } }
     SettingRow { label: "Show details when pointing at a file"; info: "The whole title with the length, size and date, after the mouse rests on a file in the library."; Toggle { path: "cardInfo" } }   // #168
     SettingRow { label: "Dim watched items"; Toggle { path: "dimWatched" } }
+    SettingRow { label: "Holidays"; info: "On days such as New Year, Easter, Halloween and Christmas, the pixel cat dresses up and sits in the library while nothing plays. Click it to see more."; Toggle { path: "holidays" } }
   }
   Section {
     title: "Music player"

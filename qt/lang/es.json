@@ -1162,5 +1162,16 @@
   "Decodes video on the graphics card instead of the processor: much less work for 4K and HEVC films, so a laptop stays cooler and quieter. Automatic uses Direct3D 11 (DXVA2 on older systems). Off: only the processor, for a graphics driver that shows a wrong picture. Applies at once. On Linux, Automatic uses the processor: choose VA-API to decode on the graphics card.": "Decodifica el vídeo en la tarjeta gráfica en vez del procesador: mucho menos trabajo en películas 4K y HEVC, así que un portátil se calienta menos y hace menos ruido. Automático usa Direct3D 11 (DXVA2 en sistemas antiguos). Desactivado: solo el procesador, para un controlador gráfico que muestra mal la imagen. Se aplica al momento. En Linux, Automático usa el procesador: elige VA-API para decodificar en la tarjeta gráfica.",
   "How many lines high the new video is. 1080p and 720p look sharp on a laptop or TV; 480p and 360p are fine on a phone and in chats; 240p and 144p are only for the smallest files (the picture gets blurry). The size after each is an estimate, from a short trial of this video.": "Cuántas líneas de alto tiene el vídeo nuevo. 1080p y 720p se ven nítidos en un portátil o un televisor; 480p y 360p van bien en un móvil y en chats; 240p y 144p son solo para los archivos más pequeños (la imagen queda borrosa). El tamaño que aparece al lado es una estimación, a partir de una breve prueba con este vídeo.",
   "Removes the comb lines of interlaced video (old TV recordings, DVDs). Automatic only does it for interlaced video; Off saves processing power.": "Elimina las líneas de peine del vídeo entrelazado (grabaciones antiguas de TV, DVD). Automático solo lo hace con vídeo entrelazado; Desactivado ahorra potencia de cálculo.",
-  "Beginning": "Inicio"
+  "Beginning": "Inicio",
+  "Holidays": "Días festivos",
+  "On days such as New Year, Easter, Halloween and Christmas, the pixel cat dresses up and sits in the library while nothing plays. Click it to see more.": "En días como Año Nuevo, Pascua, Halloween y Navidad, el gato de píxeles se disfraza y se sienta en la biblioteca mientras no se reproduce nada. Haz clic en él para ver más.",
+  "Almost the new year!": "¡Casi es Año Nuevo!",
+  "Happy New Year!": "¡Feliz Año Nuevo!",
+  "Happy Valentine's Day!": "¡Feliz San Valentín!",
+  "Happy Easter!": "¡Felices Pascuas!",
+  "Happy King's Day!": "¡Feliz Día del Rey!",
+  "Happy Halloween!": "¡Feliz Halloween!",
+  "Happy Sinterklaas!": "¡Feliz San Nicolás!",
+  "Merry Christmas!": "¡Feliz Navidad!",
+  "Boo!": "¡Bu!"
 }

@@ -51,6 +51,7 @@ public:
   // 0 let Windows decide, 1 power saving, 2 high performance. exe: another program's path (testing)
   Q_INVOKABLE bool setGpuPreference(int pref, const QString &exe = QString()) const;
   Q_INVOKABLE int gpuPreference(const QString &exe = QString()) const;
+  Q_INVOKABLE QString testDate() const { return qEnvironmentVariable("VLCR_TEST_DATE"); }   // testing: the date for the holidays
   Q_INVOKABLE static void testLog(const QString &line);   // testing: a line in VLCR_LOG
   Q_INVOKABLE void fileFacts(const QString &path);          // its size and date, read in the background → factsRead (#168)
   Q_INVOKABLE QString withoutPassword(const QString &link) const;   // #177: ftp://name:password@server/… → ftp://name@server/…

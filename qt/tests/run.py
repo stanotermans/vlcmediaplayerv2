@@ -79,7 +79,7 @@ def run(name, steps, extra_env=None, profile=None, _again=0):
     if os.path.exists(log): os.remove(log)
     ms = 1500 + sum(int(s[5:]) if s.startswith('wait:') else 60 if s.startswith('set:') else 500 for s in steps)
     extra = sum(int(s.split(':')[1]) for s in steps if s.startswith('until:'))   # (the longest those may take; the app quits after its last step)
-    env = dict(os.environ, VLCR_USER_DATA=prof, VLCR_FOLDER=MEDIA, VLCR_NO_IMPORT='1', VLCR_LOG=log,
+    env = dict(os.environ, VLCR_TEST_DATE='2026-03-03T12:00:00', VLCR_USER_DATA=prof, VLCR_FOLDER=MEDIA, VLCR_NO_IMPORT='1', VLCR_LOG=log,
                VLCR_OPEN=';'.join(['set:language="en"', 'set:volume=0', 'set:cleanTitles=false'] + steps),   # (cleanTitles: the tests know files by their names)   # (volume 0: the test tones are no fun to hear)
                VLCR_SHOT=os.path.join(OUT, name, 'shot.png'), VLCR_SHOT_MS=str(ms))
     for k, v in (('VLCR_VLC', A.vlc), ('VLCR_FFMPEG', A.ffmpeg), ('VLCR_SOUNDFONT', A.soundfont)):
@@ -325,6 +325,22 @@ def video_shape(c):   # #89: with "resize window to the video" on, a resized win
     c.vals, _ = run(c.name, ['set:fitWindow=true', 'size:1000x500'] + PLAY('video.mp4', 1500) + ['size:1000x900', 'wait:1200',
                     'log:"ratio=" + Math.round(playerView.height / playerView.width * 1000)'])
     c.near('ratio', 563, 25)   # (640x360)
+
+@test
+def holidays(c):   # the pixel cat dresses up: which day is which holiday, only while nothing plays, and off with the setting
+    days = {'2026-12-31': 'newyear', '2027-01-01': 'newyear', '2027-01-02': '', '2027-02-14': 'valentine', '2027-03-28': 'easter', '2027-03-29': 'easter', '2027-03-30': '',
+            '2024-03-31': 'easter', '2038-04-25': 'easter', '2027-10-24': '', '2027-10-25': 'halloween', '2027-10-31': 'halloween', '2027-12-17': '', '2027-12-18': 'christmas', '2027-12-26': 'christmas', '2027-12-27': ''}
+    dutch = {'2027-04-27': 'kingsday', '2025-04-26': 'kingsday', '2025-04-27': '', '2027-12-05': 'sinterklaas'}   # (2025: the 27th was a Sunday)
+    at = lambda d, nl: f'Holidays.at(new Date("{d}T12:00:00"), {nl})'
+    c.vals, _ = run(c.name, ['log:"none=" + Holidays.key + holidayCat.visible']
+        + ['log:"days=" + [' + ','.join(at(d, 'false') for d in days) + '].join()', 'log:"dutch=" + [' + ','.join(at(d, 'true') for d in dutch) + '].join()', 'log:"notdutch=" + [' + ','.join(at(d, 'false') for d in dutch) + '].join()']
+        + ['log:(Holidays.testDate("2027-12-25T12:00:00"), "xmas=" + Holidays.key + " " + holidayCat.visible)', 'log:(win.showPlayer(), "in=" + win.inPlayer)', 'wait:900', 'log:"stage=" + playerView.holidayStage.active + " " + (playerView.holidayStage.t > 0.3) + " " + !!playerView.pixelCat.hat',
+           'log:(playerView.pixelCat.play(), "trick=" + playerView.pixelCat.trick)', 'wait:2600', 'log:"done=" + playerView.pixelCat.trick', 'log:(Holidays.testDate("2026-12-31T23:59:50"), "count=" + (Holidays.countdown > 0 && Holidays.countdown <= 10))',
+           'until:14000:Holidays.now.getDate() === 1', 'log:"next=" + Holidays.key + " " + Holidays.countdown + " " + Holidays.greeting', 'view:videos', 'log:(win.showBrowser(), "cat=" + holidayCat.visible)']
+        + PLAY('video.mp4', 600) + ['log:"plays=" + playerView.holidayStage.active + " " + holidayCat.visible', 'log:(pb.stop(), "stopped=" + holidayCat.visible)', 'set:holidays=false', 'log:"off=" + Holidays.key + holidayCat.visible'])
+    c.eq('none', 'false'); c.eq('days', ','.join(days.values())); c.eq('dutch', ','.join(dutch.values())); c.eq('notdutch', ',,,')
+    c.eq('xmas', 'christmas true'); c.eq('stage', 'true true true'); c.eq('trick', 'holiday'); c.eq('done', ''); c.eq('count', 'true')
+    c.eq('next', 'newyear 0 Happy New Year!'); c.eq('cat', 'true'); c.eq('plays', 'false false'); c.eq('stopped', 'true'); c.eq('off', 'false')
 
 @test
 def live_slow(c):   # #174: a Whisper model that can't keep up (every piece takes 8 s longer, at 4x speed): still lines, a word about it, and off at once; then on again

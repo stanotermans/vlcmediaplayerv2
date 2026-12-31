@@ -1,3 +1,6 @@
+## 3.2.62
+- 🎉 **The pixel cat celebrates**: on New Year, Valentine's Day, Easter, Halloween and Christmas it dresses up and sits in the corner of the library while nothing plays. Click it for a screen with fireworks, hearts, eggs, bats or snow, and click it there for a new trick. On New Year's Eve it counts down the last minute. In Dutch it also celebrates King's Day and Sinterklaas. It never shows over your video or music, uses only your computer's date, and can be turned off in **Settings → Interface → Holidays**.
+
 ## 3.2.61
 - 💬 **Live subtitles with a large model** (#174): Large v3 Turbo could go on for minutes without a single line. Whisper got far too much sound at once, and when it fell behind, every piece was given up for a new one before it was done. It now works in short pieces, finishes them, and goes on where the video is. When a model can't keep up with your computer, Vela says so.
 - ⚡ **Turning live subtitles off works at once** (#174). Vela stood still until Whisper had finished its piece, which could take many seconds.

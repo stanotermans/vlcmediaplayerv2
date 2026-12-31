@@ -19,6 +19,7 @@ Rectangle {
   readonly property bool hideCursor: false
   color: showVideo ? "#000000" : Theme.stage
   property alias pixelCat: pixelCat   // testing
+  property alias holidayStage: holidayStage
   clip: true
 
   // ---------- #78: 360° video: drag to look around, the wheel zooms (VLC's own default view: 80°) ----------
@@ -225,6 +226,11 @@ Rectangle {
       // #83: decoded at the size it is shown (the screen's pixels), from the cover in its own size
       Image { anchors.fill: parent; source: root.visible && root.audio ? root.art : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true
               sourceSize.width: Math.min(4096, Math.ceil(width * Screen.devicePixelRatio)) }
+    }
+    HolidayStage {   // around the cat on a holiday, while nothing plays
+      id: holidayStage
+      anchors.fill: parent
+      active: visible && !root.it && Window.visibility !== Window.Hidden && Window.visibility !== Window.Minimized
     }
     PixelCat {
       id: pixelCat

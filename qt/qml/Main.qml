@@ -1274,6 +1274,18 @@ C.ApplicationWindow {
         z: 4
       }
 
+      PixelCat {   // on a holiday: dressed up in the corner of the library while nothing plays; a click opens the player's screen with it
+        id: holidayCat
+        visible: Holidays.key !== "" && !win.inPlayer && !win.current && !body.bare && win.selectedItems.length === 0 && main.width > 240
+        width: win.phone ? 46 : 56
+        anchors { right: parent.right; bottom: parent.bottom; rightMargin: 26; bottomMargin: 10 }
+        z: 3
+        bubble: Holidays.countdown || ""
+        Accessible.role: Accessible.Button; Accessible.name: Holidays.greeting
+        MouseArea { id: hca; anchors.fill: parent; anchors.topMargin: -20; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.showPlayer() }
+        Tip { text: Holidays.greeting; show: hca.containsMouse }
+      }
+
       UpdateBanner {
         id: updateBanner
         anchors { right: parent.right; bottom: parent.bottom; margins: 16 }
