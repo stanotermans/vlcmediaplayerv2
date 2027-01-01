@@ -21,6 +21,7 @@ public:
   Q_INVOKABLE QVariant get(const QString &path) const;
   Q_INVOKABLE void set(const QString &path, const QVariant &value);
   Q_INVOKABLE void reset(const QString &path);
+  Q_INVOKABLE QStringList resetAll();   // #157; returns what changed
   Q_INVOKABLE QVariant defaultValue(const QString &path) const;
 signals:
   void changed(const QString &path);

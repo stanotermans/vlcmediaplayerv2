@@ -61,6 +61,24 @@ void Settings::set(const QString &path, const QVariant &value) {
   m_saveTimer.start();
 }
 void Settings::reset(const QString &path) { set(path, defaultValue(path)); }
+// #157: everything back to how a fresh Vela has it, except what the user put in (folders, addresses, fonts, own presets,
+// the model they downloaded), where the windows are, how loud it is (a jump to the default could startle) and what Vela
+// keeps for itself
+QStringList Settings::resetAll() {
+  static const QStringList keep{ "mediaFolders", "networkHistory", "customFonts", "vfPresets", "liveModel", "winRect", "winMaximized", "pipRect", "volume",
+                                 "onboarded", "lastVersion", "importedV2", "lastUpdateCheck", "skipVersion", "extStations" };
+  QVariantMap now = m_defaults;
+  for (const QString &k : keep) { if (m_values.contains(k)) now[k] = m_values[k]; else now.remove(k); }
+  now["skipMode"] = "files";   // (empty in the defaults: Main.qml fills it in at the start, from the older skipButtons)
+  QStringList changedKeys;
+  for (auto it = now.cbegin(); it != now.cend(); ++it) if (m_values.value(it.key()) != it.value()) changedKeys << it.key();
+  for (auto it = m_values.cbegin(); it != m_values.cend(); ++it) if (!now.contains(it.key())) changedKeys << it.key();
+  if (changedKeys.isEmpty()) return {};
+  m_values = now;
+  for (const QString &k : std::as_const(changedKeys)) emit changed(k);   // (all of them are back before the first one tells)
+  m_saveTimer.start();
+  return changedKeys;
+}
 void Settings::save() {
   m_store.write(m_file, QJsonObject::fromVariantMap(m_values), QJsonDocument::Indented);
 }

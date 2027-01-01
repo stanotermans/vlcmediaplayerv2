@@ -452,6 +452,18 @@ C.ApplicationWindow {
     dialog("dialogs/Ask.qml", { title: title, text: qsTr(text), okLabel: ok }, v => { if (v) fn(); });
   }
   function removeFolder(f) { Settings.set("mediaFolders", (Settings.values.mediaFolders || []).filter(x => x !== f)); nav.dir = ({}); }
+  // #157: Settings → General. Always asks, also with the confirmations off: it can't be undone
+  property var resetAsk: null   // (the question, while it shows)
+  function resetSettings() {
+    resetAsk = dialog("dialogs/Ask.qml", { title: "Reset all settings?", okLabel: "Reset",
+      text: qsTr("Every setting goes back to its default, also the shortcuts, the theme and the language. Your library, playlists, media folders, playback positions and own presets stay. This cannot be undone.") }, v => {
+      resetAsk = null;
+      if (!v) return;
+      const ch = Settings.resetAll();
+      sideHidden = false; quick.vpreset = quick.spreset = "";
+      osd(["uiScale", "passthrough", "vlcArgs"].some(k => ch.indexOf(k) >= 0) ? qsTr("All settings reset. Restart the app to apply everything.") : qsTr("All settings reset"));
+    });
+  }
   function resetVideoFilters() { const vf = Settings.defaultValue("vf"); Settings.set("vf", vf); }
   function shortcuts() { dialog("dialogs/Shortcuts.qml", { pb: pb }); }
   // Make Vela Player the app that opens videos and music. The system decides how (System.setDefaultPlayer); the

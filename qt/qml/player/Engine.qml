@@ -108,8 +108,9 @@ QtObject {
   // #126: a change of these settings applies to what is playing at once (opened again from where it is)
   property Connections settingsWatch: Connections {
     target: Settings
-    function onChanged(p) { if (["deinterlace", "audioOnly", "powerSave", "hwDecode"].indexOf(p) >= 0 && ctl.current) ctl.player.reopen(options(ctl.current.src)); }
+    function onChanged(p) { if (["deinterlace", "audioOnly", "powerSave", "hwDecode"].indexOf(p) >= 0 && ctl.current) Qt.callLater(en.openAgain); }   // (once, when several change together: #157)
   }
+  function openAgain() { if (ctl.current) ctl.player.reopen(options(ctl.current.src)); }
   property string softFor: ""              // the file that is decoded on the processor whatever the setting says (#174, #171)
   function hwOn(src) {
     const hw = Settings.values.hwDecode || "auto";

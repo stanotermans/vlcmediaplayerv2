@@ -1175,5 +1175,13 @@
   "Happy Halloween!": "Fijne Halloween!",
   "Happy Sinterklaas!": "Fijne Sinterklaas!",
   "Merry Christmas!": "Vrolijk kerstfeest!",
-  "Boo!": "Boe!"
+  "Boo!": "Boe!",
+  "Reset": "Herstellen",
+  "Reset…": "Herstellen…",
+  "Reset all settings": "Alle instellingen herstellen",
+  "Reset all settings?": "Alle instellingen herstellen?",
+  "All settings reset": "Alle instellingen hersteld",
+  "All settings reset. Restart the app to apply everything.": "Alle instellingen hersteld. Start de app opnieuw om alles toe te passen.",
+  "Your library, playlists, media folders, playback positions and own presets stay.": "Je bibliotheek, afspeellijsten, mediamappen, afspeelposities en eigen voorinstellingen blijven staan.",
+  "Every setting goes back to its default, also the shortcuts, the theme and the language. Your library, playlists, media folders, playback positions and own presets stay. This cannot be undone.": "Elke instelling gaat terug naar de standaard, ook de sneltoetsen, het thema en de taal. Je bibliotheek, afspeellijsten, mediamappen, afspeelposities en eigen voorinstellingen blijven staan. Dit kan niet ongedaan worden gemaakt."
 }

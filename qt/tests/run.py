@@ -292,6 +292,23 @@ def settings_kept(c):   # settings and positions survive a restart
     c.eq('accent', '#3b82f6'); c.eq('jump', 30); c.near('pos', 6, 1)
 
 @test
+def reset_settings(c):   # #157: "Reset all settings" asks first (also with the confirmations off), puts every setting back and leaves what the user made alone; kept after a restart
+    BTN = '(function q(o) { return o.objectName === "resetAll" ? o : Array.from(o.children).map(q).find(x => x) || null })(settingsWin.contentItem)'
+    SET = ['set:theme="light"', 'set:jump=30', 'set:confirmDialogs=false', 'set:vf.hue=40', 'set:keys={"mute":["X"]}', 'set:leftClick="none"', 'set:skipMode="skip"', 'set:sideHidden=true', 'set:audioDelay=300', 'set:eqOn=true', 'set:hwDecode="off"', 'set:powerSave=true',
+           'set:networkHistory=["http://a.test/x"]', 'set:vfPresets={"Mine":{"hue":3}}', 'set:liveModel="small"', 'set:volume=0.01']
+    SHOW = lambda k: 'log:"%s=" + JSON.stringify([Settings.values.theme, Settings.values.jump, Settings.values.confirmDialogs, Settings.values.vf.hue, Settings.values.keys, Settings.values.leftClick ?? null, Settings.values.skipMode, sideHidden, Settings.values.audioDelay, Settings.values.eqOn, Settings.values.hwDecode, Settings.values.powerSave])' % k
+    KEPT = lambda k: 'log:"%s=" + JSON.stringify([Settings.values.networkHistory, Settings.values.vfPresets, Settings.values.liveModel, Settings.values.volume, (Settings.values.mediaFolders || []).length, library.playlists.some(p => p.name === "Mine")])' % k
+    steps = ['log:(library.createPlaylist("Mine", [], ""), "x")'] + SET + ['log:(win.sideHidden = true, "x")'] + PLAY('video.mp4', 1500) + ['settings:general', 'wait:600',
+             f'log:({BTN}.clicked(), "x")', 'wait:400', 'log:"asks=" + !!resetAsk', 'log:(resetAsk.done(null), "x")', 'wait:400', SHOW('no'),
+             f'log:({BTN}.clicked(), "x")', 'wait:400', 'log:(resetAsk.done(true), "x")', 'wait:1800', SHOW('yes'), KEPT('kept'), 'log:"plays=" + player.playing + " " + player.videoSize.width', 'log:"again=" + Settings.resetAll().filter(k => k !== "sideHidden").length', 'wait:400']
+    c.vals, prof = run(c.name, steps)
+    want = '["dark",10,true,0,{},null,"files",false,0,false,"auto",false]'; kept = '[["http://a.test/x"],{"Mine":{"hue":3}},"small",0.01,1,true]'
+    c.eq('asks', 'true'); c.ok((c.get('no') or '').startswith('["light",30,false,40'), f'cancelled: nothing changed: {c.get("no")}')
+    c.eq('yes', want); c.eq('kept', kept); c.eq('plays', 'true 640'); c.eq('again', 0)
+    v, _ = run(c.name + '-2', [SHOW('yes'), KEPT('kept')], profile=prof)   # (run sets language, volume and cleanTitles itself)
+    c.ok(v.get('yes') == [want], f'after a restart: {v.get("yes")}'); c.ok('"Mine":{"hue":3}' in (v.get('kept') or [''])[0], f'kept after a restart: {v.get("kept")}')
+
+@test
 def resume_ask(c):   # #79: Resume set to Ask starts from the beginning and offers the saved place; Never starts over
     c.vals, _ = run(c.name, ['set:resumeMode="ask"'] + PLAY('video.mp4', 1500) + ['pause', 'seek:6', 'wait:800', 'play:video.mp4', 'wait:1500',
                     'log:"offer=" + Math.round(pb.resumeOffer)', 'log:"bar=" + resumeBar.visible', 'log:"t=" + player.time', 'resume', 'wait:800',

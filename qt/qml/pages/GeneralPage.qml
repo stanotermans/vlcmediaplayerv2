@@ -37,12 +37,17 @@ Column {
   }
   Section {
     title: "Diagnostics"
-    last: true
     SettingRow { label: "Save a log"; info: "Write ffmpeg and playback messages to a file."; Toggle { path: "logOn" } }
     SettingRow { label: "Log file"
       Row { spacing: 6
         TextField { width: 260; text: Settings.values.logFile || ctl.library.logFile(); input.readOnly: true; input.color: Theme.muted }
         Button { text: qsTr("Open"); kind: "ghost"; onClicked: ctl.library.openPath(Settings.values.logFile || ctl.library.logFile()) } } }
     SettingRow { label: "Log details"; Select { path: "logLevel"; options: [["error", "Errors only"], ["info", "All"]] } }
+  }
+  Section {
+    title: "Reset"
+    last: true
+    SettingRow { label: "Reset all settings"; info: "Your library, playlists, media folders, playback positions and own presets stay."   // #157
+                 Button { objectName: "resetAll"; text: qsTr("Reset…"); kind: "ghost"; danger: true; onClicked: ctl.resetSettings() } }
   }
 }

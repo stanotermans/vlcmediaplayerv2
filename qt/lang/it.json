@@ -1175,5 +1175,13 @@
   "Happy Halloween!": "Buon Halloween!",
   "Happy Sinterklaas!": "Buon San Nicola!",
   "Merry Christmas!": "Buon Natale!",
-  "Boo!": "Bu!"
+  "Boo!": "Bu!",
+  "Reset": "Ripristina",
+  "Reset…": "Ripristina…",
+  "Reset all settings": "Ripristina tutte le impostazioni",
+  "Reset all settings?": "Ripristinare tutte le impostazioni?",
+  "All settings reset": "Tutte le impostazioni ripristinate",
+  "All settings reset. Restart the app to apply everything.": "Tutte le impostazioni ripristinate. Riavvia l'app per applicare tutto.",
+  "Your library, playlists, media folders, playback positions and own presets stay.": "La libreria, le playlist, le cartelle multimediali, le posizioni di riproduzione e i tuoi preset restano.",
+  "Every setting goes back to its default, also the shortcuts, the theme and the language. Your library, playlists, media folders, playback positions and own presets stay. This cannot be undone.": "Ogni impostazione torna al valore predefinito, anche le scorciatoie, il tema e la lingua. La libreria, le playlist, le cartelle multimediali, le posizioni di riproduzione e i tuoi preset restano. Non si può annullare."
 }

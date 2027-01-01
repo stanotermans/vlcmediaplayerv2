@@ -1,3 +1,6 @@
+## 3.2.65
+- ↩️ **Reset all settings** (#157): a button in Settings → General puts every setting back to its default, after a question. Your library, playlists, media folders, playback positions and own presets stay, and so does the volume.
+
 ## 3.2.64
 - 💬 **Live subtitles listen to the audio track you hear** (#174). In a film with several languages Vela gave Whisper the file's default track, so with English chosen over Hindi the lines had nothing to do with what was said. They also start again when you choose another track.
 - 🏠 **Home shows what you watched last and what is new** (#174). Continue watching kept to the order of the library, so with more than ten videos begun a new one never showed, and Recently added listed the files of your media folders by name.
