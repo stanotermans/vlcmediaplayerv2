@@ -744,6 +744,7 @@
   "%1m": "%1 min",
   "Queue (Q)": "Cola (Q)",
   "Scroll speed": "Velocidad de desplazamiento",
+  "To move a slider with the mouse wheel, hold Ctrl.": "Para mover un control deslizante con la rueda, mantén pulsado Ctrl.",
   "How far the mouse wheel scrolls the library, lists and settings. 100% is your system's own speed.": "Cuánto desplaza la rueda del ratón la biblioteca, las listas y los ajustes. 100 % es la velocidad de tu sistema.",
   "Drop shadow": "Sombra",
   "A dark shadow behind the letters. Set the background opacity to 0% for subtitles without a box.": "Una sombra oscura detrás de las letras. Pon la opacidad del fondo en 0 % para subtítulos sin recuadro.",

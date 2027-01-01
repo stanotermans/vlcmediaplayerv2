@@ -224,9 +224,21 @@ QtObject {
     if (i < 0) { tracks = tracks.concat([{ label: qsTr("Live (Whisper)"), live: true, src: it.src, idx: null, cues: [] }]); i = tracks.length - 1; }
     select(i);
   }
+  // #174: which of the file's audio tracks plays (-1: there is only one, or it isn't known)
+  property int liveTrack: -1
+  function heardTrack() {
+    const t = player.audioTracks().filter(x => x.id >= 0), known = ((ctl.pb.info || {}).audio || []).length;
+    if (t.length < 2 || (known && known !== t.length)) return -1;   // (sound from a file of its own: the numbers don't match)
+    return t.findIndex(x => x.id === player.audioTrack());
+  }
+  function restartLive() {   // other words from now on
+    const t = sb.tracks.slice(); t[sb.liveIndex] = Object.assign({}, t[sb.liveIndex], { cues: [] }); sb.tracks = t;
+    sb.runLive();
+  }
   function runLive() {
     if (!live.hasModel(liveModel)) { active = -1; osd(qsTr("Download a model for live subtitles first")); ctl.openSettings("subtitles"); return; }
-    live.start(it.src, player.time / 1000, liveModel, Settings.values.liveLang || "auto", !!Settings.values.liveTranslate);
+    liveTrack = heardTrack();
+    live.start(it.src, player.time / 1000, liveModel, Settings.values.liveLang || "auto", !!Settings.values.liveTranslate, liveTrack);
     osd(qsTr("Live subtitles: listening…"));
   }
   // new lines replace what they overlap (a seek back that is done again), in time order
@@ -245,14 +257,17 @@ QtObject {
   }
   property Connections livePos: Connections {
     target: sb.player
-    function onTimeChanged() { if (sb.live.running) sb.live.setPosition(sb.player.time / 1000); }
+    function onTimeChanged() {
+      if (!sb.live.running) return;
+      const n = sb.heardTrack();
+      if (n >= 0 && n !== sb.liveTrack) sb.restartLive(); else sb.live.setPosition(sb.player.time / 1000);
+    }
   }
   property Connections liveSettings: Connections {
     target: Settings
     function onChanged(p) {
       if (["liveModel", "liveLang", "liveTranslate"].indexOf(p) < 0 || !sb.liveOn) return;
-      const t = sb.tracks.slice(); t[sb.liveIndex] = Object.assign({}, t[sb.liveIndex], { cues: [] }); sb.tracks = t;   // (other words now)
-      sb.runLive();
+      sb.restartLive();
     }
   }
 

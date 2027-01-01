@@ -720,10 +720,10 @@ void System::setScrollSpeed(int percent) {
   QGuiApplication::styleHints()->setWheelScrollLines(qMax(1, qRound(base * qBound(25, percent, 500) / 100.0)));
 }
 
-void System::testWheel(QWindow *w, qreal x, qreal y, int notches) {
+void System::testWheel(QWindow *w, qreal x, qreal y, int notches, bool ctrl) {
   if (!w) return;
   const QPointF local(x, y);
-  QWheelEvent e(local, w->mapToGlobal(local), QPoint(), QPoint(0, notches * 120), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+  QWheelEvent e(local, w->mapToGlobal(local), QPoint(), QPoint(0, notches * 120), Qt::NoButton, ctrl ? Qt::ControlModifier : Qt::NoModifier, Qt::NoScrollPhase, false);
   e.setTimestamp(quint64(QDateTime::currentMSecsSinceEpoch()));   // (a list ignores wheel events without a time)
   QCoreApplication::sendEvent(w, &e);
 }

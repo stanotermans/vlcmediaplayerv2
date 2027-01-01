@@ -6,7 +6,10 @@ import VLCR
 Item {
   id: st
   property bool active: false
+  property alias says: says          // testing
   readonly property string key: Holidays.key
+  property real hatTop: height               // where the cat and its hat begin: the greeting stays above it (#168)
+  readonly property real need: says.visible ? says.height + 22 : 8   // the room above the hat
   property real t: 0                        // seconds
   property real u: Math.max(2, Math.min(5, height / 170, width / 110))   // one pixel of the drawings
   readonly property real floorY: height * 0.8
@@ -19,8 +22,9 @@ Item {
 
   Loader { anchors.fill: parent; active: st.active; sourceComponent: ({ newyear: fireworks, valentine: hearts, easter: eggs, kingsday: party, halloween: bats, sinterklaas: nuts, christmas: snow })[st.key] || null }
   Column {
+    id: says
     visible: st.active && st.key !== "" && st.height > 430 && st.width > 280   // (a low window: the cat's hat is there)
-    anchors.horizontalCenter: parent.horizontalCenter; y: st.height * 0.09; spacing: 2
+    anchors.horizontalCenter: parent.horizontalCenter; y: Math.max(8, Math.min(st.height * 0.09, st.hatTop - height - 12)); spacing: 2
     T { anchors.horizontalCenter: parent.horizontalCenter; visible: !Holidays.countdown; text: Holidays.greeting; px: Math.max(16, Math.min(30, st.width / 26)); font.weight: Font.Light; color: Theme.text }
     T { anchors.horizontalCenter: parent.horizontalCenter; visible: Holidays.countdown > 0; text: Holidays.countdown; px: Math.max(34, Math.min(84, st.height / 8)); font.weight: Font.DemiBold; color: Theme.accent }
   }

@@ -1,3 +1,9 @@
+## 3.2.64
+- 💬 **Live subtitles listen to the audio track you hear** (#174). In a film with several languages Vela gave Whisper the file's default track, so with English chosen over Hindi the lines had nothing to do with what was said. They also start again when you choose another track.
+- 🏠 **Home shows what you watched last and what is new** (#174). Continue watching kept to the order of the library, so with more than ten videos begun a new one never showed, and Recently added listed the files of your media folders by name.
+- 🎉 **The holiday greeting stays above the cat's hat** (#168), also in a low, wide window.
+- 🖱️ **Scrolling the settings no longer moves a slider** (#157) that happens to be under the mouse. Hold Ctrl to move a slider with the wheel.
+
 ## 3.2.63
 - 🔊 **Audio delay up to 10 seconds** (#181), earlier or later, for example for old recordings. It was 1 second at most. You can also type the number, in Settings → Audio and in the quick settings. A delay of more than a second is shown when a video starts, so you don't forget it, and music without a picture ignores it. When you change it a lot while a video plays, the picture or the sound waits for the other for a moment.
 

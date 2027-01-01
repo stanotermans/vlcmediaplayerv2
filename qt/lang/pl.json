@@ -745,6 +745,7 @@
   "%1m": "%1 min",
   "Queue (Q)": "Kolejka (Q)",
   "Scroll speed": "Szybkość przewijania",
+  "To move a slider with the mouse wheel, hold Ctrl.": "Aby przesunąć suwak kółkiem myszy, przytrzymaj Ctrl.",
   "How far the mouse wheel scrolls the library, lists and settings. 100% is your system's own speed.": "Jak daleko kółko myszy przewija bibliotekę, listy i ustawienia. 100% to szybkość ustawiona w systemie.",
   "Drop shadow": "Cień",
   "A dark shadow behind the letters. Set the background opacity to 0% for subtitles without a box.": "Ciemny cień za literami. Ustaw krycie tła na 0%, aby napisy nie miały ramki.",

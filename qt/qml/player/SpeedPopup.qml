@@ -19,7 +19,7 @@ C.Popup {
       T { anchors.centerIn: parent; text: pop.pb.speed.toFixed(2) + "×"; px: 18; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
       Button { text: "+"; compact: true; width: 40; anchors { right: parent.right; verticalCenter: parent.verticalCenter } enabled: pop.pb.speed < 4; Accessible.name: qsTr("Faster"); onClicked: pop.pb.stepSpeed(1) }
     }
-    Slider { id: sl; label: "Speed"; min: 0.25; max: 4; step: 0.05; wheelStep: 0.1; controlled: true; value: pop.pb.speed; fmt: v => v.toFixed(2) + "×"; onMoved: v => Settings.set("speed", v) }
+    Slider { id: sl; ctrlWheel: false; label: "Speed"; min: 0.25; max: 4; step: 0.05; wheelStep: 0.1; controlled: true; value: pop.pb.speed; fmt: v => v.toFixed(2) + "×"; onMoved: v => Settings.set("speed", v) }
     Grid {
       columns: 5; spacing: 6
       Repeater {

@@ -37,8 +37,8 @@ Column {
       property real acc: 0
       property real at0: 0
       onWheel: w => {   // (#157: as Slider.qml)
+        if (!(w.modifiers & Qt.ControlModifier)) { w.accepted = false; return; }
         const now = Date.now();
-        if (now - at0 > 400 && now - Theme.scrolledAt < 400) { w.accepted = false; return; }
         if (now - at0 > 400) acc = 0;
         at0 = now; acc += w.angleDelta.y;
         const n = Math.trunc(acc / 120);

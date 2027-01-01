@@ -19,7 +19,6 @@ WheelHandler {
   onWheel: e => {
     const v = view;
     if (!v || !v.interactive) return;
-    Theme.scrolledAt = Date.now();
     if (e.pixelDelta.y !== 0) { glide.stop(); v.contentY = clamp(v.contentY - e.pixelDelta.y); return; }
     if (e.angleDelta.y === 0) return;
     goal = clamp((glide.running ? goal : v.contentY) - e.angleDelta.y / 120 * Qt.styleHints.wheelScrollLines * 24);

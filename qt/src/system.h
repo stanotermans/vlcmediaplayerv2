@@ -88,7 +88,7 @@ public:
   // testing: a mouse move inside a window (Qt event only, the real cursor stays where it is)
   Q_INVOKABLE void testMouseMove(QWindow *w, qreal x, qreal y);
   Q_INVOKABLE void setScrollSpeed(int percent);          // #109: how far a notch of the mouse wheel scrolls a list, against the system's own
-  Q_INVOKABLE void testWheel(QWindow *w, qreal x, qreal y, int notches);   // testing: the mouse wheel at this window point
+  Q_INVOKABLE void testWheel(QWindow *w, qreal x, qreal y, int notches, bool ctrl = false);   // testing: the mouse wheel at this window point
   Q_INVOKABLE void maximize(QWindow *w);   // #134: Windows' own maximise (Qt only gives this frameless window the size of the screen)
   Q_INVOKABLE void keepNormalPlace(QWindow *w);        // #168: a maximised window goes full screen: where it is when it isn't maximised
   Q_INVOKABLE void maximizeAgain(QWindow *w);          // … and back from full screen: maximised, with that place as its normal one

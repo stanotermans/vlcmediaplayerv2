@@ -35,6 +35,7 @@ Item {
   implicitWidth: 180; implicitHeight: width * 17 / 18
   readonly property string holiday: Holidays.key
   readonly property var hat: Holidays.hats[holiday] || null
+  readonly property real hatTop: hat ? Math.min(0, hat.y) * height / 17 : 0   // how far it stands out above the cat (less than 0)
   property string bubble: ""          // what it says all the time (the last seconds of the year)
   property string word: ""            // what it says in its trick ("": meow)
   property string trick: ""

@@ -196,7 +196,7 @@ void LiveSubs::removeModel(const QString &id) { if (findModel(id)) { QFile::remo
 
 void LiveSubs::setRunning(bool on) { if (m_running != on) { m_running = on; emit runningChanged(); } }
 
-void LiveSubs::start(const QString &src, double from, const QString &model, const QString &lang, bool translate) {
+void LiveSubs::start(const QString &src, double from, const QString &model, const QString &lang, bool translate, int track) {
   stop();
   if (!available()) { emit error(unavailableReason()); return; }
   if (!hasModel(model)) { emit error(tr("Download a model first (Settings → Subtitles → Live subtitles)")); return; }
@@ -206,7 +206,7 @@ void LiveSubs::start(const QString &src, double from, const QString &model, cons
   const QString mp = modelPath(model), lg = lang.isEmpty() ? QStringLiteral("auto") : lang; const double at = std::max(0.0, from);
   g_workers++;
   // (a QThread: QProcess needs Qt's own thread there, on macOS it hung in a bare std::thread)
-  QThread *t = QThread::create([job, src, at, mp, lg, translate]() { worker(job, src, at, mp, lg, translate); g_workers--; });
+  QThread *t = QThread::create([job, src, at, mp, lg, translate, track]() { worker(job, src, at, mp, lg, translate, track); g_workers--; });
   connect(t, &QThread::finished, t, &QObject::deleteLater);
   t->start();
 }
@@ -251,7 +251,7 @@ bool LiveSubs::saveSrt(const QString &file, const QVariantList &cues) const {
 }
 
 // ---------- the worker thread ----------
-void LiveSubs::worker(std::shared_ptr<Job> job, QString src, double from, QString modelPath, QString lang, bool translate) {
+void LiveSubs::worker(std::shared_ptr<Job> job, QString src, double from, QString modelPath, QString lang, bool translate, int track) {
 #ifdef VLCR_WHISPER
   std::unique_lock<std::mutex> one(g_one, std::defer_lock);
   while (!one.try_lock()) { if (job->stop) return; std::this_thread::sleep_for(std::chrono::milliseconds(30)); }
@@ -282,7 +282,9 @@ void LiveSubs::worker(std::shared_ptr<Job> job, QString src, double from, QStrin
   auto read = [&](double at) {
     if (proc.state() != QProcess::NotRunning) { proc.kill(); proc.waitForFinished(2000); }
     partAt = at; partRead = 0;
-    proc.start(ffmpegPath(), { "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", QString::number(at, 'f', 3), "-i", src, "-t", QString::number(part),
+    // #174: the audio track you hear. FFmpeg's own choice can be another language, of which Whisper then makes up lines in this one
+    const QStringList map = track < 0 ? QStringList() : QStringList{ "-map", "0:a:" + QString::number(track) };
+    proc.start(ffmpegPath(), QStringList{ "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", QString::number(at, 'f', 3), "-i", src } + map + QStringList{ "-t", QString::number(part),
                            "-vn", "-sn", "-dn", "-ac", "1", "-ar", QString::number(RATE), "-f", "s16le", "-" });
     if (!proc.waitForStarted(5000)) qWarning().noquote() << "Vela Player: live subtitles: FFmpeg did not start:" << proc.errorString();
     else if (trace) qInfo().noquote() << "Vela Player: live subtitles: FFmpeg" << ffmpegPath() << "from" << at << "s";
@@ -413,6 +415,6 @@ void LiveSubs::worker(std::shared_ptr<Job> job, QString src, double from, QStrin
   if (proc.state() != QProcess::NotRunning) { proc.kill(); proc.waitForFinished(2000); }
   whisper_free(ctx);
 #else
-  Q_UNUSED(job) Q_UNUSED(src) Q_UNUSED(from) Q_UNUSED(modelPath) Q_UNUSED(lang) Q_UNUSED(translate)
+  Q_UNUSED(job) Q_UNUSED(src) Q_UNUSED(from) Q_UNUSED(modelPath) Q_UNUSED(lang) Q_UNUSED(translate) Q_UNUSED(track)
 #endif
 }

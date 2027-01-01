@@ -67,6 +67,6 @@ Column {
                  Select { options: [["none", "Nothing"], ["play", "Play / pause"], ["stop", "Stop"], ["fullscreen", "Fullscreen on / off"], ["mute", "Mute"], ["quit", "Quit Vela"]]
                           value: Settings.values.middleClick || "none"; onPicked: v => Settings.set("middleClick", v) } }
     Slider { label: "Scroll speed"; min: 50; max: 400; step: 50; path: "scrollSpeed"; fmt: v => v + "%" }   // #109
-    Note { text: qsTr("How far the mouse wheel scrolls the library, lists and settings. 100% is your system's own speed.") }
+    Note { text: qsTr("How far the mouse wheel scrolls the library, lists and settings. 100% is your system's own speed.") + " " + qsTr("To move a slider with the mouse wheel, hold Ctrl.") }
   }
 }

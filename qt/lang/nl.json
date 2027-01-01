@@ -744,6 +744,7 @@
   "%1m": "%1 min",
   "Queue (Q)": "Wachtrij (Q)",
   "Scroll speed": "Scrollsnelheid",
+  "To move a slider with the mouse wheel, hold Ctrl.": "Houd Ctrl ingedrukt om een schuif met het muiswiel te verzetten.",
   "How far the mouse wheel scrolls the library, lists and settings. 100% is your system's own speed.": "Hoe ver het muiswiel de bibliotheek, lijsten en instellingen scrolt. 100% is de snelheid van je systeem.",
   "Drop shadow": "Slagschaduw",
   "A dark shadow behind the letters. Set the background opacity to 0% for subtitles without a box.": "Een donkere schaduw achter de letters. Zet de achtergronddekking op 0% voor ondertitels zonder vlak.",

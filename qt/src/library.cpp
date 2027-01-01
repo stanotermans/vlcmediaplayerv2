@@ -411,6 +411,12 @@ void Library::addOne(const QString &src, bool manual, qint64 added, bool *isNew)
     return;
   }
   const bool remote = isRemote(src);
+  // #174: a file in a media folder is as new as it is there. (It got the time of this start, each start: all the same, so
+  // "Recently added" showed the first ones by name)
+  if (!manual && !added && !remote) {
+    const QFileInfo fi(src); QDateTime t = fi.birthTime(); if (!t.isValid()) t = fi.lastModified();
+    if (t.isValid()) added = qMin(t.toMSecsSinceEpoch(), QDateTime::currentMSecsSinceEpoch());
+  }
   m_items << QVariantMap{ { "src", src }, { "name", m_names.value(src, itemName(src)).toString() }, { "remote", remote }, { "type", AUDIO_RE.match(src).hasMatch() ? "audio" : "video" },
                           { "thumb", QString() }, { "duration", 0.0 }, { "added", (double)(added ? added : m_batch ? m_batch : QDateTime::currentMSecsSinceEpoch()) }, { "manual", manual }, { "ready", false } };
   m_index[src] = m_items.size() - 1;

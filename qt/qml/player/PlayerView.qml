@@ -230,6 +230,7 @@ Rectangle {
     HolidayStage {   // around the cat on a holiday, while nothing plays
       id: holidayStage
       anchors.fill: parent
+      hatTop: pixelCat.y + pixelCat.hatTop
       active: visible && !root.it && Window.visibility !== Window.Hidden && Window.visibility !== Window.Minimized
     }
     PixelCat {
@@ -238,7 +239,9 @@ Rectangle {
       clickable: true
       volume: root.ctl.pb.volume; muted: root.ctl.player.muted
       width: Math.min(parent.width * 0.32, 260)
-      anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: -height * 0.06 }
+      anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: -height * 0.06 + low }
+      // #168: lower when the greeting needs the room, as far as there is room below it
+      readonly property real low: !hat ? 0 : Math.max(0, Math.min(holidayStage.need - ((parent.height - height) / 2 - height * 0.06 + hatTop), parent.height / 2 - height * 0.44 - 8))
     }
   }
 

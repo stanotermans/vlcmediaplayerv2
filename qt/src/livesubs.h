@@ -57,7 +57,7 @@ public:
   Q_INVOKABLE void cancelDownload();
   Q_INVOKABLE void removeModel(const QString &id);
   // start transcribing src from `from` seconds; lang: "auto" or a code ("en", "nl"…); translate: into English
-  Q_INVOKABLE void start(const QString &src, double from, const QString &model, const QString &lang, bool translate);
+  Q_INVOKABLE void start(const QString &src, double from, const QString &model, const QString &lang, bool translate, int track = -1);   // track: which of the file's audio tracks (from 0; -1: FFmpeg's choice)
   Q_INVOKABLE void stop();
   Q_INVOKABLE void setPosition(double sec);              // where playback is: keeps the work a little ahead; a jump far away starts there
   Q_INVOKABLE bool saveSrt(const QString &file, const QVariantList &cues) const;   // [{ s, e, h }] → .srt
@@ -82,7 +82,7 @@ private:
     std::mutex lock;
     LiveSubs *owner = nullptr;           // (under the lock: null once LiveSubs is gone)
   };
-  static void worker(std::shared_ptr<Job> job, QString src, double from, QString modelPath, QString lang, bool translate);
+  static void worker(std::shared_ptr<Job> job, QString src, double from, QString modelPath, QString lang, bool translate, int track);
   static void post(const std::shared_ptr<Job> &job, std::function<void(LiveSubs *)> fn);   // fn in the interface's thread, if this run is still the one
   void setRunning(bool on);
   void fetch();                          // the download, from where the .part file ends

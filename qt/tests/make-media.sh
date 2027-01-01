@@ -51,6 +51,8 @@ ff -f lavfi -i "sine=f=330:d=60" -c:a libvorbis -q:a 4 "$OUT/extra/song.ogg"
 # #132: speech for the live subtitles: whisper.cpp's sample (MIT), outside the media folder
 curl -sSL --retry 5 --retry-delay 10 -o "$OUT/extra/speech.wav" https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.9.5/samples/jfk.wav
 echo "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e  $OUT/extra/speech.wav" | sha256sum -c - >/dev/null
+# #174: a film in two languages: the default track (silence, stereo: the one FFmpeg takes by itself) and the English one
+ff -f lavfi -i "testsrc2=s=320x180:r=25:d=30" -f lavfi -i "anullsrc=r=48000:cl=stereo" -stream_loop 2 -i "$OUT/extra/speech.wav" -map 0:v -map 1:a -map 2:a -t 30 -metadata:s:a:0 language=hin -metadata:s:a:1 language=eng -disposition:a:0 default -disposition:a:1 0 -c:v libx264 -g 25 -pix_fmt yuv420p -c:a aac "$OUT/extra/twotracks.mkv"
 
 # #137: black bars inside the picture (letterbox 44 px, pillarbox 80 px), and a dark start (only a small square in the
 # middle for 4 s) before a picture without bars; outside the media folder

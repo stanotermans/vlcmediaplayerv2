@@ -341,9 +341,23 @@ def holidays(c):   # the pixel cat dresses up: which day is which holiday, only 
            'log:(playerView.pixelCat.play(), "trick=" + playerView.pixelCat.trick)', 'wait:2600', 'log:"done=" + playerView.pixelCat.trick', 'log:(Holidays.testDate("2026-12-31T23:59:50"), "count=" + (Holidays.countdown > 0 && Holidays.countdown <= 10))',
            'until:14000:Holidays.now.getDate() === 1', 'log:"next=" + Holidays.key + " " + Holidays.countdown + " " + Holidays.greeting', 'view:videos', 'log:(win.showBrowser(), "cat=" + holidayCat.visible)', 'log:"why=" + [win.inPlayer, !!win.current, body.bare, win.selectedItems.length, main.width, main.visible, nav.view].join()']
         + PLAY('video.mp4', 600) + ['log:"plays=" + playerView.holidayStage.active + " " + holidayCat.visible', 'log:(pb.stop(), "stopped=" + holidayCat.visible)', 'set:holidays=false', 'log:"off=" + Holidays.key + holidayCat.visible'])
+    fit = 'playerView.holidayStage.says.y + playerView.holidayStage.says.height <= playerView.holidayStage.hatTop + 0.5 || !playerView.holidayStage.says.visible'
+    days2 = ('2027-01-01', '2027-02-14', '2027-03-28', '2027-10-31', '2027-12-25')
+    v, _ = run(c.name + '_fit', ['log:(win.showPlayer(), "in")'] + sum([[f'size:{w}x{h}', 'wait:350'] + [f'log:(Holidays.testDate("{d}T12:00:00"), "fit=" + ({fit}) + " {w}x{h} {d} " + playerView.holidayStage.says.visible)' for d in days2] + [f'log:(Holidays.testDate("2026-12-31T23:59:30"), "fit=" + ({fit}) + " {w}x{h} count")'] for w, h in ((1343, 658), (900, 560), (1280, 984), (700, 640))], []))
+    bad = [x for x in v.get('fit', []) if not x.startswith('true')]
+    c.ok(len(v.get('fit', [])) == 24 and not bad and sum(x.endswith('true') for x in v['fit']) >= 15, f'the greeting above the hat (#168): {bad or v.get("fit")}')
     c.eq('none', 'false'); c.eq('days', ','.join(days.values())); c.eq('dutch', ','.join(dutch.values())); c.eq('notdutch', ',,,')
     c.eq('xmas', 'christmas true'); c.eq('stage', 'true true true'); c.eq('trick', 'holiday'); c.eq('done', ''); c.eq('count', 'true')
     c.eq('next', 'newyear 0 Happy New Year!'); c.ok(c.get('cat') == 'true', f'the cat is in the library: {c.get("cat")} (in the player, playing, bare, selected, width, shown, view: {c.get("why")})'); c.eq('plays', 'false false'); c.eq('stopped', 'true'); c.eq('off', 'false')
+
+@test
+def live_track(c):   # #174: live subtitles of the audio track you hear, not the file's first (here: silence), and of the other after a change
+    models = os.environ.get('VLCR_WHISPER_MODELS', ''); f = os.path.join(A.media, 'extra', 'twotracks.mkv')
+    if not models: return c.ok(True, 'no Whisper model given (VLCR_WHISPER_MODELS): skipped')
+    if not os.path.exists(f): return c.ok(True, 'older test media: skipped')
+    c.vals, _ = run(c.name, ['set:liveModel="tiny"', 'set:liveLang="en"', 'set:audioLang="en"', f'playfile:{f}', 'until:9000:player.time > 400 && player.audioTracks().length > 2', 'log:"heard=" + sb.heardTrack()', 'log:(sb.startLive(), "x")',
+                             'until:40000:(sb.cues || []).length > 0', 'log:"n=" + (sb.cues || []).length', 'log:(player.setAudioTrack(player.audioTracks().filter(x => x.id >= 0)[0].id), "y")', 'until:9000:sb.liveTrack === 0', 'log:"then=" + sb.liveTrack + " " + (sb.cues || []).length'])
+    c.eq('heard', '1'); c.more('n', 0); c.eq('then', '0 0')
 
 @test
 def live_slow(c):   # #174: a Whisper model that can't keep up (every piece takes 8 s longer, at 4x speed): still lines, a word about it, and off at once; then on again
@@ -1483,12 +1497,27 @@ def volume_boost(c):   # #168: the most the volume can be goes to libVLC when a 
     c.eq('b0', 1); c.eq('b1', 2); c.eq('b2', 2); c.eq('b3', '1.3 true'); c.eq('b4', '1 true')
 
 @test
-def slider_wheel(c):   # #157: the wheel over a slider, a notch at a time; a page that is being scrolled goes on when a slider passes under the mouse
+def slider_wheel(c):   # #157: the wheel over a slider, a notch at a time; on a page that scrolls only with Ctrl: without it the page scrolls
     P = 'controls.speedButton.popup'; pt = f'{P}.contentItem.children[1].mapToItem(null, 60, {P}.contentItem.children[1].height - 18)'
     W = lambda n: [f'log:(System.testWheel(win, {pt}.x, {pt}.y, {n}), "w")', 'wait:250']
-    c.vals, _ = run(c.name, ['set:fitWindow=false'] + PLAY('video.mp4', 900) + ['log:(controls.speedButton.choose(), "open")', 'wait:300'] + W(1) + ['log:"s1=" + pb.speed.toFixed(2)'] + W(-3) + ['log:"s2=" + pb.speed.toFixed(2)', 'wait:500',
-                    f'log:(Theme.scrolledAt = Date.now(), System.testWheel(win, {pt}.x, {pt}.y, 2), "page")', 'wait:250'] + ['log:"s3=" + pb.speed.toFixed(2)', 'log:(controls.speedButton.choose(), "close")'])
-    c.eq('s1', '1.10'); c.eq('s2', '0.80'); c.eq('s3', '0.80')
+    # the slider for the boost in the quick settings
+    find = '(f => f(f, quick))((f, o) => o.label === "Volume boost" && o.setValue ? o : Array.from(o.children || []).reduce((r, k) => r || f(f, k), null))'
+    Q = lambda n, ctrl: [f'log:(pb.ab = {{ a: null, b: null, p: {find}.mapToItem(null, 60, {find}.height - 18) }}, System.testWheel(win, pb.ab.p.x, pb.ab.p.y, {n}, {ctrl}), "w")', 'wait:350']
+    c.vals, _ = run(c.name, ['size:1100x700', 'set:fitWindow=false', 'set:gain=100'] + PLAY('video.mp4', 900) + ['log:(controls.speedButton.choose(), "open")', 'wait:300'] + W(1) + ['log:"s1=" + pb.speed.toFixed(2)'] + W(-3) + ['log:"s2=" + pb.speed.toFixed(2)', 'log:(controls.speedButton.choose(), "close")',
+                    'quick:audio', 'wait:600', f'log:"y0=" + {find}.mapToItem(null, 0, 0).y'] + Q(2, 'true') + ['log:"g1=" + Settings.values.gain', f'log:"y1=" + {find}.mapToItem(null, 0, 0).y'] + Q(-1, 'false') + ['log:"g2=" + Settings.values.gain', f'log:"y2=" + {find}.mapToItem(null, 0, 0).y'])
+    c.eq('s1', '1.10'); c.eq('s2', '0.80'); c.eq('g1', '104'); c.eq('g2', '104')
+    c.ok(c.get('y0') == c.get('y1') and float(c.get('y2') or 1e9) < float(c.get('y1') or 0) - 20, f'the page scrolls without Ctrl only: {c.get("y0")}, {c.get("y1")}, {c.get("y2")}')
+
+@test
+def home_rows(c):   # #174: Home: what was watched last comes first, and a new file in a media folder is at the front of Recently added
+    d = os.path.join(OUT, c.name + '-files'); shutil.rmtree(d, ignore_errors=True); os.makedirs(d); src = os.path.join(A.media, 'media', 'video.mp4')
+    for i in range(17): shutil.copyfile(src, os.path.join(d, f'film{i + 10}.mp4'))
+    time.sleep(1.2); shutil.copyfile(src, os.path.join(d, 'znew.mp4'))
+    c.vals, _ = run(c.name, ['until:9000:library.items.length > 17', 'log:(library.items.forEach((x, i) => { if (i < 12 || /znew/.test(x.src)) library.setPosition(x.src, 6) }), "p")', 'log:(library.addRecent(library.items[3].src), library.addRecent(library.items.find(x => /znew/.test(x.src)).src), "r")',
+        'view:home', 'wait:300', 'log:"home=" + pg.cards.map(x => x.kind === "section" ? "|" : x.it ? x.it.src.replace(/.*[\\\\/]/, "").replace(".mp4", "") : "").join(" ")'], extra_env={'VLCR_FOLDER': d})
+    q = [x.split() for x in (c.get('home') or '').split('|')]
+    c.ok(len(q) == 3 and q[1][:2] == ['znew', 'film13'] and len(q[1]) == 10, f'watched last first: {q[1:2]}')
+    c.ok(len(q) == 3 and q[2][:1] == ['znew'] and len(q[2]) == 15, f'the new one first: {q[2:]}')
 
 @test
 def click_closes(c):   # #168: the click on the video that closes a menu, the speed popup or the queue over it does nothing else
