@@ -29,7 +29,9 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
                 self.send_response(403); self.send_header('Content-Length', '0'); self.end_headers(); return
             GUARD['allowed'] += 1
             self.path = self.path[len('/guarded'):]
-        if self.path.startswith('/mark'):   # (how many pieces were asked for by then)
+        if self.path.startswith('/mark'):   # (how many pieces were asked for by then; the first time once every byte was given: libVLC can look at the end of a file first, and then "all is here" comes too early)
+            t = time.time()
+            while self.path == '/mark0' and time.time() - t < 15 and not (len(PIECES['got']) == 2 and all(sum(g.values()) >= os.path.getsize(f) for f, g in list(PIECES['got'].items()))): time.sleep(0.05)
             PIECES[self.path[1:]] = PIECES['asked']; d = b'ok'; self.send_response(200); self.send_header('Content-Length', str(len(d))); self.end_headers(); self.wfile.write(d); return
         if self.path.startswith('/live/'):   # #167: a live channel: its last 40 seconds, which move on with the clock
             n = self.path[len('/live/'):].split('?')[0]; last = int((44 + time.time() - LIVE['t0']) // 2)
@@ -53,6 +55,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
             if PIECES['asked'] % 5 == 3:
                 self.send_response(503); self.send_header('Content-Length', '0'); self.end_headers(); return
             size = os.path.getsize(f); a = int(r[1]); b = min(int(r[2]), size - 1)
+            if a <= b: PIECES.setdefault('got', {}).setdefault(f, {})[a] = b - a + 1
             with open(f, 'rb') as h: h.seek(a); d = h.read(b - a + 1)
             self.send_response(206); self.send_header('Content-Type', 'video/mp4'); self.send_header('Content-Range', f'bytes {a}-{b}/{size}')
             self.send_header('Content-Length', str(len(d))); self.end_headers(); self.wfile.write(d); return
@@ -336,11 +339,11 @@ def holidays(c):   # the pixel cat dresses up: which day is which holiday, only 
         + ['log:"days=" + [' + ','.join(at(d, 'false') for d in days) + '].join()', 'log:"dutch=" + [' + ','.join(at(d, 'true') for d in dutch) + '].join()', 'log:"notdutch=" + [' + ','.join(at(d, 'false') for d in dutch) + '].join()']
         + ['log:(Holidays.testDate("2027-12-25T12:00:00"), "xmas=" + Holidays.key + " " + holidayCat.visible)', 'log:(win.showPlayer(), "in=" + win.inPlayer)', 'wait:900', 'log:"stage=" + playerView.holidayStage.active + " " + (playerView.holidayStage.t > 0.3) + " " + !!playerView.pixelCat.hat',
            'log:(playerView.pixelCat.play(), "trick=" + playerView.pixelCat.trick)', 'wait:2600', 'log:"done=" + playerView.pixelCat.trick', 'log:(Holidays.testDate("2026-12-31T23:59:50"), "count=" + (Holidays.countdown > 0 && Holidays.countdown <= 10))',
-           'until:14000:Holidays.now.getDate() === 1', 'log:"next=" + Holidays.key + " " + Holidays.countdown + " " + Holidays.greeting', 'view:videos', 'log:(win.showBrowser(), "cat=" + holidayCat.visible)']
+           'until:14000:Holidays.now.getDate() === 1', 'log:"next=" + Holidays.key + " " + Holidays.countdown + " " + Holidays.greeting', 'view:videos', 'log:(win.showBrowser(), "cat=" + holidayCat.visible)', 'log:"why=" + [win.inPlayer, !!win.current, body.bare, win.selectedItems.length, main.width, main.visible, nav.view].join()']
         + PLAY('video.mp4', 600) + ['log:"plays=" + playerView.holidayStage.active + " " + holidayCat.visible', 'log:(pb.stop(), "stopped=" + holidayCat.visible)', 'set:holidays=false', 'log:"off=" + Holidays.key + holidayCat.visible'])
     c.eq('none', 'false'); c.eq('days', ','.join(days.values())); c.eq('dutch', ','.join(dutch.values())); c.eq('notdutch', ',,,')
     c.eq('xmas', 'christmas true'); c.eq('stage', 'true true true'); c.eq('trick', 'holiday'); c.eq('done', ''); c.eq('count', 'true')
-    c.eq('next', 'newyear 0 Happy New Year!'); c.eq('cat', 'true'); c.eq('plays', 'false false'); c.eq('stopped', 'true'); c.eq('off', 'false')
+    c.eq('next', 'newyear 0 Happy New Year!'); c.ok(c.get('cat') == 'true', f'the cat is in the library: {c.get("cat")} (in the player, playing, bare, selected, width, shown, view: {c.get("why")})'); c.eq('plays', 'false false'); c.eq('stopped', 'true'); c.eq('off', 'false')
 
 @test
 def live_slow(c):   # #174: a Whisper model that can't keep up (every piece takes 8 s longer, at 4x speed): still lines, a word about it, and off at once; then on again
@@ -557,6 +560,19 @@ def picture_stops(c):   # #171: a decoder that gives no more pictures while the 
         q = (c.get(k + '1') or '0 false 0').split()
         c.ok(c.get(k + 'n') == n and q[1] == 'true' and int(q[2]) > 5 and int(c.get(k + '0') or 0) + least < int(q[0]), f'{what}: opened again ({c.get(k + "n")}), it goes on where it was: {c.get(k + "0")} to {q}')
     if sys.platform == 'win32': c.ok(c.get('ahw') == 'true' and c.get('bhw') == 'false', f'the graphics card first, then the processor: {c.get("ahw")} {c.get("bhw")}')
+
+@test
+def audio_delay(c):   # #181: up to 10 s: the picture waits for the sound, which is not taken for a decoder that stopped; music ignores more than a second
+    f = os.path.join(A.media, 'web', 'yt2', 'v.mp4')
+    if not os.path.exists(f): return c.ok(True, 'older test media: skipped')
+    c.vals, _ = run(c.name, ['set:audioDelay=-500', f'playfile:{f}', 'until:15000:player.stats().decoded > 260', 'key:j', 'log:"n=" + Settings.values.audioDelay',
+        'log:(pb.nudgeAudio(-20000), "far")', 'log:"lo=" + Settings.values.audioDelay', 'log:"o=" + osdText.text', 'wait:700', 'log:"f0=" + player.framesShown + " " + player.audioDelayNow()', 'wait:11500',
+        'log:"stops=" + pb.stopped', 'log:"f1=" + player.framesShown', 'wait:1500', 'log:"f2=" + player.framesShown', 'log:"p=" + player.playing',
+        'log:(pb.nudgeAudio(99999), "far")', 'log:"hi=" + Settings.values.audioDelay', 'wait:600', 'log:"d=" + player.audioDelayNow()'] + [f'playfile:{os.path.join(A.media, "media", "song.flac")}', 'wait:1500', 'log:"music=" + player.audioDelayNow() + " " + Settings.values.audioDelay'])
+    c.eq('n', -510); c.eq('lo', -10000); c.ok('-10000 ms' in (c.get('o') or ''), f'it says so: {c.get("o")!r}')
+    c.ok((c.get('f0') or '').endswith(' -10000'), f'given to libVLC: {c.get("f0")}'); c.eq('stops', '0'); c.eq('p', 'true')
+    c.ok(int(c.get('f2') or 0) > int(c.get('f1') or 0) + 15, f'the picture goes on after the wait: {c.get("f1")} to {c.get("f2")}')
+    c.eq('hi', 10000); c.eq('d', 10000); c.eq('music', '0 10000')
 
 @test
 def pause_card(c):   # #171, #163: pausing leaves the graphics card's decoder alone: it ran out of room, gave up, and the picture stood still after the pause
@@ -1161,9 +1177,9 @@ def web_keep(c):   # #163: a jump inside the loaded part of a YouTube video uses
     if 'flatpak' in A.app: return c.ok(True, 'the stand-in for yt-dlp needs Python, which is not in the sandbox: skipped')
     d = os.path.join(OUT, c.name); shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
     fake = stand_in(d, FAKE_YTDLP.replace("/yt/v.mp4'", "/pieces/yt2/v.mp4', 'downloader_options': {'http_chunk_size': 262144}").replace("/yt/a.m4a'", "/pieces/yt2/a.m4a', 'downloader_options': {'http_chunk_size': 262144}"))
-    PIECES.update(refused=0, asked=0, mark0=0, mark1=-1)
+    PIECES.update(refused=0, asked=0, mark0=0, mark1=-1, got={})
     c.vals, _ = run(c.name, ['wait:300', 'log:(addSources(["https://www.youtube.com/watch?v=keep"]), "add")', 'until:15000:player.time > 1500', 'until:15000:pb.buffered >= 0.999', 'wait:500',
-        f'log:([new XMLHttpRequest()].map(x => (x.open("GET", "{WEB}/mark0"), x.send(), 1)), "n")', 'wait:300',
+        f'log:([new XMLHttpRequest()].map(x => (x.open("GET", "{WEB}/mark0"), x.send(), 1)), "n")', 'wait:2000',
         'log:(pb.seekTo(30), "seek")', 'until:12000:player.time > 31000', 'log:(pb.seekTo(5), "seek")', 'until:12000:player.time > 6000 && player.time < 15000', 'log:"f1=" + player.framesShown', 'wait:1500',
         'log:"s=" + player.time + " " + player.playing + " " + pb.buffered.toFixed(2)', 'log:"f2=" + player.framesShown',
         f'log:([new XMLHttpRequest()].map(x => (x.open("GET", "{WEB}/mark1"), x.send(), 1)), "n")', 'wait:300'],

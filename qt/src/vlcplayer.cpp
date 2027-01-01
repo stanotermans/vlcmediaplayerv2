@@ -915,7 +915,12 @@ void VlcPlayer::applyStereo() const {
   if (void *a = holdChild("audio output")) { setVar(a, "stereo-mode", VAR_INTEGER, m); core.obj_release(a); }
 }
 void VlcPlayer::setStereo(bool downmix) { stereoMode = downmix ? 1 : 0; applyStereo(); }
-void VlcPlayer::setAudioDelay(double ms) { audioDelayUs = int64_t(ms * 1000); if (m_mp) vlc.audio_set_delay(MP(m_mp), audioDelayUs); }
+double VlcPlayer::audioDelayNow() const { return double(audioDelayUs) / 1000; }
+void VlcPlayer::setAudioDelay(double ms) {
+  const int64_t us = int64_t(ms * 1000); if (us == audioDelayUs) return;
+  audioDelayUs = us;
+  if (m_mp) vlc.audio_set_delay(MP(m_mp), audioDelayUs);
+}
 
 // ---- DVD menus ----
 QString VlcPlayer::logFile() const { std::lock_guard<std::mutex> g(logLock); return logPath; }

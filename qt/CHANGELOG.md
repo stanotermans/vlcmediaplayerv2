@@ -1,3 +1,6 @@
+## 3.2.63
+- 🔊 **Audio delay up to 10 seconds** (#181), earlier or later, for example for old recordings. It was 1 second at most. You can also type the number, in Settings → Audio and in the quick settings. A delay of more than a second is shown when a video starts, so you don't forget it, and music without a picture ignores it. When you change it a lot while a video plays, the picture or the sound waits for the other for a moment.
+
 ## 3.2.62
 - 🎉 **The pixel cat celebrates**: on New Year, Valentine's Day, Easter, Halloween and Christmas it dresses up and sits in the corner of the library while nothing plays. Click it for a screen with fireworks, hearts, eggs, bats or snow, and click it there for a new trick. On New Year's Eve it counts down the last minute. In Dutch it also celebrates King's Day and Sinterklaas. It never shows over your video or music, uses only your computer's date, and can be turned off in **Settings → Interface → Holidays**.
 

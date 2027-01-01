@@ -135,6 +135,7 @@ public:
   Q_INVOKABLE bool setAudioFx(const QString &filters, const QVariantList &params);
   Q_INVOKABLE void setStereo(bool downmix);
   Q_INVOKABLE void setAudioDelay(double ms);
+  Q_INVOKABLE double audioDelayNow() const;   // (ms)
   Q_INVOKABLE void setFastSeek(bool on) { m_fastSeek = on; }
   // DVD menus (libdvdnav): navigate 0 OK, 1 up, 2 down, 3 left, 4 right; the disc's menu; titles; the mouse over a
   // menu in video pixels (moves the highlight; click presses it)

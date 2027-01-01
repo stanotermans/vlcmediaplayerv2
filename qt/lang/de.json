@@ -943,6 +943,7 @@
   "Maximum volume": "Maximale Lautstärke",
   "SoundFont from an extension": "SoundFont aus einer Erweiterung",
   "No limit": "Keine Begrenzung",
+  "You can also type the number, up to 10 seconds (10000 ms). After a large change the picture or the sound waits for the other for that long. Music without a picture starts at once.": "Die Zahl lässt sich auch eintippen, bis 10 Sekunden (10000 ms). Nach einer großen Änderung wartet das Bild oder der Ton so lange auf das andere. Musik ohne Bild beginnt sofort.",
   "Sound late, for example with Bluetooth headphones? Move it to the left so the sound comes earlier; to the right makes it later. Also in the quick settings (Audio) and with J / Shift + J.": "Kommt der Ton zu spät, zum Beispiel mit Bluetooth-Kopfhörern? Nach links schieben, damit der Ton früher kommt; nach rechts kommt er später. Auch in den Schnelleinstellungen (Audio) und mit J / Umschalt + J.",
   "None": "Keine",
   "Ctrl+B adds a bookmark while playing, Ctrl+Shift+B opens this window. Shift+N and Shift+P jump to the next and previous chapter or bookmark.": "Strg+B fügt während der Wiedergabe ein Lesezeichen hinzu, Strg+Umschalt+B öffnet dieses Fenster. Umschalt+N und Umschalt+P springen zum nächsten und vorherigen Kapitel oder Lesezeichen.",

@@ -21,10 +21,18 @@ QtObject {
     if (Settings.values.widenOn) { f.push("stereo_widen"); o.push(["stereowiden-delay", "f", w.delay], ["stereowiden-feedback", "f", w.feedback], ["stereowiden-crossfeed", "f", w.crossfeed], ["stereowiden-dry-mix", "f", w.dry]); }
     player.setAudioFx(f.join(":"), o);
   }
+  // #181: up to 10 s. Each change lets the picture or the sound wait for the other, so only where a slider or key ends up
+  // counts. Music has no picture to wait for: a delay of seconds would only be silence at its start
+  function applyDelay() {
+    delayT.stop();
+    const d = Settings.values.audioDelay || 0, i = ctl.current;
+    player.setAudioDelay(i && i.type === "audio" && Math.abs(d) > 1000 ? 0 : d);
+  }
+  property Timer delayT: Timer { interval: 250; onTriggered: en.applyDelay() }
   function applyAll() {
     applyEq(); applyFx();
     player.setStereo(Settings.values.surround === false);
-    player.setAudioDelay(Settings.values.audioDelay || 0);
+    applyDelay();
     player.setFastSeek(!!Settings.values.fastSeek);
   }
   property Connections settings: Connections {
@@ -33,7 +41,7 @@ QtObject {
       if (p.startsWith("eq")) en.applyEq();
       else if (/^(comp|reverb|widen)/.test(p)) en.applyFx();
       else if (p === "surround") en.player.setStereo(Settings.values.surround === false);
-      else if (p === "audioDelay") en.player.setAudioDelay(Settings.values.audioDelay || 0);
+      else if (p === "audioDelay") en.delayT.restart();
       else if (p === "fastSeek") en.player.setFastSeek(!!Settings.values.fastSeek);
     }
   }

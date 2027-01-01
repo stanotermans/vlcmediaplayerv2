@@ -67,10 +67,12 @@ QtObject {
     webUrl = ""; webSound = ""; webSounds = []; webTries = 0; webLang = ""; stopped = 0; ctl.en.softFor = "";
     player.keepSpu = dvdRe.test(i.src);              // a DVD's menus and subtitles stay libVLC's
     if (i.channel) { const w = Object.assign({}, ctl.en.webOpts); w[i.src] = i.opts || []; ctl.en.webOpts = w; }   // #165: the user agent and referrer its list gives
+    ctl.en.applyDelay();
     if (webLink(i)) openWeb(i, resumeAt);   // #156: a page on a video site, through yt-dlp
     else player.open(mrl(i), resumeAt * 1000, ctl.en.options(i.src));
     ctl.sb.setup(i);
     if (resumeAt) osd(qsTr("Resuming from %1").arg(Lib.shortFmt(resumeAt)));
+    else if (i.type !== "audio" && Math.abs(Settings.values.audioDelay || 0) > 1000) sayDelay(Settings.values.audioDelay);   // (#181: a large one is easily forgotten)
     if (Settings.values.rememberRecent && !i.channel) library.addRecent(i.src);
     ctl.showPlayer();
     if (i.type !== "audio" && !i.remote && Settings.values.seekPreview && i.duration) frames.storyboard(i.src, i.duration, i.width * i.height > 2560 * 1440);
@@ -444,7 +446,8 @@ QtObject {
     player.setAudioTrack(n.id); osd(qsTr("Audio: %1").arg(System.vlcTrackLabel(n.name)));   // (#146)
   }
   // #55 #58: the sound against the picture, in 10 ms steps (the effect itself comes with the audio settings, phase 6)
-  function nudgeAudio(d) { const v = Math.max(-1000, Math.min(1000, (Settings.values.audioDelay || 0) + d)); Settings.set("audioDelay", v); osd(qsTr("Audio delay %1 ms").arg((v > 0 ? "+" : "") + v)); }
+  function nudgeAudio(d) { const v = Math.max(-10000, Math.min(10000, (Settings.values.audioDelay || 0) + d)); Settings.set("audioDelay", v); sayDelay(v); }
+  function sayDelay(v) { osd(qsTr("Audio delay %1 ms").arg((v > 0 ? "+" : "") + v)); }
 
   // ---------- keyboard: actions with changeable keys (Settings → Controls, #37) ----------
   readonly property var actions: [
