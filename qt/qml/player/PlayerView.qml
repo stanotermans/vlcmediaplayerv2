@@ -299,7 +299,8 @@ Rectangle {
       else if (mode === "seek") root.ctl.pb.seekTo(root.ctl.pb.curTime() + (w.angleDelta.y > 0 ? 5 : -5));
     }
     Timer { id: click; interval: 230; onTriggered: root.ctl.pb.togglePlay() }
-    Timer { id: hold; interval: 450; onTriggered: { root.ctl.pb.fastStart(0); if (root.ctl.pb.fast) area.skipClick = true; } }
+    // Lowest safe hold threshold for mouse/trackpad taps so click and double-click still work.
+    Timer { id: hold; interval: 180; onTriggered: { root.ctl.pb.fastStart(0); if (root.ctl.pb.fast) area.skipClick = true; } }
   }
 
   LyricsView { ctl: root.ctl; anchors.fill: parent }
