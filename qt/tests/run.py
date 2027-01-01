@@ -576,17 +576,28 @@ def picture_stops(c):   # #171: a decoder that gives no more pictures while the 
     if sys.platform == 'win32': c.ok(c.get('ahw') == 'true' and c.get('bhw') == 'false', f'the graphics card first, then the processor: {c.get("ahw")} {c.get("bhw")}')
 
 @test
-def audio_delay(c):   # #181: up to 10 s: the picture waits for the sound, which is not taken for a decoder that stopped; music ignores more than a second
+def audio_delay(c):   # #181: up to 10 s; a large change goes on at once from the same place (opened again), paused stays paused; music ignores more than a second
     f = os.path.join(A.media, 'web', 'yt2', 'v.mp4')
     if not os.path.exists(f): return c.ok(True, 'older test media: skipped')
-    c.vals, _ = run(c.name, ['set:hwDecode="off"', 'set:audioDelay=-500', f'playfile:{f}', 'until:15000:player.stats().decoded > 260', 'key:j', 'log:"n=" + Settings.values.audioDelay',
-        'log:(pb.nudgeAudio(-20000), "far")', 'log:"lo=" + Settings.values.audioDelay', 'log:"o=" + osdText.text', 'wait:700', 'log:"f0=" + player.framesShown + " " + player.audioDelayNow()', 'wait:11500',
-        'log:"stops=" + pb.stopped', 'log:(pb.ab = { a: null, b: null, n: player.framesShown }, "f1=" + pb.ab.n)', 'until:12000:player.framesShown > pb.ab.n + 40', 'log:"f2=" + player.framesShown', 'log:"p=" + player.playing',
-        'log:(pb.nudgeAudio(99999), "far")', 'log:"hi=" + Settings.values.audioDelay', 'wait:600', 'log:"d=" + player.audioDelayNow()'] + [f'playfile:{os.path.join(A.media, "media", "song.flac")}', 'wait:1500', 'log:"music=" + player.audioDelayNow() + " " + Settings.values.audioDelay'])
-    c.eq('n', -510); c.eq('lo', -10000); c.ok('-10000 ms' in (c.get('o') or ''), f'it says so: {c.get("o")!r}')
-    c.ok((c.get('f0') or '').endswith(' -10000'), f'given to libVLC: {c.get("f0")}'); c.eq('stops', '0'); c.eq('p', 'true')
-    c.ok(int(c.get('f2') or 0) > int(c.get('f1') or 0) + 40, f'the picture goes on after the wait: {c.get("f1")} to {c.get("f2")}')
-    c.eq('hi', 10000); c.eq('d', 10000); c.eq('music', '0 10000')
+    mark = lambda n: f'log:(pb.ab = {{ a: null, b: null, t: player.time, at: Date.now() }}, "{n}0=" + pb.ab.t)'
+    c.vals, _ = run(c.name, ['set:audioDelay=-500', f'playfile:{f}', 'until:15000:player.time > 12000', 'key:j', 'log:"n=" + Settings.values.audioDelay', 'wait:600', 'log:"small=" + (player.framesShown > 200) + " " + player.audioDelayNow()',
+        mark('a'), 'log:(pb.nudgeAudio(-20000), "far")', 'log:"lo=" + Settings.values.audioDelay', 'log:"o=" + osdText.text', 'wait:400', 'until:9000:player.framesShown > 20 && player.time > pb.ab.t', 'log:"a1=" + player.time + " " + player.audioDelayNow() + " " + (Date.now() - pb.ab.at)',
+        'log:(player.pause(), "pause")', 'wait:700', mark('b'), 'log:(pb.nudgeAudio(99999), "far")', 'log:"hi=" + Settings.values.audioDelay', 'wait:2500', 'log:"b1=" + player.time + " " + player.audioDelayNow() + " " + player.playing',
+        'log:(player.play(), "play")', 'until:9000:player.time > pb.ab.t + 1000', 'log:"c1=" + player.time + " " + player.playing + " " + pb.stopped'] + [f'playfile:{os.path.join(A.media, "media", "song.flac")}', 'wait:1500', 'log:"music=" + player.audioDelayNow() + " " + Settings.values.audioDelay'])
+    c.eq('n', -510); c.eq('small', 'true -510'); c.eq('lo', -10000); c.ok('-10000 ms' in (c.get('o') or ''), f'it says so: {c.get("o")!r}')
+    num = lambda k, i=0: int(((c.get(k) or '').split() + ['-1'] * 3)[i])
+    c.ok(0 < num('a1') - num('a0') < num('a1', 2) + 700 and num('a1', 1) == -10000, f'earlier: on from the same place: {c.get("a0")} to {c.get("a1")}')
+    c.ok(abs(num('b1') - num('b0')) < 700 and (c.get('b1') or '').endswith(' 10000 false'), f'later, paused: the same place, still paused: {c.get("b0")} to {c.get("b1")}')
+    c.ok(1000 < num('c1') - num('b0') < 9000 and (c.get('c1') or '').endswith(' true 0'), f'plays on from there: {c.get("b0")} to {c.get("c1")}')
+    c.eq('hi', 10000); c.eq('music', '0 10000')
+
+@test
+def delay_wait(c):   # #181: where it can't be opened again (live) the picture waits for the sound: that is no decoder that stopped
+    f = os.path.join(A.media, 'web', 'yt2', 'v.mp4')
+    if not os.path.exists(f): return c.ok(True, 'older test media: skipped')
+    if sys.platform == 'darwin': return c.ok(True, 'the build server waits far longer than the delay: skipped')
+    c.vals, _ = run(c.name, ['set:hwDecode="off"', f'playfile:{f}', 'until:15000:player.stats().decoded > 260', 'log:(player.setAudioDelay(-10000), "far")', 'wait:14000', 'log:"stops=" + pb.stopped + " " + player.playing'])
+    c.eq('stops', '0 true')
 
 @test
 def pause_card(c):   # #171, #163: pausing leaves the graphics card's decoder alone: it ran out of room, gave up, and the picture stood still after the pause

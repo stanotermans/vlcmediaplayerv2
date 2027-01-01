@@ -3,6 +3,7 @@
 - 🏠 **Home shows what you watched last and what is new** (#174). Continue watching kept to the order of the library, so with more than ten videos begun a new one never showed, and Recently added listed the files of your media folders by name.
 - 🎉 **The holiday greeting stays above the cat's hat** (#168), also in a low, wide window.
 - 🖱️ **Scrolling the settings no longer moves a slider** (#157) that happens to be under the mouse. Hold Ctrl to move a slider with the wheel.
+- 🔊 **A large change of the audio delay works at once** (#181) while a video plays. The picture or the sound waited for as long as the change, and the time shown was wrong meanwhile.
 
 ## 3.2.63
 - 🔊 **Audio delay up to 10 seconds** (#181), earlier or later, for example for old recordings. It was 1 second at most. You can also type the number, in Settings → Audio and in the quick settings. A delay of more than a second is shown when a video starts, so you don't forget it, and music without a picture ignores it. When you change it a lot while a video plays, the picture or the sound waits for the other for a moment.

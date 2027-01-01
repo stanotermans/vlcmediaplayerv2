@@ -135,6 +135,7 @@ public:
   Q_INVOKABLE bool setAudioFx(const QString &filters, const QVariantList &params);
   Q_INVOKABLE void setStereo(bool downmix);
   Q_INVOKABLE void setAudioDelay(double ms);
+  Q_INVOKABLE void changeAudioDelay(double ms, const QStringList &options);   // #181: while it plays: a large change opens the file again where it is
   Q_INVOKABLE double audioDelayNow() const;   // (ms)
   Q_INVOKABLE void setFastSeek(bool on) { m_fastSeek = on; }
   // DVD menus (libdvdnav): navigate 0 OK, 1 up, 2 down, 3 left, 4 right; the disc's menu; titles; the mouse over a
@@ -223,6 +224,8 @@ private:
   bool m_dvd = false, m_recording = false, m_fastSeek = false;
   // #66: playing through FFmpeg (the time counts from where FFmpeg started)
   bool m_tc = false, m_pauseWhenPlaying = false;
+  bool m_delayLater = false;            // #181: the audio delay changed a lot while paused: opened again on play, with these
+  QStringList m_delayOpts;
   qint64 m_tcOffset = 0, m_tcLength = 0, m_tcPlayed = 0;
   QElapsedTimer m_tcClock;
   QString m_src;

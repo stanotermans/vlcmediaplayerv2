@@ -25,10 +25,10 @@ QtObject {
   // counts. Music has no picture to wait for: a delay of seconds would only be silence at its start
   function applyDelay() {
     delayT.stop();
-    const d = Settings.values.audioDelay || 0, i = ctl.current;
-    player.setAudioDelay(i && i.type === "audio" && Math.abs(d) > 1000 ? 0 : d);
+    player.setAudioDelay(delayFor(ctl.current));
   }
-  property Timer delayT: Timer { interval: 250; onTriggered: en.applyDelay() }
+  function delayFor(i) { const d = Settings.values.audioDelay || 0; return i && i.type === "audio" && Math.abs(d) > 1000 ? 0 : d; }
+  property Timer delayT: Timer { interval: 250; onTriggered: { const i = ctl.current; if (i && !i.channel && i.type !== "audio") en.player.changeAudioDelay(en.delayFor(i), en.options(i.src)); else en.applyDelay(); } }
   function applyAll() {
     applyEq(); applyFx();
     player.setStereo(Settings.values.surround === false);

@@ -509,6 +509,7 @@ void VlcPlayer::open(const QString &src, qint64 startMs, const QStringList &opti
   auto *mp = vlc.mp_new_from_media(m); vlc.media_release(m);
   g_failed = nullptr; m_logins = 0; m_loginRefused = false;
   vlc.event_attach(vlc.mp_event_manager(mp), 0x10A, onFailed, nullptr);   // libvlc_MediaPlayerEncounteredError (#177)
+  m_delayLater = false;
   m_mp = mp; m_frames = 0; m_toWindow = 0; m_skipped = 0; m_state = 0; m_last = QVideoFrame();
   m_ideal = m_period = m_prevIdeal = 0; m_arrive = 0; m_target = 0; m_steady = 0;   // (#140: libVLC has stopped this file)
   { std::lock_guard<std::mutex> g(m_lock); m_due.clear(); m_fresh = false; m_fmtFit = QSize(); }
@@ -545,6 +546,7 @@ void VlcPlayer::open(const QString &src, qint64 startMs, const QStringList &opti
 void VlcPlayer::play() {
   if (!m_mp) return;
   if (m_state == 6) { open(m_src, 0, m_opts); return; }   // ended: from the start (#118: not from where it was opened at)
+  if (m_delayLater && m_state == 4) { const QStringList o = m_delayOpts; reopen(o); m_pauseWhenPlaying = false; return; }
   vlc.mp_set_pause(MP(m_mp), 0);
 }
 void VlcPlayer::pause() {
@@ -923,6 +925,15 @@ void VlcPlayer::setAudioDelay(double ms) {
   if (m_mp) m_heldUntil = qMax(m_heldUntil, steadyNs() / 1'000'000 + qAbs(us - audioDelayUs) / 1000 + 2000);
   audioDelayUs = us;
   if (m_mp) vlc.audio_set_delay(MP(m_mp), audioDelayUs);
+}
+// #181: after a change of seconds libVLC lets the picture or the sound wait that long (on a slow computer much longer), and
+// gives a time that is as far off meanwhile. Opened again where it was, with the delay from the start, it is right at once
+void VlcPlayer::changeAudioDelay(double ms, const QStringList &options) {
+  const int64_t us = int64_t(ms * 1000);
+  if (qAbs(us - audioDelayUs) <= 1'000'000 || !m_mp || (m_state != 3 && m_state != 4) || m_length <= 0 || m_frames.load() == 0 || m_keepSpu) return setAudioDelay(ms);
+  audioDelayUs = us;
+  if (m_state == 4) { m_delayLater = true; m_delayOpts = options; return; }   // (paused: the picture stays, and on play it starts again)
+  reopen(options);
 }
 
 // ---- DVD menus ----
