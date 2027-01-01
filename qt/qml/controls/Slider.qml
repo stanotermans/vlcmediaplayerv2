@@ -18,6 +18,7 @@ Column {
     return Math.max(step, (m >= 5 ? 5 : m >= 2 ? 2 : 1) * e);
   }
   property bool ctrlWheel: true      // #157: on a page that scrolls the wheel scrolls it; with Ctrl it moves the slider
+  property real typeMax: 0           // #181: the box takes more than the slider shows, this much either way (0: no more than the slider)
   property int ticks: 0
   property bool center: false
   property bool box: false          // the value in an editable box (v2.x's valbox): type a number, Enter sets it
@@ -32,13 +33,22 @@ Column {
   topPadding: 6; bottomPadding: 6
   width: parent ? parent.width : 300
 
+  readonly property real low: typeMax > 0 ? -typeMax : min
+  readonly property real high: typeMax > 0 ? typeMax : max
+  // a key or the wheel: on from a typed value that is beyond the slider too
+  function stepBy(d) {
+    if (value >= min && value <= max) return setValue(value + d);
+    const v = Number(Math.min(high, Math.max(low, value + d)).toFixed(6));
+    if (path !== "") Settings.set(path, v); else if (!controlled) value = v;
+    moved(v);
+  }
   function setValue(v) {
     v = Math.min(max, Math.max(min, Math.round((v - min) / step) * step + min));
     v = Number(v.toFixed(6));
     if (path !== "") Settings.set(path, v); else if (!controlled) value = v;
     moved(v);
   }
-  readonly property real p: (value - min) / (max - min)
+  readonly property real p: Math.min(1, Math.max(0, (value - min) / (max - min)))
   readonly property real c: Math.min(1, Math.max(0, (0 - min) / (max - min)))
 
   Item {
@@ -59,7 +69,7 @@ Column {
         Binding on text { value: root.fmt(root.value); when: !edit.activeFocus; restoreMode: Binding.RestoreNone }
         function commit() {
           const n = parseFloat(text.replace(",", "."));
-          if (isFinite(n)) { const v = Math.min(root.max, Math.max(root.min, n)); if (root.path !== "") Settings.set(root.path, v); else if (!root.controlled) root.value = v; root.moved(v); }
+          if (isFinite(n)) { const v = Math.min(root.high, Math.max(root.low, n)); if (root.path !== "") Settings.set(root.path, v); else if (!root.controlled) root.value = v; root.moved(v); }
           text = root.fmt(root.value);
         }
         onAccepted: { commit(); focus = false; }
@@ -75,8 +85,8 @@ Column {
     activeFocusOnTab: true
     Accessible.role: Accessible.Slider; Accessible.name: root.label
     Keys.onPressed: e => {
-      if (e.key === Qt.Key_Left || e.key === Qt.Key_Down) { root.setValue(root.value - root.step); e.accepted = true; }
-      else if (e.key === Qt.Key_Right || e.key === Qt.Key_Up) { root.setValue(root.value + root.step); e.accepted = true; }
+      if (e.key === Qt.Key_Left || e.key === Qt.Key_Down) { root.stepBy(-root.step); e.accepted = true; }
+      else if (e.key === Qt.Key_Right || e.key === Qt.Key_Up) { root.stepBy(root.step); e.accepted = true; }
     }
     Rectangle {   // track: 20px, 6px rounded, 2px border in the track colour
       id: track
@@ -113,7 +123,7 @@ Column {
         if (now - at0 > 400) acc = 0;
         at0 = now; acc += w.angleDelta.y !== 0 ? w.angleDelta.y : -w.angleDelta.x;
         const n = Math.trunc(acc / 120);
-        if (n) { acc -= n * 120; root.setValue(root.value + n * root.wheelStep); }
+        if (n) { acc -= n * 120; root.stepBy(n * root.wheelStep); }
         w.accepted = true;
       }
     }

@@ -944,7 +944,7 @@
   "Maximum volume": "Volumen máximo",
   "SoundFont from an extension": "SoundFont de una extensión",
   "No limit": "Sin límite",
-  "You can also type the number, up to 10 seconds (10000 ms). After a large change the picture or the sound waits for the other for that long. Music without a picture starts at once.": "También puedes escribir el número, hasta 10 segundos (10000 ms). Tras un cambio grande, la imagen o el sonido espera al otro ese tiempo. La música sin imagen empieza enseguida.",
+  "You can also type the number, up to 30 seconds (30000 ms). With the sound made later, it is silent for that long at the start and after each jump in the video. Music without a picture ignores more than a second.": "También puedes escribir el número, hasta 30 segundos (30000 ms). Si retrasas el sonido, habrá silencio durante ese tiempo al principio y después de cada salto en el vídeo. La música sin imagen ignora más de un segundo.",
   "Sound late, for example with Bluetooth headphones? Move it to the left so the sound comes earlier; to the right makes it later. Also in the quick settings (Audio) and with J / Shift + J.": "¿El sonido llega tarde, por ejemplo con auriculares Bluetooth? Muévelo a la izquierda para que llegue antes; a la derecha, llega después. También en los ajustes rápidos (Audio) y con J / Mayús + J.",
   "None": "Ninguno",
   "Ctrl+B adds a bookmark while playing, Ctrl+Shift+B opens this window. Shift+N and Shift+P jump to the next and previous chapter or bookmark.": "Ctrl+B añade un marcador durante la reproducción, Ctrl+Mayús+B abre esta ventana. Mayús+N y Mayús+P saltan al capítulo o marcador siguiente y anterior.",

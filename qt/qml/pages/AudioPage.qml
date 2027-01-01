@@ -32,9 +32,9 @@ Column {
   }
   Section {
     title: "Audio sync"
-    Slider { label: "Audio delay"; box: true; min: -10000; max: 10000; step: 10; wheelStep: 100; path: "audioDelay"; fmt: v => (v > 0 ? "+" : "") + v + " ms"; center: true; ticks: 2 }
+    Slider { label: "Audio delay"; box: true; min: -10000; max: 10000; typeMax: 30000; step: 10; wheelStep: 100; path: "audioDelay"; fmt: v => (v > 0 ? "+" : "") + v + " ms"; center: true; ticks: 2 }
     Note { text: qsTr("Sound late, for example with Bluetooth headphones? Move it to the left so the sound comes earlier; to the right makes it later. Also in the quick settings (Audio) and with J / Shift + J.") }
-    Note { text: qsTr("You can also type the number, up to 10 seconds (10000 ms). After a large change the picture or the sound waits for the other for that long. Music without a picture starts at once.") }   // #181
+    Note { text: qsTr("You can also type the number, up to 30 seconds (30000 ms). With the sound made later, it is silent for that long at the start and after each jump in the video. Music without a picture ignores more than a second.") }   // #181
   }
   Section {
     title: "MIDI"

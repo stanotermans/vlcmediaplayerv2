@@ -944,7 +944,7 @@
   "Maximum volume": "Maximaal volume",
   "SoundFont from an extension": "SoundFont uit een extensie",
   "No limit": "Geen limiet",
-  "You can also type the number, up to 10 seconds (10000 ms). After a large change the picture or the sound waits for the other for that long. Music without a picture starts at once.": "Je kunt het getal ook typen, tot 10 seconden (10000 ms). Na een grote verandering wacht het beeld of het geluid zo lang op het andere. Muziek zonder beeld begint meteen.",
+  "You can also type the number, up to 30 seconds (30000 ms). With the sound made later, it is silent for that long at the start and after each jump in the video. Music without a picture ignores more than a second.": "Je kunt het getal ook typen, tot 30 seconden (30000 ms). Zet je het geluid later, dan is het zo lang stil aan het begin en na elke sprong in de video. Muziek zonder beeld negeert meer dan een seconde.",
   "Sound late, for example with Bluetooth headphones? Move it to the left so the sound comes earlier; to the right makes it later. Also in the quick settings (Audio) and with J / Shift + J.": "Komt het geluid te laat, bijvoorbeeld met een bluetooth-koptelefoon? Schuif naar links om het geluid eerder te laten komen; naar rechts maakt het later. Ook in de snelinstellingen (Audio) en met J / Shift + J.",
   "None": "Geen",
   "Ctrl+B adds a bookmark while playing, Ctrl+Shift+B opens this window. Shift+N and Shift+P jump to the next and previous chapter or bookmark.": "Ctrl+B voegt tijdens het afspelen een bladwijzer toe, Ctrl+Shift+B opent dit venster. Shift+N en Shift+P springen naar het volgende en vorige hoofdstuk of de volgende en vorige bladwijzer.",

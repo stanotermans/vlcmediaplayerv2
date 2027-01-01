@@ -21,7 +21,7 @@ QtObject {
     if (Settings.values.widenOn) { f.push("stereo_widen"); o.push(["stereowiden-delay", "f", w.delay], ["stereowiden-feedback", "f", w.feedback], ["stereowiden-crossfeed", "f", w.crossfeed], ["stereowiden-dry-mix", "f", w.dry]); }
     player.setAudioFx(f.join(":"), o);
   }
-  // #181: up to 10 s. Each change lets the picture or the sound wait for the other, so only where a slider or key ends up
+  // #181: up to 30 s. Each change lets the picture or the sound wait for the other, so only where a slider or key ends up
   // counts. Music has no picture to wait for: a delay of seconds would only be silence at its start
   function applyDelay() {
     delayT.stop();

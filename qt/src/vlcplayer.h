@@ -224,6 +224,7 @@ private:
   bool m_dvd = false, m_recording = false, m_fastSeek = false;
   // #66: playing through FFmpeg (the time counts from where FFmpeg started)
   bool m_tc = false, m_pauseWhenPlaying = false;
+  qint64 m_endSeen = 0;                 // when libVLC first said "ended" while nothing seemed to have played
   bool m_delayLater = false;            // #181: the audio delay changed a lot while paused: opened again on play, with these
   QStringList m_delayOpts;
   qint64 m_tcOffset = 0, m_tcLength = 0, m_tcPlayed = 0;

@@ -446,7 +446,7 @@ QtObject {
     player.setAudioTrack(n.id); osd(qsTr("Audio: %1").arg(System.vlcTrackLabel(n.name)));   // (#146)
   }
   // #55 #58: the sound against the picture, in 10 ms steps (the effect itself comes with the audio settings, phase 6)
-  function nudgeAudio(d) { const v = Math.max(-10000, Math.min(10000, (Settings.values.audioDelay || 0) + d)); Settings.set("audioDelay", v); sayDelay(v); }
+  function nudgeAudio(d) { const v = Math.max(-30000, Math.min(30000, (Settings.values.audioDelay || 0) + d)); Settings.set("audioDelay", v); sayDelay(v); }
   function sayDelay(v) { osd(qsTr("Audio delay %1 ms").arg((v > 0 ? "+" : "") + v)); }
 
   // ---------- keyboard: actions with changeable keys (Settings → Controls, #37) ----------

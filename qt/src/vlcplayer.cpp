@@ -509,7 +509,7 @@ void VlcPlayer::open(const QString &src, qint64 startMs, const QStringList &opti
   auto *mp = vlc.mp_new_from_media(m); vlc.media_release(m);
   g_failed = nullptr; m_logins = 0; m_loginRefused = false;
   vlc.event_attach(vlc.mp_event_manager(mp), 0x10A, onFailed, nullptr);   // libvlc_MediaPlayerEncounteredError (#177)
-  m_delayLater = false;
+  m_delayLater = false; m_endSeen = 0;
   m_mp = mp; m_frames = 0; m_toWindow = 0; m_skipped = 0; m_state = 0; m_last = QVideoFrame();
   m_ideal = m_period = m_prevIdeal = 0; m_arrive = 0; m_target = 0; m_steady = 0;   // (#140: libVLC has stopped this file)
   { std::lock_guard<std::mutex> g(m_lock); m_due.clear(); m_fresh = false; m_fmtFit = QSize(); }
@@ -765,6 +765,8 @@ bool VlcPlayer::nothingPlayed() const {
   if (m_frames > 0) return false;
   media_stats q{};
   if (libvlc_media_t *m = vlc.mp_get_media(MP(m_mp))) { vlc.media_get_stats(m, &q); vlc.media_release(m); }
+  static const int testLate = qEnvironmentVariableIntValue("VLCR_TEST_LATE_COUNTS");   // (testing: libVLC has not counted yet, for this many ms after the end)
+  if (testLate && (!m_endSeen || steadyNs() / 1'000'000 - m_endSeen < testLate)) q = {};
   if (q.played_abuffers > 0) return false;
   const qint64 len = qMax<qint64>(m_length, vlc.mp_get_length(MP(m_mp)));   // (over within one poll: m_length is not filled in yet)
   return (len <= 0 && m_time <= 0) || q.decoded_video + q.decoded_audio == 0;
@@ -780,7 +782,13 @@ void VlcPlayer::poll() {
   if (testBlink && st == 6 && m_state < 3) st = 3;
   // (#177; an error at the very end of a film that played: it has ended)
   if (st == 6 && g_failed == mp && !(m_length > 0 && m_time > m_length * 0.95)) st = 7;
-  if (st == 6 && m_state != 6 && m_state != 7 && nothingPlayed()) st = 7;
+  // (libVLC counts what it decoded only after it says "ended" and has closed the decoders, so that a very short sound on a
+  // computer without a sound device looked like a file that can't be played: with a length known, up to a second for that)
+  if (st == 6 && m_state != 6 && m_state != 7 && nothingPlayed()) {
+    const qint64 now = steadyNs() / 1'000'000; if (!m_endSeen) m_endSeen = now;
+    if (now - m_endSeen < (vlc.mp_get_length(mp) > 0 ? 1000 : 50)) return;
+    st = 7;
+  }
   if (st == 6 && m_state == 7) st = 7;
   qint64 t = vlc.mp_get_time(mp), l = vlc.mp_get_length(mp);
   if (m_tc) {

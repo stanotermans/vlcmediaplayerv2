@@ -185,7 +185,7 @@ Rectangle {
                                        return t.length ? t.map((x, i) => [x.id, a[i] ? System.trackLabel(a[i].label, a[i].lang) + " (" + a[i].codec + (a[i].ch ? ", " + a[i].ch + "ch" : "") + ")" : System.vlcTrackLabel(x.name)]) : [[-2, "Default"]]; }
                               value: { root.ctl.player.time; return root.ctl.player.audioTrack(); } onPicked: v => { if (v >= 0) root.ctl.player.setAudioTrack(v); } } }
         Slider { label: "Volume boost"; min: 0; max: 200; path: "gain"; fmt: v => v + "%"; ticks: 2 }
-        Slider { label: "Audio delay"; box: true; min: -10000; max: 10000; step: 10; wheelStep: 100; path: "audioDelay"; fmt: v => (v > 0 ? "+" : "") + v + " ms"; center: true; ticks: 2 }
+        Slider { label: "Audio delay"; box: true; min: -10000; max: 10000; typeMax: 30000; step: 10; wheelStep: 100; path: "audioDelay"; fmt: v => (v > 0 ? "+" : "") + v + " ms"; center: true; ticks: 2 }
       }
       Section { title: "Equalizer"
         ProLock { ctl: root.ctl; what: "eq" }

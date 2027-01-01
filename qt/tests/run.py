@@ -576,20 +576,29 @@ def picture_stops(c):   # #171: a decoder that gives no more pictures while the 
     if sys.platform == 'win32': c.ok(c.get('ahw') == 'true' and c.get('bhw') == 'false', f'the graphics card first, then the processor: {c.get("ahw")} {c.get("bhw")}')
 
 @test
-def audio_delay(c):   # #181: up to 10 s; a large change goes on at once from the same place (opened again), paused stays paused; music ignores more than a second
+def audio_delay(c):   # #181: up to 30 s; a large change goes on at once from the same place (opened again), paused stays paused; music ignores more than a second
     f = os.path.join(A.media, 'web', 'yt2', 'v.mp4')
     if not os.path.exists(f): return c.ok(True, 'older test media: skipped')
     mark = lambda n: f'log:(pb.ab = {{ a: null, b: null, t: player.time, at: Date.now() }}, "{n}0=" + pb.ab.t)'
     c.vals, _ = run(c.name, ['set:audioDelay=-500', f'playfile:{f}', 'until:15000:player.time > 12000', 'key:j', 'log:"n=" + Settings.values.audioDelay', 'wait:600', 'log:"small=" + (player.framesShown > 200) + " " + player.audioDelayNow()',
-        mark('a'), 'log:(pb.nudgeAudio(-20000), "far")', 'log:"lo=" + Settings.values.audioDelay', 'log:"o=" + osdText.text', 'wait:400', 'until:9000:player.framesShown > 20 && player.time > pb.ab.t', 'log:"a1=" + player.time + " " + player.audioDelayNow() + " " + (Date.now() - pb.ab.at)',
+        mark('a'), 'log:(pb.nudgeAudio(-40000), "far")', 'log:"lo=" + Settings.values.audioDelay', 'log:"o=" + osdText.text', 'wait:400', 'until:9000:player.framesShown > 20 && player.time > pb.ab.t', 'log:"a1=" + player.time + " " + player.audioDelayNow() + " " + (Date.now() - pb.ab.at)',
         'log:(player.pause(), "pause")', 'wait:700', mark('b'), 'log:(pb.nudgeAudio(99999), "far")', 'log:"hi=" + Settings.values.audioDelay', 'wait:2500', 'log:"b1=" + player.time + " " + player.audioDelayNow() + " " + player.playing',
         'log:(player.play(), "play")', 'until:9000:player.time > pb.ab.t + 1000', 'log:"c1=" + player.time + " " + player.playing + " " + pb.stopped'] + [f'playfile:{os.path.join(A.media, "media", "song.flac")}', 'wait:1500', 'log:"music=" + player.audioDelayNow() + " " + Settings.values.audioDelay'])
-    c.eq('n', -510); c.eq('small', 'true -510'); c.eq('lo', -10000); c.ok('-10000 ms' in (c.get('o') or ''), f'it says so: {c.get("o")!r}')
+    c.eq('n', -510); c.eq('small', 'true -510'); c.eq('lo', -30000); c.ok('-30000 ms' in (c.get('o') or ''), f'it says so: {c.get("o")!r}')
     num = lambda k, i=0: int(((c.get(k) or '').split() + ['-1'] * 3)[i])
-    c.ok(0 < num('a1') - num('a0') < num('a1', 2) + 700 and num('a1', 1) == -10000, f'earlier: on from the same place: {c.get("a0")} to {c.get("a1")}')
-    c.ok(abs(num('b1') - num('b0')) < 700 and (c.get('b1') or '').endswith(' 10000 false'), f'later, paused: the same place, still paused: {c.get("b0")} to {c.get("b1")}')
+    c.ok(0 < num('a1') - num('a0') < num('a1', 2) + 700 and num('a1', 1) == -30000, f'earlier: on from the same place: {c.get("a0")} to {c.get("a1")}')
+    c.ok(abs(num('b1') - num('b0')) < 700 and (c.get('b1') or '').endswith(' 30000 false'), f'later, paused: the same place, still paused: {c.get("b0")} to {c.get("b1")}')
     c.ok(1000 < num('c1') - num('b0') < 9000 and (c.get('c1') or '').endswith(' true 0'), f'plays on from there: {c.get("b0")} to {c.get("c1")}')
-    c.eq('hi', 10000); c.eq('music', '0 10000')
+    c.eq('hi', 30000); c.eq('music', '0 30000')
+
+@test
+def delay_typed(c):   # #181: the slider goes to 10 s, the box takes up to 30; keys and the wheel go on from there, and the thumb stays on the track
+    find = '(f => f(f, quick))((f, o) => o.label === "Audio delay" && o.setValue ? o : Array.from(o.children || []).reduce((r, k) => r || f(f, k), null))'
+    edit = f'(f => f(f, {find}))((f, o) => o.commit ? o : Array.from(o.children || []).reduce((r, k) => r || f(f, k), null))'
+    T = lambda n, t: [f'log:({edit}.forceActiveFocus(), {edit}.text = "{t}", {edit}.accepted(), "typed")', 'wait:100', f'log:"{n}=" + Settings.values.audioDelay + " " + {find}.p.toFixed(2) + " " + {edit}.text']
+    S = lambda n, e: [f'log:({find}.{e}, "s")', f'log:"{n}=" + Settings.values.audioDelay']
+    c.vals, _ = run(c.name, PLAY('video.mp4', 500) + ['quick:audio', 'wait:600'] + T('a', '-15500') + S('b', 'stepBy(-10)') + S('c', 'stepBy(100)') + T('d', '99999') + S('e', 'stepBy(10)') + S('f', 'setValue(12000)') + S('g', 'stepBy(10)') + T('h', '250'))
+    c.eq('a', '-15500 0.00 -15500 ms'); c.eq('b', -15510); c.eq('c', -15410); c.eq('d', '30000 1.00 +30000 ms'); c.eq('e', 30000); c.eq('f', 10000); c.eq('g', 10000); c.eq('h', '250 0.51 +250 ms')
 
 @test
 def delay_wait(c):   # #181: where it can't be opened again (live) the picture waits for the sound: that is no decoder that stopped
@@ -1275,10 +1284,10 @@ def image_subs(c):   # #174: a Blu-ray (PGS) subtitle shows, with hardware decod
     if not os.path.exists(os.path.join(d, 'bluray.mkv')): return c.ok(True, 'older test media: skipped')
     box = lambda k: f'log:"{k}=" + player.testBars().col.split(",")[6]'   # (the picture's brightness at the middle of row 300: in the box)
     c.vals, _ = run(c.name, ['play:bluray.mkv', 'until:8000:player.time > 1500 && sb.tracks.length > 0', 'log:"hw=" + en.hwOn(current.src)',
-        'log:(sb.select(0), "act=" + sb.active)', 'until:8000:player.time > 3200', 'wait:1000', box('on'), 'wait:300', box('on'), 'log:"spu=" + en.hwOn(current.src)',
+        'log:(sb.select(0), "act=" + sb.active)', 'until:8000:player.time > 3200', 'until:8000:Number(player.testBars().col.split(",")[6]) > 200', box('on'), 'wait:300', box('on'), 'log:"spu=" + en.hwOn(current.src)',
         'log:(sb.select(-1), "off")', 'wait:900', box('off'),
         'log:(sb.select(0), "again")', 'wait:4300', box('on2'), 'wait:300', box('on2'),   # (two, a moment apart: one can fall between two subtitles)
-        'log:(en.softFor = "", player.pictureStopped(), "stopped")', 'wait:1500', 'log:"go=" + player.playing + " " + (player.time > 4000) + " " + (player.framesShown > 5)'],
+        'log:(en.softFor = "", player.pictureStopped(false), "stopped")', 'wait:300', 'until:8000:player.framesShown > 5 && player.time > 4000', 'log:"go=" + player.playing + " " + (player.time > 4000) + " " + (player.framesShown > 5)'],
         extra_env={'VLCR_FOLDER': d})
     b = [max([int(x) for x in c.vals.get(k, []) if x.isdigit()] or [-1]) for k in ('on', 'off', 'on2')]
     c.ok(c.get('act') == '0' and b[0] > 200, f'the subtitle shows (brightness {b[0]}, hardware decoding before: {c.get("hw")})')
@@ -2283,6 +2292,14 @@ def unplayable(c):   # #177: a file that can't be opened says so, is not "watche
     # libVLC says "playing" for a moment before it gives up on such a file: that is not a file that played
     c.vals, _ = run(c.name + '-blink', ['set:autoNext=true', 'set:repeat="all"', 'log:(player.stateChanged.connect(() => { if (player.playing) player.log("blinked=true") }), "c")', play(bad), 'wait:6000', 'log:"both=" + pb.failedRow + " " + current.name'], extra_env={'VLCR_TEST_BLINK': '1'})
     c.eq('blinked', 'true'); c.eq('both', '2 b')
+
+@test
+def short_sound(c):   # half a second of sound without a sound device: libVLC says "ended" before it has counted what it decoded (here 300 ms)
+    d = os.path.join(OUT, c.name + '-files'); prof = os.path.join(d, 'profile'); shutil.rmtree(d, ignore_errors=True); os.makedirs(prof)
+    json.dump({'vlcArgs': '--aout=none', 'repeat': 'off'}, open(os.path.join(prof, 'settings.json'), 'w'))   # (read when libVLC starts)
+    short = os.path.join(d, 's.wav'); w = __import__('wave').open(short, 'wb'); w.setparams((2, 2, 48000, 0, 'NONE', '')); w.writeframes(bytes(4 * 24000)); w.close()
+    c.vals, _ = run(c.name, ['wait:500'] + [f'log:(playItem({{ src: {js(short)}, name: "s", type: "video" }}, []), "p")', 'wait:1300', 'log:"s=" + (player.error || "fine") + " " + (player.stats().playedAudio || 0)'] * 8, profile=prof, extra_env={'VLCR_TEST_LATE_COUNTS': '300'})
+    v = c.vals.get('s', []); c.ok(len(v) == 8 and all(x == 'fine 0' for x in v), f'{sum(x != "fine 0" for x in v)} of {len(v)}: {sorted(set(v))}')
 
 @test
 def no_session_volume(c):   # Windows refuses the sound session's volume (AVG's sandbox): libVLC plays through DirectSound instead of crashing
