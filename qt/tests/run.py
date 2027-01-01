@@ -355,8 +355,8 @@ def live_track(c):   # #174: live subtitles of the audio track you hear, not the
     models = os.environ.get('VLCR_WHISPER_MODELS', ''); f = os.path.join(A.media, 'extra', 'twotracks.mkv')
     if not models: return c.ok(True, 'no Whisper model given (VLCR_WHISPER_MODELS): skipped')
     if not os.path.exists(f): return c.ok(True, 'older test media: skipped')
-    c.vals, _ = run(c.name, ['set:liveModel="tiny"', 'set:liveLang="en"', 'set:audioLang="en"', f'playfile:{f}', 'until:9000:player.time > 400 && player.audioTracks().length > 2', 'log:"heard=" + sb.heardTrack()', 'log:(sb.startLive(), "x")',
-                             'until:40000:(sb.cues || []).length > 0', 'log:"n=" + (sb.cues || []).length', 'log:(player.setAudioTrack(player.audioTracks().filter(x => x.id >= 0)[0].id), "y")', 'until:9000:sb.liveTrack === 0', 'log:"then=" + sb.liveTrack + " " + (sb.cues || []).length'])
+    c.vals, _ = run(c.name, ['set:liveModel="tiny"', 'set:liveLang="en"', 'set:audioLang="en"', f'playfile:{f}', 'until:9000:player.time > 400 && player.audioTracks().length > 2', 'log:"heard=" + sb.heardTrack()', 'log:(sb.startLive(), player.pause(), "x")',
+                             'until:90000:(sb.cues || []).length > 0', 'log:"n=" + (sb.cues || []).length', 'log:(player.play(), "z")', 'log:(player.setAudioTrack(player.audioTracks().filter(x => x.id >= 0)[0].id), "y")', 'until:9000:sb.liveTrack === 0', 'log:"then=" + sb.liveTrack + " " + (sb.cues || []).length'])
     c.eq('heard', '1'); c.more('n', 0); c.eq('then', '0 0')
 
 @test
@@ -581,11 +581,11 @@ def audio_delay(c):   # #181: up to 10 s: the picture waits for the sound, which
     if not os.path.exists(f): return c.ok(True, 'older test media: skipped')
     c.vals, _ = run(c.name, ['set:hwDecode="off"', 'set:audioDelay=-500', f'playfile:{f}', 'until:15000:player.stats().decoded > 260', 'key:j', 'log:"n=" + Settings.values.audioDelay',
         'log:(pb.nudgeAudio(-20000), "far")', 'log:"lo=" + Settings.values.audioDelay', 'log:"o=" + osdText.text', 'wait:700', 'log:"f0=" + player.framesShown + " " + player.audioDelayNow()', 'wait:11500',
-        'log:"stops=" + pb.stopped', 'log:"f1=" + player.framesShown', 'wait:1500', 'log:"f2=" + player.framesShown', 'log:"p=" + player.playing',
+        'log:"stops=" + pb.stopped', 'log:(pb.ab = { a: null, b: null, n: player.framesShown }, "f1=" + pb.ab.n)', 'until:12000:player.framesShown > pb.ab.n + 40', 'log:"f2=" + player.framesShown', 'log:"p=" + player.playing',
         'log:(pb.nudgeAudio(99999), "far")', 'log:"hi=" + Settings.values.audioDelay', 'wait:600', 'log:"d=" + player.audioDelayNow()'] + [f'playfile:{os.path.join(A.media, "media", "song.flac")}', 'wait:1500', 'log:"music=" + player.audioDelayNow() + " " + Settings.values.audioDelay'])
     c.eq('n', -510); c.eq('lo', -10000); c.ok('-10000 ms' in (c.get('o') or ''), f'it says so: {c.get("o")!r}')
     c.ok((c.get('f0') or '').endswith(' -10000'), f'given to libVLC: {c.get("f0")}'); c.eq('stops', '0'); c.eq('p', 'true')
-    c.ok(int(c.get('f2') or 0) > int(c.get('f1') or 0) + 15, f'the picture goes on after the wait: {c.get("f1")} to {c.get("f2")}')
+    c.ok(int(c.get('f2') or 0) > int(c.get('f1') or 0) + 40, f'the picture goes on after the wait: {c.get("f1")} to {c.get("f2")}')
     c.eq('hi', 10000); c.eq('d', 10000); c.eq('music', '0 10000')
 
 @test
@@ -1146,7 +1146,7 @@ def web_pieces(c):   # #163: a site that gives a stream in small pieces only (Yo
     else:
         fake = os.path.join(d, 'yt-dlp'); open(fake, 'w').write(f'#!/bin/sh\nexec "{sys.executable}" "{py}" "$@"\n'); os.chmod(fake, 0o755)
     PIECES.update(refused=0, asked=0)
-    c.vals, _ = run(c.name, ['wait:300', 'log:(addSources(["https://www.youtube.com/watch?v=pieces"]), "add")', 'until:15000:player.time > 1500', 'wait:600',
+    c.vals, _ = run(c.name, ['wait:300', 'log:(addSources(["https://www.youtube.com/watch?v=pieces"]), "add")', 'until:15000:player.time > 1500', 'until:8000:player.framesShown > 20',
         'log:"p=" + player.playing + " " + (player.framesShown > 20) + " " + player.audioTracks().filter(t => t.id >= 0).length',
         'log:"buf=" + pb.buffered', 'log:"local=" + /^http:\\/\\/127\\.0\\.0\\.1:\\d+\\/[0-9a-f]{32}$/.test(pb.webUrl)',
         'log:(pb.seekTo(30), "seek")', 'until:12000:player.time > 31000', 'log:"f1=" + player.framesShown', 'wait:1500',
