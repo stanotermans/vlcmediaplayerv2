@@ -364,7 +364,8 @@ QtObject {
   function fastEnd() {
     if (!fast) return;
     fast = false;
-    if (Date.now() - fastSince > 400 && player.playing) Qt.callLater(() => player.seek(player.time));
+    // Skip forced seek on Linux/PipeWire: libVLC pulse flushes buffers and pauses on seek.
+    if (Qt.platform.os !== "linux" && Date.now() - fastSince > 400 && player.playing) Qt.callLater(() => player.seek(player.time));
   }
   function frameStep(dir) {
     if (!it) return;
