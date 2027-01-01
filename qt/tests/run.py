@@ -565,7 +565,7 @@ def picture_stops(c):   # #171: a decoder that gives no more pictures while the 
 def audio_delay(c):   # #181: up to 10 s: the picture waits for the sound, which is not taken for a decoder that stopped; music ignores more than a second
     f = os.path.join(A.media, 'web', 'yt2', 'v.mp4')
     if not os.path.exists(f): return c.ok(True, 'older test media: skipped')
-    c.vals, _ = run(c.name, ['set:audioDelay=-500', f'playfile:{f}', 'until:15000:player.stats().decoded > 260', 'key:j', 'log:"n=" + Settings.values.audioDelay',
+    c.vals, _ = run(c.name, ['set:hwDecode="off"', 'set:audioDelay=-500', f'playfile:{f}', 'until:15000:player.stats().decoded > 260', 'key:j', 'log:"n=" + Settings.values.audioDelay',
         'log:(pb.nudgeAudio(-20000), "far")', 'log:"lo=" + Settings.values.audioDelay', 'log:"o=" + osdText.text', 'wait:700', 'log:"f0=" + player.framesShown + " " + player.audioDelayNow()', 'wait:11500',
         'log:"stops=" + pb.stopped', 'log:"f1=" + player.framesShown', 'wait:1500', 'log:"f2=" + player.framesShown', 'log:"p=" + player.playing',
         'log:(pb.nudgeAudio(99999), "far")', 'log:"hi=" + Settings.values.audioDelay', 'wait:600', 'log:"d=" + player.audioDelayNow()'] + [f'playfile:{os.path.join(A.media, "media", "song.flac")}', 'wait:1500', 'log:"music=" + player.audioDelayNow() + " " + Settings.values.audioDelay'])
@@ -2012,7 +2012,7 @@ def cursor(c):   # #60: in fullscreen the cursor hides after the delay, also whi
 
 @test
 def ffmpeg_route(c):   # #66: file types on the FFmpeg list play converted by FFmpeg (time, length and seeking still right)
-    c.vals, _ = run(c.name, ['set:classicTypes="mkv"'] + PLAY('tracks.mkv', 3000) + ['log:"a=" + player.playing + " " + player.frameSize.width + "x" + player.frameSize.height',
+    c.vals, _ = run(c.name, ['set:classicTypes="mkv"'] + PLAY('tracks.mkv', 500) + ['until:15000:player.time > 800', 'wait:1500', 'log:"a=" + player.playing + " " + player.frameSize.width + "x" + player.frameSize.height',
                     'log:"t=" + player.time', 'log:"len=" + player.length', 'seek:5', 'wait:1500', 'log:"t=" + player.time', 'log:"err=" + player.error'])
     c.eq('a', 'true 640x360'); c.near('t', 2700, 1300, 0); c.near('len', 11000, 300); c.near('t', 6300, 900, 1); c.eq('err', '')   # (its subtitles run to 11 s; FFmpeg starts slower on 2-core build servers)
 

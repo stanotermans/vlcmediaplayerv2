@@ -515,6 +515,7 @@ void VlcPlayer::open(const QString &src, qint64 startMs, const QStringList &opti
   m_handed = 0;
   m_sizedFor = QSize();
   m_spu = -1; m_spuDelay = 0; m_spuApplied = false; m_sar = 0; m_audioChosen = -2;
+  m_heldUntil = audioDelayUs ? steadyNs() / 1'000'000 + qAbs(audioDelayUs) / 1000 + 2000 : 0;
   m_seenFrames = 0; m_seenAt = 0; m_countedAt = 0; m_longest = 0; m_movedAt = steadyNs() / 1'000'000; m_movedTime = -1; m_testFrozen = false;
   m_hwAt = g_hwUsed.load(); m_diedAt = g_decoderDied.load(); m_oneThread = opts.contains(ONE_THREAD);
   m_url = url;
@@ -737,7 +738,7 @@ void VlcPlayer::checkPicture() {
       return;
     }
   }
-  if (m_state != 3 || !m_seenAt || m_time < m_seenTime) { m_seenFrames = n; m_seenAt = now; m_seenTime = m_time; m_died = died; }
+  if (m_state != 3 || !m_seenAt || m_time < m_seenTime || now < m_heldUntil) { m_seenFrames = n; m_seenAt = now; m_seenTime = m_time; m_died = died; }
   else if (n != m_seenFrames) {
     if (n > 48) m_longest = qMax(m_longest, now - m_seenAt);
     m_seenFrames = n; m_seenAt = now; m_seenTime = m_time; m_died = died;
@@ -918,6 +919,8 @@ void VlcPlayer::setStereo(bool downmix) { stereoMode = downmix ? 1 : 0; applySte
 double VlcPlayer::audioDelayNow() const { return double(audioDelayUs) / 1000; }
 void VlcPlayer::setAudioDelay(double ms) {
   const int64_t us = int64_t(ms * 1000); if (us == audioDelayUs) return;
+  // #181: the picture stands still while it waits for sound that comes seconds earlier: that is no decoder that stopped
+  if (m_mp) m_heldUntil = qMax(m_heldUntil, steadyNs() / 1'000'000 + qAbs(us - audioDelayUs) / 1000 + 2000);
   audioDelayUs = us;
   if (m_mp) vlc.audio_set_delay(MP(m_mp), audioDelayUs);
 }

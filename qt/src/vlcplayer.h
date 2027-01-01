@@ -248,7 +248,7 @@ private:
   void checkPicture();
   bool m_slave = false; qint64 m_stillT = -1, m_stillAt = 0; int m_stillFrames = 0;   // #163: libVLC's time that stands still (see poll)
   int m_hwAt = 0, m_diedAt = 0; bool m_oneThread = false;
-  int m_seenFrames = 0, m_died = 0; qint64 m_seenAt = 0, m_seenTime = 0, m_countedAt = 0, m_longest = 0;
+  int m_seenFrames = 0, m_died = 0; qint64 m_seenAt = 0, m_seenTime = 0, m_countedAt = 0, m_longest = 0, m_heldUntil = 0;
   bool m_url = false, m_stalled = false, m_testFrozen = false; qint64 m_movedAt = 0, m_movedTime = -1;
   QSize m_videoSize, m_frameSize;
   QString m_version, m_error;
