@@ -160,6 +160,8 @@ QtObject {
       o.push(":network-caching=" + nb * 1000);
       if (nb >= 30) o.push(":adaptive-livedelay=" + nb * 1000, ":adaptive-maxbuffer=" + nb * 2000);
     }
+    // Lower Linux default from 1000 ms so 2x switches respond faster; Extra VLC options still overrides.
+    if (Qt.platform.os === "linux") o.push(":file-caching=300");
     for (const a of extraArgs()) o.push(":" + a.slice(2));   // #123
     for (const so of (srcOpts[src] || [])) o.push(so);   // #128
     for (const wo of (webOpts[src] || [])) o.push(wo);   // #156
