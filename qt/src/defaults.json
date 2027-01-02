@@ -188,6 +188,7 @@
   "txMaxW": 1920,
   "thumbs": true,
   "recDir": "",
+  "downloadDir": "",
   "recAudio": true
  },
  "accents": [

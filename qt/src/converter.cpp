@@ -7,7 +7,7 @@
 #include <QStandardPaths>
 #include <cmath>
 
-static QString ffmpeg() {   // (as frames.cpp: VLCR_FFMPEG, or the one next to the program)
+QString Converter::ffmpeg() {   // (as frames.cpp: VLCR_FFMPEG, or the one next to the program)
   if (qEnvironmentVariableIsSet("VLCR_FFMPEG")) return qEnvironmentVariable("VLCR_FFMPEG");
 #ifdef Q_OS_WIN
   const QString own = QCoreApplication::applicationDirPath() + "/ffmpeg.exe";

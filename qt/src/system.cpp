@@ -391,7 +391,7 @@ QString System::changelog() const { QFile f(":/qt/qml/VLCR/CHANGELOG.md"); retur
 // the portable Windows version has a file "portable" next to the program (and keeps its data there)
 bool System::portable() const { return QFile::exists(QCoreApplication::applicationDirPath() + "/portable"); }
 // the Microsoft Store version runs as an MSIX package: Windows installs and updates it (VLCR_STORE=1: acts as one, for the tests)
-bool System::store() const {
+bool System::store() {
   if (qEnvironmentVariableIsSet("VLCR_STORE")) return qEnvironmentVariableIntValue("VLCR_STORE") != 0;
 #ifdef Q_OS_WIN
   static const bool packaged = [] { UINT32 n = 0; return GetCurrentPackageFullName(&n, nullptr) != APPMODEL_ERROR_NO_PACKAGE; }();

@@ -1275,6 +1275,68 @@ def fit_controls(c):   # #167: the window that takes a small video's shape stays
         r = (v.get('r') or ['0 9 0 0'])[0].split()
         c.ok(int(r[0]) >= int(r[2]) - 1 and r[1] == '0', f'{n}: {r[0]} px wide, {r[1]} controls hidden (needs {r[2]})')
 
+FAKE_YTDLP_DL = r"""
+import json, os, shutil, sys, time
+a = sys.argv[1:]
+open(os.environ['FAKE_YTDLP_ARGS'], 'a', encoding='utf-8').write(json.dumps(a) + '\n')
+url = a[-1]
+if '--version' in a: print('2099.01.01'); sys.exit(0)
+if 'bad' in url: sys.stderr.write('ERROR: [youtube] bad: Video unavailable\n'); sys.exit(1)
+if '-J' in a:
+    s = lambda id, lang, pref: {'format_id': id, 'ext': 'm4a', 'vcodec': 'none', 'acodec': 'mp4a.40.2', 'abr': 128, 'tbr': 128, 'filesize': 500000, 'language': lang, 'language_preference': pref, 'protocol': 'https'}
+    v = lambda id, w, h, size: {'format_id': id, 'ext': 'mp4', 'vcodec': 'avc1.64', 'acodec': 'none', 'width': w, 'height': h, 'tbr': h, 'filesize': size, 'protocol': 'https'}
+    print(json.dumps({'title': 'Live' if 'live' in url else 'A video: "to keep"', 'uploader': 'Someone', 'duration': 12, 'is_live': 'live' in url, 'id': 'abc', 'extractor_key': 'Youtube', 'thumbnail': '',
+        'formats': [{'format_id': 'sb', 'ext': 'mhtml', 'vcodec': 'none', 'acodec': 'none'}, dict(s('1', 'nl', -1), acodec=None), s('2', 'en', 10), v('3', 640, 360, 1000000), v('4', 1920, 1080, 4000000), v('5', 3840, 2160, 9000000)]}))
+    sys.exit(0)
+home = [x[5:] for x in a if x.startswith('home:')][0]; temp = [x[5:] for x in a if x.startswith('temp:')][0]
+part = os.path.join(temp, 'x.mp4.part'); open(part, 'wb').write(b'0' * 1000)
+for what, total in (('v', 4000000), ('a', 500000)):
+    for i in range(1, 5):
+        print('VELA downloading %d %d NA 1000000.5' % (total * i // 4, total), flush=True); time.sleep(0.6)
+    if 'slow' in url: time.sleep(60)
+print('VELAEND', flush=True); time.sleep(0.4)
+out = os.path.join(home, 'A video é [abc].' + ('mp3' if 'mp3' in a else 'mp4'))
+shutil.copyfile(os.environ['FAKE_YTDLP_FILE'], out); sys.stdout.buffer.write(('VELAFILE ' + out + '\n').encode('utf-8'))
+"""
+
+@test
+def web_download(c):   # #183: a link's video, or its sound, to a file: what there is, the choices, progress, stop (nothing left behind), in the background; not in the Microsoft Store version
+    if 'flatpak' in A.app: return c.ok(True, 'the stand-in for yt-dlp needs Python, which is not in the sandbox: skipped')
+    d = os.path.join(OUT, c.name); shutil.rmtree(d, ignore_errors=True); to = os.path.join(d, 'dl'); os.makedirs(to)
+    J = json.dumps; argf = os.path.join(d, 'args.txt'); fake = stand_in(d, FAKE_YTDLP_DL)
+    yt = 'https://www.youtube.com/watch?v='; env = {'VLCR_YTDLP': fake, 'FAKE_YTDLP_ARGS': argf, 'FAKE_YTDLP_FILE': os.path.join(MEDIA, 'video.mp4')}
+    dl = 'convertJobs[0]'
+    c.vals, _ = run(c.name, ['wait:500', f'log:(Settings.set("downloadDir", {J(to)}), "set")',
+        f'log:"can=" + [downloadable({{src:{J(yt + "a")},remote:true}}), downloadable({{src:{J(yt + "a")},remote:true,channel:true}}), downloadable({{src:"https://example.com/live.m3u8",remote:true}}), downloadable({{src:"C:/a.mp4"}})].join(",")',
+        f'log:(downloadLinks({J(yt + "a")}), "open")', 'wait:1800',
+        f'log:"info=" + JSON.stringify([{dl}.info.title, {dl}.toHeight, {dl}.lang, {dl}.bytes, {dl}.info.heights.map(x => x.h), {dl}.info.langs.length])',
+        f'log:({dl}.start(), "start")', 'wait:900', f'log:"mid=" + {dl}.conv.busy + " " + ({dl}.conv.progress > 0.05 && {dl}.conv.progress < 0.95) + " " + Math.round({dl}.conv.speed)',
+        f'log:({dl}.hideToBackground(), "bg")', 'wait:200', 'log:"bg=" + convertRunning.length + " " + dialogs', 'log:(showJob(convertRunning[0]), "show")', 'wait:300', 'log:"again=" + convertRunning.length + " " + dialogs',
+        'wait:6000', f'log:"done=" + JSON.stringify([{dl}.made, {dl}.failed, {dl}.conv.busy, {dl}.conv.progress])', f'log:({dl}.done(null), "close")', 'wait:400', 'log:"closed=" + convertJobs.length + " " + dialogs',
+        f'log:(downloadLinks({J(yt + "slow")}), "open")', 'wait:1800', f'log:({dl}.mode = "audio", "mode")', f'log:({dl}.start(), "start")', 'wait:1500', f'log:({dl}.conv.cancel(), "stop")', 'wait:1200',
+        f'log:"stop=" + JSON.stringify([{dl}.made, {dl}.failed, {dl}.conv.busy])', f'log:({dl}.done(null), "close")', 'wait:300',
+        f'log:(downloadLinks({J(yt + "live")}), "open")', 'wait:1800', f'log:"live=" + {dl}.failed', f'log:({dl}.done(null), "close")', 'wait:300',
+        f'log:(downloadLinks({J(yt + "bad")}), "open")', 'wait:1800', f'log:"bad=" + {dl}.failed', f'log:({dl}.done(null), "close")'], extra_env=env)
+    c.eq('can', 'true,false,false,false')
+    c.ok(json.loads(c.get('info') or '[]') == ['A video: "to keep"', 1080, 'en', 4500000, [2160, 1080, 360], 2], f'what the link holds, Full HD and the original language chosen: {c.get("info")}')
+    c.ok(c.get('mid') == 'true true 1000001' or c.get('mid') == 'true true 1000000', f'progress and speed: {c.get("mid")}')
+    c.ok(c.get('bg') == '1 0' and c.get('again') == '0 1', f'in the background, and back: {c.get("bg")} {c.get("again")}')
+    r = json.loads(c.get('done') or '[""]'); c.ok(r[1:] == ['', False, 1] and os.path.isfile(r[0]) and os.path.basename(r[0]) == 'A video é [abc].mp4', f'the file: {r}')
+    c.ok(c.get('closed') == '0 0', f'closed: {c.get("closed")}')
+    c.ok(c.get('stop') == '["","",false]', f'stopped: {c.get("stop")}')
+    left = sorted(os.listdir(to)); c.ok(left == ['A video é [abc].mp4'], f'nothing else left in the folder: {left}')
+    c.ok('live' in (c.get('live') or '') and 'Video unavailable' in (c.get('bad') or ''), f'a live stream, an error: {c.get("live")!r} {c.get("bad")!r}')
+    calls = [json.loads(l) for l in open(argf, encoding='utf-8')] if os.path.exists(argf) else []
+    g = [x for x in calls if '--print' in x]; v, s = (g + [[], []])[:2]
+    c.ok(v[-2:] == ['--', yt + 'a'] and 'bv*+ba[language=en]/bv*+ba/b' in v and any(x.startswith('res:1080,') for x in v) and '--ffmpeg-location' in v and '--no-playlist' in v, f'asked for a video: {v}')
+    c.ok(s[-2:] == ['--', yt + 'slow'] and '-x' in s and s[s.index('--audio-format') + 1] == 'm4a', f'asked for its sound: {s}')
+    # the Microsoft Store version: none of it, also not when it is asked for
+    n = len(calls)
+    w, _ = run(c.name + '_store', ['wait:500', f'log:"can=" + canDownload + " " + downloadable({{src:{J(yt + "a")},remote:true}})', f'log:(downloadLinks({J(yt + "a")}), "open")', 'wait:800', 'log:"jobs=" + convertJobs.length + " " + dialogs'],
+               extra_env=dict(env, VLCR_STORE='1'))
+    calls = [json.loads(l) for l in open(argf, encoding='utf-8')]
+    c.ok((w.get('can') or [''])[0] == 'false false' and (w.get('jobs') or [''])[0] == '0 0' and not [x for x in calls[n:] if '-J' in x], f'the Store version has no download: {w}')
+
 @test
 def ytdlp_update(c):   # #163: "Update now" gets yt-dlp's newest itself (checked), says when there is nothing newer, and what went wrong
     import hashlib
@@ -2338,7 +2400,7 @@ def translations(c):   # every text of the interface is in every language: the s
             for i, n in enumerate(names): k = k.replace('{' + n + '}', f'%{i + 1}')
             out.add(k)
         return out
-    texts, NAMES = {}, {'MIDI', 'SoundFont', 'SoundFonts', 'Vela Player', 'Vela Player Pro', 'DVD', 'yt-dlp', 'Firefox', 'Chrome', 'Edge', 'Brave', 'Opera', 'Vivaldi', 'UTF-8', 'PNG', 'JPG'}
+    texts, NAMES = {}, {'MIDI', 'SoundFont', 'SoundFonts', 'Vela Player', 'Vela Player Pro', 'DVD', 'yt-dlp', 'Firefox', 'Chrome', 'Edge', 'Brave', 'Opera', 'Vivaldi', 'UTF-8', 'PNG', 'JPG', 'MP3', 'M4A (AAC)'}
     for d, _, files in list(os.walk(os.path.join(root, 'qml'))) + list(os.walk(os.path.join(root, 'src'))):
         for f in files:
             if not f.endswith(('.qml', '.cpp')) or f == 'ComponentsPage.qml': continue

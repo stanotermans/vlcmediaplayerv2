@@ -258,6 +258,7 @@ C.ApplicationWindow {
         !it.remote ? { label: qsTr("Show in folder"), icon: "folder", action: () => library.reveal(it.src) } : null,
         { label: qsTr("Media information"), icon: "info", action: () => dialog("dialogs/MediaInfo.qml", { it: library.item(it.src) }) },
         !it.remote ? { label: qsTr("Compress or convert…"), icon: "download", action: () => convertDialog(it) } : null,   // #150
+        downloadable(it) ? { label: qsTr("Download…"), icon: "download", action: () => downloadDialog(it.src) } : null,   // #183
         en.ext(it.src) && !pb.dvdRe.test(it.src) && !en.midiRe.test(it.src) ? { label: qsTr("Always play .%1 files with FFmpeg").arg(en.ext(it.src)), checked: en.byFfmpeg(it.src),
                                                      action: () => en.setByFfmpeg(en.ext(it.src), !en.byFfmpeg(it.src)) } : null,
         isCard ? { label: sel[it.src] ? qsTr("Deselect") : qsTr("Select"), icon: "check", kbd: "Ctrl + click", action: () => selectClick(it, false) } : null
@@ -318,7 +319,7 @@ C.ApplicationWindow {
     if (a === "files") filesDlg.open();
     else if (a === "folder") folderDlg.open();
     else if (a === "addfolder") mediaFolderDlg.open();
-    else if (a === "url") dialog("dialogs/Network.qml", {}, r => { if (r) openLinks(r); });
+    else if (a === "url") dialog("dialogs/Network.qml", { canDownload: canDownload }, r => { if (r) r.download ? downloadLinks(r.urls) : openLinks(r); });
     else if (a === "newpl") newPlaylist();
     else if (a === "importpl") importDlg.open();
   }
@@ -335,6 +336,12 @@ C.ApplicationWindow {
       win.loginDlg = win.dialog("dialogs/Login.qml", { host: host, user: user, again: again }, r => { win.loginDlg = null; player.answerLogin(!!r, r ? r.user : "", r ? r.password : ""); });
     }
     function onLoginOver() { if (win.loginDlg) win.loginDlg.close(); }
+  }
+  function downloadLinks(text) {   // #183
+    const list = text.split(/\s+/).filter(u => /^https?:\/\//i.test(u) && System.isLink(u));
+    if (!list.length) return osd(qsTr("No valid URL entered"));
+    if (list.length > 1) return osd(qsTr("Enter one link at a time to download"));
+    downloadDialog(list[0]);
   }
   function openLinks(r) {   // what "Open network stream" was given
     const list = r.urls.split(/\s+/).filter(u => System.isLink(u));
@@ -763,7 +770,7 @@ C.ApplicationWindow {
   readonly property var convertRunning: convertJobs.filter(d => d.inBackground && d.conv.busy)
   function convertDialog(it) {
     if (!it || it.remote) return null;
-    const had = convertJobs.filter(d => d.it && d.it.src === it.src)[0];
+    const had = convertJobs.filter(d => !d.downloads && d.it && d.it.src === it.src)[0];
     if (had) { if (had.ctl.ownWindow) had.ctl.showWin(); else { had.inBackground = false; had.open(); } return had; }
     const item = library.item(it.src).src ? library.item(it.src) : it;
     if (!Theme.mobile) {
@@ -800,6 +807,22 @@ C.ApplicationWindow {
     if (JSON.stringify(next) !== JSON.stringify(had)) Settings.set("extStations", next);
   }
   Connections { target: Extensions; function onChanged() { win.syncExtensions(); } }
+  // #183: download a video or its sound from a link (dialogs/Download.qml): not in the Microsoft Store version, not on a phone
+  readonly property bool canDownload: !Theme.mobile && !System.store && YtDlp.supported
+  function downloadable(it) { return canDownload && !!it && !!it.remote && !it.channel && YtDlp.wants(it.src, "any"); }
+  function downloadDialog(url) {
+    if (!canDownload) return null;
+    const had = convertJobs.filter(d => d.downloads && d.url === url)[0];
+    if (had) { had.inBackground = false; had.open(); return had; }
+    if (!YtDlp.installed) { pb.askYtDlp(() => downloadDialog(url)); return null; }
+    const d = Qt.createComponent("dialogs/Download.qml").createObject(C.Overlay.overlay, { ctl: win, url: url });
+    if (!d) { console.warn("Download.qml", Qt.createComponent("dialogs/Download.qml").errorString()); return null; }
+    d.aboutToShow.connect(() => dialogs++);
+    d.closed.connect(() => { dialogs--; if (!d.conv.busy) { convertJobs = convertJobs.filter(x => x !== d); d.destroy(); } });
+    convertJobs = convertJobs.concat([d]);
+    d.open();
+    return d;
+  }
   function convertEnded(d, text) {   // a job that ran in the background has finished
     osd(text); convertJobs = convertJobs.filter(x => x !== d);
     if (!d.visible) { if (d.ctl.ownWindow) Qt.callLater(() => d.ctl.destroy()); else d.destroy(); }
@@ -1054,7 +1077,7 @@ C.ApplicationWindow {
     else if (k === "dialog") {
       if (v === "newpl") dialog("dialogs/NewPlaylist.qml", { library: library, files: vis.slice(0, 3).map(i => i.src) });
       else if (v === "newpl0") dialog("dialogs/NewPlaylist.qml", { library: library });
-      else if (v === "network") dialog("dialogs/Network.qml", {});
+      else if (v === "network") dialog("dialogs/Network.qml", { canDownload: canDownload });
       else if (v === "info") dialog("dialogs/MediaInfo.qml", { it: library.item(vis[0].src) });
       else if (v === "choose") addToPlaylist([vis[0].src]);
     } else if (k === "menu") {
@@ -1134,16 +1157,16 @@ C.ApplicationWindow {
       Rectangle { anchors { left: parent.left; bottom: parent.bottom } height: 2; width: parent.width * jobsPill.done; color: Theme.accent }
       Row {
         id: jobsRow; anchors.centerIn: parent; spacing: 6
-        Icon { html: "download"; width: 14; height: 14; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+        Icon { name: "download"; width: 14; height: 14; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
         T { id: jobsText; px: 12; color: Theme.text; anchors.verticalCenter: parent.verticalCenter
-            text: (jobsPill.jobs.length > 1 ? qsTr("%1 files").arg(jobsPill.jobs.length) : qsTr("Converting")) + " · " + Math.round(jobsPill.done * 100) + "%" }
+            text: (jobsPill.jobs.length > 1 ? qsTr("%1 files").arg(jobsPill.jobs.length) : jobsPill.jobs[0] && jobsPill.jobs[0].downloads ? qsTr("Downloading") : qsTr("Converting")) + " · " + Math.round(jobsPill.done * 100) + "%" }
       }
       MouseArea {
         id: jobsArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
         onClicked: {
-          if (jobsPill.jobs.length === 1) return win.convertDialog(jobsPill.jobs[0].it);
+          if (jobsPill.jobs.length === 1) return win.showJob(jobsPill.jobs[0]);
           const p = jobsPill.mapToItem(null, 0, jobsPill.height + 4);
-          win.menu(jobsPill.jobs.map(d => ({ label: d.fileName + " · " + Math.round(d.conv.progress * 100) + "%", icon: "download", action: () => win.convertDialog(d.it) })), p.x, p.y);
+          win.menu(jobsPill.jobs.map(d => ({ label: d.fileName + " · " + Math.round(d.conv.progress * 100) + "%", icon: "download", action: () => win.showJob(d) })), p.x, p.y);
         }
       }
     }
@@ -1178,6 +1201,7 @@ C.ApplicationWindow {
   // #150: files still being made (Compress or convert): ask first; quitting stops them (their windows then close too)
   property bool quitting: false
   property var quitAsk: null   // (the question, while it shows)
+  function showJob(d) { return d.downloads ? downloadDialog(d.url) : convertDialog(d.it); }
   function convertBusy() { return convertJobs.filter(d => d.conv.busy); }
   function askQuit(then) {
     const busy = convertBusy();

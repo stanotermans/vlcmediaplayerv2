@@ -15,6 +15,7 @@ class Converter : public QObject {
   Q_PROPERTY(QString output READ output NOTIFY changed)           // the file being made (or made)
   Q_PROPERTY(QString error READ error NOTIFY changed)
 public:
+  static QString ffmpeg();   // the program
   explicit Converter(QObject *parent = nullptr);
   ~Converter() override;
   bool busy() const { return m_proc != nullptr; }

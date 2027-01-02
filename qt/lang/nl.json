@@ -1183,5 +1183,20 @@
   "All settings reset": "Alle instellingen hersteld",
   "All settings reset. Restart the app to apply everything.": "Alle instellingen hersteld. Start de app opnieuw om alles toe te passen.",
   "Your library, playlists, media folders, playback positions and own presets stay.": "Je bibliotheek, afspeellijsten, mediamappen, afspeelposities en eigen voorinstellingen blijven staan.",
-  "Every setting goes back to its default, also the shortcuts, the theme and the language. Your library, playlists, media folders, playback positions and own presets stay. This cannot be undone.": "Elke instelling gaat terug naar de standaard, ook de sneltoetsen, het thema en de taal. Je bibliotheek, afspeellijsten, mediamappen, afspeelposities en eigen voorinstellingen blijven staan. Dit kan niet ongedaan worden gemaakt."
+  "Every setting goes back to its default, also the shortcuts, the theme and the language. Your library, playlists, media folders, playback positions and own presets stay. This cannot be undone.": "Elke instelling gaat terug naar de standaard, ook de sneltoetsen, het thema en de taal. Je bibliotheek, afspeellijsten, mediamappen, afspeelposities en eigen voorinstellingen blijven staan. Dit kan niet ongedaan worden gemaakt.",
+  "Download…": "Downloaden…",
+  "Enter one link at a time to download": "Vul één link tegelijk in om te downloaden",
+  "Downloading": "Downloaden",
+  "Downloaded: %1": "Gedownload: %1",
+  "Could not download it: %1": "Downloaden is niet gelukt: %1",
+  "Looking at what this link holds…": "Kijken wat er in deze link zit…",
+  "Video with sound": "Video met geluid",
+  "Almost done: making the file…": "Bijna klaar: het bestand wordt gemaakt…",
+  "Only download what you are allowed to: your own videos, free videos, or with the maker's permission. Many sites don't allow it in their terms.": "Download alleen wat je mag downloaden: je eigen video's, vrije video's, of met toestemming van de maker. Veel sites staan het in hun voorwaarden niet toe.",
+  "Save in": "Opslaan in",
+  "This link can't be downloaded": "Deze link kan niet worden gedownload",
+  "This is a list. Open one video of it and use that link.": "Dit is een lijst. Open er één video van en gebruik die link.",
+  "A live stream can't be downloaded. Use Record while it plays.": "Een livestream kan niet worden gedownload. Gebruik Opnemen terwijl hij speelt.",
+  "There is nothing here that can be downloaded. The video may be protected.": "Hier is niets wat gedownload kan worden. Misschien is de video beveiligd.",
+  "Vela can't write in this folder: %1": "Vela kan niet in deze map schrijven: %1"
 }

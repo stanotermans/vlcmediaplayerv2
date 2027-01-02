@@ -355,6 +355,7 @@ QStringList Library::expand(const QStringList &paths, int depth) const {
       if (depth < 6) {
         QStringList entries = QDir(p).entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden);
         std::sort(entries.begin(), entries.end(), [&](const QString &a, const QString &b) { return col.compare(a, b) < 0; });
+        entries.removeIf([](const QString &e) { return e.startsWith(".vela-download-"); });   // #183: a download that is not finished
         for (QString &e : entries) e = QDir::toNativeSeparators(QDir(p).filePath(e));
         out << expand(entries, depth + 1);
       }
@@ -727,6 +728,7 @@ void Library::reveal(const QString &path) const {
 QString Library::videosDir() const { return QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::MoviesLocation)); }
 QString Library::snapshotsDir() const { return QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + "/Vela Player"); }
 QString Library::recordingsDir() const { return QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) + "/Vela Player"); }
+QString Library::downloadsDir() const { return QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)); }
 bool Library::makeDir(const QString &dir) const { return QDir().mkpath(dir); }
 
 // v2.x's data folder: "VLC Redesign" (Linux packages: "vlc-redesign") in the system's app data folder

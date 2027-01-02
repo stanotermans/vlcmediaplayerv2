@@ -1183,5 +1183,20 @@
   "All settings reset": "Todas as definições repostas",
   "All settings reset. Restart the app to apply everything.": "Todas as definições repostas. Reinicie a aplicação para aplicar tudo.",
   "Your library, playlists, media folders, playback positions and own presets stay.": "A sua biblioteca, listas de reprodução, pastas multimédia, posições de reprodução e predefinições próprias mantêm-se.",
-  "Every setting goes back to its default, also the shortcuts, the theme and the language. Your library, playlists, media folders, playback positions and own presets stay. This cannot be undone.": "Todas as definições voltam ao valor predefinido, incluindo os atalhos, o tema e o idioma. A sua biblioteca, listas de reprodução, pastas multimédia, posições de reprodução e predefinições próprias mantêm-se. Não é possível anular esta ação."
+  "Every setting goes back to its default, also the shortcuts, the theme and the language. Your library, playlists, media folders, playback positions and own presets stay. This cannot be undone.": "Todas as definições voltam ao valor predefinido, incluindo os atalhos, o tema e o idioma. A sua biblioteca, listas de reprodução, pastas multimédia, posições de reprodução e predefinições próprias mantêm-se. Não é possível anular esta ação.",
+  "Download…": "Transferir…",
+  "Enter one link at a time to download": "Introduza um link de cada vez para transferir",
+  "Downloading": "A transferir",
+  "Downloaded: %1": "Transferido: %1",
+  "Could not download it: %1": "Não foi possível transferir: %1",
+  "Looking at what this link holds…": "A verificar o conteúdo do link…",
+  "Video with sound": "Vídeo com som",
+  "Almost done: making the file…": "Quase pronto: a criar o ficheiro…",
+  "Only download what you are allowed to: your own videos, free videos, or with the maker's permission. Many sites don't allow it in their terms.": "Transfira apenas o que lhe é permitido: os seus próprios vídeos, vídeos livres ou com autorização do autor. Muitos sites não o permitem nos seus termos.",
+  "Save in": "Guardar em",
+  "This link can't be downloaded": "Este link não pode ser transferido",
+  "This is a list. Open one video of it and use that link.": "Isto é uma lista. Abra um vídeo dela e use esse link.",
+  "A live stream can't be downloaded. Use Record while it plays.": "Uma transmissão em direto não pode ser transferida. Use Gravar durante a reprodução.",
+  "There is nothing here that can be downloaded. The video may be protected.": "Não há nada aqui que possa ser transferido. O vídeo pode estar protegido.",
+  "Vela can't write in this folder: %1": "O Vela não consegue escrever nesta pasta: %1"
 }

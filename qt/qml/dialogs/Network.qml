@@ -8,7 +8,8 @@ DialogBox {
   id: dlg
   title: "Open network stream"
   maxWidth: 560
-  buttons: [{ label: "Cancel", value: null }, { label: "Open", primary: true, value: () => ({ urls: urls.text, name: name.text, extra: syncOn && sync.text.trim() ? sync.text.trim() : "" }) }]
+  property bool canDownload: false   // #183
+  buttons: [{ label: "Cancel", value: null }].concat(canDownload ? [{ label: "Download", value: () => ({ download: true, urls: urls.text }) }] : [], { label: "Open", primary: true, value: () => ({ urls: urls.text, name: name.text, extra: syncOn && sync.text.trim() ? sync.text.trim() : "" }) })
   property bool more: false
   property bool syncOn: false
   Column {

@@ -8,10 +8,11 @@ SettingRow {
   property string path: ""
   property string fallback: ""
   property var ctl: null
+  property int fieldWidth: 260
   readonly property string folder: (Settings.values && Settings.get(path)) || fallback
   Row {
     spacing: 6
-    TextField { width: 260; text: root.folder; input.readOnly: true; input.color: Theme.muted }
+    TextField { width: root.fieldWidth; text: root.folder; input.readOnly: true; input.color: Theme.muted }
     Button { text: qsTr("Browse"); kind: "ghost"; onClicked: dlg.open() }
     Button { text: qsTr("Open"); kind: "ghost"; onClicked: root.ctl.library.openPath(root.folder) }
   }

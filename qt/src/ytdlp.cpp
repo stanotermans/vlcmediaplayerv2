@@ -37,10 +37,10 @@ bool YtDlp::supported() const {
   return true;
 #endif
 }
-QString YtDlp::dir() const {
+QString YtDlp::dir() {
   return qEnvironmentVariable("VLCR_USER_DATA", QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)) + "/yt-dlp";
 }
-QString YtDlp::program() const {
+QString YtDlp::programPath() {
   if (qEnvironmentVariableIsSet("VLCR_YTDLP")) return qEnvironmentVariable("VLCR_YTDLP");   // (testing: a stand-in)
   return dir() + "/" + asset();
 }
@@ -164,10 +164,24 @@ QStringList YtDlp::resolveArgs(const QString &url, int maxHeight, const QString 
   // (no-certifi: the computer's own certificates, not yt-dlp's list: antivirus that checks HTTPS (AdGuard, Norton, AVG …)
   // signs with a certificate only the system knows, and yt-dlp then failed with CERTIFICATE_VERIFY_FAILED)
   QStringList args = { "-J", "--no-playlist", "--no-warnings", "--no-progress", "--compat-options", "no-certifi", "-f", "bv*+ba/b", "-S", sort };
-  // #173: signed in with a browser's cookies (age checks, Twitter/X, Facebook): yt-dlp reads them on this computer itself
+  return args << cookieArgs(cookiesFrom) << "--" << url;
+}
+// #173: signed in with a browser's cookies (age checks, Twitter/X, Facebook): yt-dlp reads them on this computer itself
+QStringList YtDlp::cookieArgs(const QString &cookiesFrom) {
   static const QStringList browsers = { "firefox", "chrome", "edge", "brave", "opera", "vivaldi", "chromium", "safari" };
-  if (browsers.contains(cookiesFrom)) args << "--cookies-from-browser" << cookiesFrom;
-  return args << "--" << url;
+  return browsers.contains(cookiesFrom) ? QStringList{ "--cookies-from-browser", cookiesFrom } : QStringList();
+}
+// yt-dlp's own words ("ERROR: [youtube] …: Video unavailable"), without the prefix
+QString YtDlp::plainError(const QByteArray &said, const QString &cookiesFrom) {
+  QString err = QString::fromUtf8(said).trimmed().split('\n').filter("ERROR").value(0);
+  if (!cookieArgs(cookiesFrom).isEmpty() && err.contains("cookie", Qt::CaseInsensitive)) {   // #173: the browser's cookies could not be read (locked or encrypted)
+    QString b = cookiesFrom; b[0] = b[0].toUpper();
+    return tr("yt-dlp could not read the cookies of %1. Close %1 and try again, or choose Firefox (Settings → Network).").arg(b);
+  }
+  err.remove(QRegularExpression("^ERROR:\\s*(\\[[^\\]]*\\]\\s*)?([\\w-]+:\\s*)?"));
+  err.remove(QRegularExpression("\\s*\\(caused by .*$|;\\s*please report this issue.*$"));   // (only what went wrong)
+  if (err.size() > 160) err = err.left(157) + "…";
+  return err.isEmpty() ? tr("yt-dlp could not read this link") : err;
 }
 
 int YtDlp::streamError(const QString &local) const { return WebRelay::self().error(local); }
@@ -203,7 +217,6 @@ double YtDlp::buffered(const QString &local) const { return WebRelay::self().buf
 void YtDlp::resolve(const QString &url, int maxHeight, const QString &cookiesFrom) {
   if (!installed()) { emit resolved(url, { { "ok", false }, { "error", tr("yt-dlp is not installed") } }); return; }
   const QStringList args = resolveArgs(url, maxHeight, cookiesFrom);
-  const bool cookies = args.contains("--cookies-from-browser");
   auto *p = new QProcess(this);
   auto *timer = new QTimer(p); timer->setSingleShot(true);
   connect(timer, &QTimer::timeout, p, [p]() { p->kill(); });
@@ -212,22 +225,12 @@ void YtDlp::resolve(const QString &url, int maxHeight, const QString &cookiesFro
     p->deleteLater();
     emit resolved(url, { { "ok", false }, { "error", tr("yt-dlp could not be started") } });
   });
-  connect(p, &QProcess::finished, this, [this, p, url, cookies, cookiesFrom](int code, QProcess::ExitStatus st) {
+  connect(p, &QProcess::finished, this, [this, p, url, cookiesFrom](int code, QProcess::ExitStatus st) {
     p->deleteLater();
     QVariantMap m{ { "ok", false } };
     const QJsonObject o = QJsonDocument::fromJson(p->readAllStandardOutput()).object();
     if (st != QProcess::NormalExit || code != 0 || o.isEmpty()) {
-      // yt-dlp's own words ("ERROR: [youtube] …: Video unavailable"), without the prefix
-      QString err = QString::fromUtf8(p->readAllStandardError()).trimmed().split('\n').filter("ERROR").value(0);
-      if (cookies && err.contains("cookie", Qt::CaseInsensitive)) {   // #173: the browser's cookies could not be read (locked or encrypted)
-        QString b = cookiesFrom; b[0] = b[0].toUpper();
-        emit resolved(url, { { "ok", false }, { "error", tr("yt-dlp could not read the cookies of %1. Close %1 and try again, or choose Firefox (Settings → Network).").arg(b) } });
-        return;
-      }
-      err.remove(QRegularExpression("^ERROR:\\s*(\\[[^\\]]*\\]\\s*)?([\\w-]+:\\s*)?"));
-      err.remove(QRegularExpression("\\s*\\(caused by .*$|;\\s*please report this issue.*$"));   // (only what went wrong)
-      if (err.size() > 160) err = err.left(157) + "…";
-      m["error"] = st != QProcess::NormalExit ? tr("yt-dlp took too long") : err.isEmpty() ? tr("yt-dlp could not read this link") : err;
+      m["error"] = st != QProcess::NormalExit ? tr("yt-dlp took too long") : plainError(p->readAllStandardError(), cookiesFrom);
       emit resolved(url, m); return;
     }
     QJsonObject headers = o["http_headers"].toObject();

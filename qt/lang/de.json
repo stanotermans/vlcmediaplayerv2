@@ -1183,5 +1183,20 @@
   "All settings reset": "Alle Einstellungen zurückgesetzt",
   "All settings reset. Restart the app to apply everything.": "Alle Einstellungen zurückgesetzt. Starte die App neu, um alles anzuwenden.",
   "Your library, playlists, media folders, playback positions and own presets stay.": "Deine Bibliothek, Wiedergabelisten, Medienordner, Wiedergabepositionen und eigenen Voreinstellungen bleiben erhalten.",
-  "Every setting goes back to its default, also the shortcuts, the theme and the language. Your library, playlists, media folders, playback positions and own presets stay. This cannot be undone.": "Jede Einstellung wird auf den Standard zurückgesetzt, auch Tastenkürzel, Design und Sprache. Deine Bibliothek, Wiedergabelisten, Medienordner, Wiedergabepositionen und eigenen Voreinstellungen bleiben erhalten. Das lässt sich nicht rückgängig machen."
+  "Every setting goes back to its default, also the shortcuts, the theme and the language. Your library, playlists, media folders, playback positions and own presets stay. This cannot be undone.": "Jede Einstellung wird auf den Standard zurückgesetzt, auch Tastenkürzel, Design und Sprache. Deine Bibliothek, Wiedergabelisten, Medienordner, Wiedergabepositionen und eigenen Voreinstellungen bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+  "Download…": "Herunterladen…",
+  "Enter one link at a time to download": "Zum Herunterladen immer nur einen Link eingeben",
+  "Downloading": "Wird heruntergeladen",
+  "Downloaded: %1": "Heruntergeladen: %1",
+  "Could not download it: %1": "Herunterladen nicht möglich: %1",
+  "Looking at what this link holds…": "Der Link wird geprüft…",
+  "Video with sound": "Video mit Ton",
+  "Almost done: making the file…": "Fast fertig: Die Datei wird erstellt…",
+  "Only download what you are allowed to: your own videos, free videos, or with the maker's permission. Many sites don't allow it in their terms.": "Lade nur herunter, was du darfst: eigene Videos, freie Videos oder mit Erlaubnis der Urheber. Viele Seiten erlauben es in ihren Nutzungsbedingungen nicht.",
+  "Save in": "Speichern in",
+  "This link can't be downloaded": "Dieser Link kann nicht heruntergeladen werden",
+  "This is a list. Open one video of it and use that link.": "Das ist eine Liste. Öffne ein Video daraus und verwende dessen Link.",
+  "A live stream can't be downloaded. Use Record while it plays.": "Ein Livestream kann nicht heruntergeladen werden. Verwende „Aufnehmen“, während er läuft.",
+  "There is nothing here that can be downloaded. The video may be protected.": "Hier gibt es nichts zum Herunterladen. Das Video ist vielleicht geschützt.",
+  "Vela can't write in this folder: %1": "Vela kann nicht in diesen Ordner schreiben: %1"
 }

@@ -1,3 +1,6 @@
+## 3.2.66
+- ⬇️ **Download a video or its sound from a link** (#183): paste a link in *Open network stream* and choose **Download**, or right-click a saved link in the library. Vela shows what it is and about how large, and you choose the quality, M4A or MP3 for only the sound, the language when a video has several, and the folder. It can go on in the background. It uses yt-dlp, the program Vela already plays these sites with. Only download what you are allowed to. Not in the Microsoft Store and Android versions.
+
 ## 3.2.65
 - ↩️ **Reset all settings** (#157): a button in Settings → General puts every setting back to its default, after a question. Your library, playlists, media folders, playback positions and own presets stay, and so does the volume.
 

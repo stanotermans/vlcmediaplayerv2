@@ -63,7 +63,7 @@ public:
   Q_INVOKABLE QString fileTrackLabel(const QString &path) const;   // a subtitle file: the language its name gives (film.en.srt, film.English.forced.srt)
   Q_INVOKABLE QString vlcTrackLabel(const QString &name) const;   // libVLC's "Title - [Language]" the same way
   bool portable() const;
-  bool store() const;
+  static bool store();
   QVariantMap update() const { return m_update; }
 
   Q_INVOKABLE QStringList startPaths() const { return m_startPaths; }

@@ -43,7 +43,10 @@ public:
   // cookiesFrom (#173): a browser whose cookies yt-dlp signs in with ("firefox", "chrome" …; "": none)
   Q_INVOKABLE void resolve(const QString &url, int maxHeight, const QString &cookiesFrom = QString());
   Q_INVOKABLE QStringList resolveArgs(const QString &url, int maxHeight, const QString &cookiesFrom = QString()) const;   // (testing too)
-  Q_INVOKABLE QString program() const;
+  Q_INVOKABLE QString program() const { return programPath(); }
+  static QString programPath();
+  static QStringList cookieArgs(const QString &cookiesFrom);                          // (#173) none for an unknown browser
+  static QString plainError(const QByteArray &said, const QString &cookiesFrom);      // what went wrong, from yt-dlp's own words
   Q_INVOKABLE double buffered(const QString &local) const;   // #163: 0…1: how far a stream resolved here has come in (0: not known)
   Q_INVOKABLE int streamError(const QString &local) const;   // #163: the site refused that stream (its HTTP status; 1: no answer; 0: fine)
   Q_INVOKABLE QString address(const QVariantMap &sound) const;   // #163: the address of one of `sounds` (see resolved)
@@ -53,7 +56,7 @@ signals:
   void installDone(bool ok, const QString &error);
   void resolved(const QString &url, const QVariantMap &result);
 private:
-  QString dir() const;
+  static QString dir();
   void readVersion();
   void fetch(bool updating, bool quiet);
   void setState(const QString &s) { m_state = s; emit changed(); }

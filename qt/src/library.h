@@ -82,6 +82,7 @@ public:
   Q_INVOKABLE QString videosDir() const;                      // recordings, the first media folder suggestion
   Q_INVOKABLE QString snapshotsDir() const;                   // Pictures\VLC Redesign, Videos\VLC Redesign (like v2.x)
   Q_INVOKABLE QString recordingsDir() const;
+  Q_INVOKABLE QString downloadsDir() const;   // #183
   Q_INVOKABLE void clearRecent();
   Q_INVOKABLE bool makeDir(const QString &dir) const;
   // moving over from v2.x (Electron): the export v2.x writes (export-for-v3.json in its data folder), as

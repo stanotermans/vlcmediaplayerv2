@@ -1183,5 +1183,20 @@
   "All settings reset": "Tutte le impostazioni ripristinate",
   "All settings reset. Restart the app to apply everything.": "Tutte le impostazioni ripristinate. Riavvia l'app per applicare tutto.",
   "Your library, playlists, media folders, playback positions and own presets stay.": "La libreria, le playlist, le cartelle multimediali, le posizioni di riproduzione e i tuoi preset restano.",
-  "Every setting goes back to its default, also the shortcuts, the theme and the language. Your library, playlists, media folders, playback positions and own presets stay. This cannot be undone.": "Ogni impostazione torna al valore predefinito, anche le scorciatoie, il tema e la lingua. La libreria, le playlist, le cartelle multimediali, le posizioni di riproduzione e i tuoi preset restano. Non si può annullare."
+  "Every setting goes back to its default, also the shortcuts, the theme and the language. Your library, playlists, media folders, playback positions and own presets stay. This cannot be undone.": "Ogni impostazione torna al valore predefinito, anche le scorciatoie, il tema e la lingua. La libreria, le playlist, le cartelle multimediali, le posizioni di riproduzione e i tuoi preset restano. Non si può annullare.",
+  "Download…": "Scarica…",
+  "Enter one link at a time to download": "Inserisci un solo link alla volta per scaricare",
+  "Downloading": "Download in corso",
+  "Downloaded: %1": "Scaricato: %1",
+  "Could not download it: %1": "Impossibile scaricare: %1",
+  "Looking at what this link holds…": "Controllo del contenuto del link…",
+  "Video with sound": "Video con audio",
+  "Almost done: making the file…": "Quasi finito: creazione del file…",
+  "Only download what you are allowed to: your own videos, free videos, or with the maker's permission. Many sites don't allow it in their terms.": "Scarica solo ciò che ti è consentito: i tuoi video, video liberi o con il permesso dell'autore. Molti siti non lo consentono nelle loro condizioni.",
+  "Save in": "Salva in",
+  "This link can't be downloaded": "Questo link non può essere scaricato",
+  "This is a list. Open one video of it and use that link.": "Questo è un elenco. Apri un suo video e usa quel link.",
+  "A live stream can't be downloaded. Use Record while it plays.": "Una diretta non può essere scaricata. Usa Registra mentre è in riproduzione.",
+  "There is nothing here that can be downloaded. The video may be protected.": "Qui non c'è nulla da scaricare. Il video potrebbe essere protetto.",
+  "Vela can't write in this folder: %1": "Vela non può scrivere in questa cartella: %1"
 }

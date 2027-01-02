@@ -1184,5 +1184,20 @@
   "All settings reset": "Zresetowano wszystkie ustawienia",
   "All settings reset. Restart the app to apply everything.": "Zresetowano wszystkie ustawienia. Uruchom aplikację ponownie, aby zastosować wszystko.",
   "Your library, playlists, media folders, playback positions and own presets stay.": "Biblioteka, playlisty, foldery multimediów, pozycje odtwarzania i własne presety pozostaną.",
-  "Every setting goes back to its default, also the shortcuts, the theme and the language. Your library, playlists, media folders, playback positions and own presets stay. This cannot be undone.": "Każde ustawienie wróci do wartości domyślnej, także skróty, motyw i język. Biblioteka, playlisty, foldery multimediów, pozycje odtwarzania i własne presety pozostaną. Tego nie można cofnąć."
+  "Every setting goes back to its default, also the shortcuts, the theme and the language. Your library, playlists, media folders, playback positions and own presets stay. This cannot be undone.": "Każde ustawienie wróci do wartości domyślnej, także skróty, motyw i język. Biblioteka, playlisty, foldery multimediów, pozycje odtwarzania i własne presety pozostaną. Tego nie można cofnąć.",
+  "Download…": "Pobierz…",
+  "Enter one link at a time to download": "Aby pobrać, wpisz jeden link naraz",
+  "Downloading": "Pobieranie",
+  "Downloaded: %1": "Pobrano: %1",
+  "Could not download it: %1": "Nie udało się pobrać: %1",
+  "Looking at what this link holds…": "Sprawdzanie zawartości linku…",
+  "Video with sound": "Film z dźwiękiem",
+  "Almost done: making the file…": "Prawie gotowe: tworzenie pliku…",
+  "Only download what you are allowed to: your own videos, free videos, or with the maker's permission. Many sites don't allow it in their terms.": "Pobieraj tylko to, na co masz pozwolenie: własne filmy, filmy na wolnej licencji lub za zgodą autora. Wiele stron zabrania tego w regulaminie.",
+  "Save in": "Zapisz w",
+  "This link can't be downloaded": "Tego linku nie można pobrać",
+  "This is a list. Open one video of it and use that link.": "To jest lista. Otwórz jeden z filmów i użyj jego linku.",
+  "A live stream can't be downloaded. Use Record while it plays.": "Transmisji na żywo nie można pobrać. Użyj nagrywania podczas odtwarzania.",
+  "There is nothing here that can be downloaded. The video may be protected.": "Nie ma tu nic do pobrania. Film może być chroniony.",
+  "Vela can't write in this folder: %1": "Vela nie może zapisywać w tym folderze: %1"
 }
